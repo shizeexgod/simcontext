@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseManifest } from '../dist/project/manifest.js';
 import { analyzeGraph } from '../dist/project/graph.js';
 import { selectAdaptiveContext } from '../dist/context/adaptive.js';
@@ -12,8 +13,8 @@ import { SnapshotAdapter } from '../dist/adapters/snapshot.js';
 test('godot-style exporter produces valid manifest with correct order', () => {
   const dir = mkdtempSync(join(tmpdir(), 'simcontext-godot-'));
   const out = join(dir, 'context.json');
-  const script = new URL('../examples/godot-style/export-manifest.mjs', import.meta.url);
-  const result = spawnSync(process.execPath, [script.pathname, out], { encoding: 'utf8' });
+  const script = fileURLToPath(new URL('../examples/godot-style/export-manifest.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [script, out], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stdout, /Godot-style/);
 

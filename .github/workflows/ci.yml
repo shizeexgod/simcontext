@@ -32,11 +32,4 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci --ignore-scripts
-      - run: npm pack
-      - name: Install packed tarball and smoke-test
-        run: |
-          mkdir -p /tmp/pack-test
-          cd /tmp/pack-test
-          npm init -y >/dev/null
-          npm install $GITHUB_WORKSPACE/simcontext-*.tgz
-          node -e "const s=require('simcontext'); console.log('package ok', Object.keys(s).length)"
+      - run: npm run test:package

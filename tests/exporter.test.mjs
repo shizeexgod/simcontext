@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseManifest } from '../dist/project/manifest.js';
 import { analyzeGraph } from '../dist/project/graph.js';
 import { SnapshotAdapter } from '../dist/adapters/snapshot.js';
@@ -11,8 +12,8 @@ import { SnapshotAdapter } from '../dist/adapters/snapshot.js';
 test('node-multiplayer exporter produces a valid manifest', () => {
   const dir = mkdtempSync(join(tmpdir(), 'simcontext-export-'));
   const out = join(dir, 'context.json');
-  const script = new URL('../examples/node-multiplayer/export-manifest.mjs', import.meta.url);
-  const result = spawnSync(process.execPath, [script.pathname, out], { encoding: 'utf8' });
+  const script = fileURLToPath(new URL('../examples/node-multiplayer/export-manifest.mjs', import.meta.url));
+  const result = spawnSync(process.execPath, [script, out], { encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Wrote/);
 

@@ -11,10 +11,13 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const temp = mkdtempSync(join(tmpdir(), 'simcontext-pack-'));
 const expected = [
-  'package.json', 'README.md', 'README.ru.md', 'NOTICE.md', 'SECURITY.md', 'CHANGELOG.md',
-  'docs/architecture.md', 'docs/tools-reference.md', 'docs/security-model.md', 'docs/release-gate.md', 'docs/manifest.md', 'docs/host-setup.md',
-  'schemas/project-manifest.v1.json','examples/harbor-project.json',
-  ...['index', 'contracts/index', 'adapters/demo', 'adapters/snapshot', 'project/manifest', 'project/graph', 'mcp/server', 'cli/index'].flatMap(s => [`dist/${s}.js`, `dist/${s}.d.ts`]),
+  'package.json', 'README.md', 'README.ru.md', 'NOTICE.md', 'SECURITY.md', 'CHANGELOG.md', 'LICENSE',
+  'docs/adapters.md', 'docs/architecture.md', 'docs/tools-reference.md', 'docs/security-model.md', 'docs/release-gate.md', 'docs/manifest.md', 'docs/host-setup.md',
+  'schemas/project-manifest.v1.json',
+  'examples/harbor-project.json', 'examples/arena-project.json', 'examples/large-project.json',
+  'examples/node-multiplayer/export-manifest.mjs', 'examples/node-multiplayer/resources.js',
+  'examples/godot-style/README.md', 'examples/godot-style/export-manifest.mjs', 'examples/godot-style/resources.gd.example',
+  ...['index', 'contracts/index', 'adapters/demo', 'adapters/snapshot', 'project/manifest', 'project/graph', 'mcp/server', 'cli/index', 'context/adaptive', 'context/tokens', 'inspector/generate'].flatMap(s => [`dist/${s}.js`, `dist/${s}.d.ts`]),
 ].sort();
 
 function runNpm(args, cwd = root, json = false) {

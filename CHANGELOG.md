@@ -1,6 +1,15 @@
 # Changelog
 
+## 0.7.1 — 2026-12-30
+
+### CI fixes
+- Package job now runs `npm run test:package` (builds dist, verifies exact file list, installs tarball, runs smoke tests as ESM).
+- Updated `scripts/check-package.mjs` expected file list to match current package contents (45 files).
+- Test script no longer uses a shell glob; tests are listed explicitly so Windows finds them.
+- Exporter tests use `fileURLToPath` instead of `URL.pathname` (fixes `D:\D:\...` paths on Windows).
+
 ## 0.7.0 — 2026-12-30
+
 
 ### Fixes and review
 - Rewrote `docs/tools-reference.md` for contract v0.3.0; documented `get_adaptive_context` and token fields.
