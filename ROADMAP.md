@@ -2,16 +2,16 @@
 
 ## Done
 
-- 0.2.0 — Public release: manifest, graph, 7 MCP tools, CLI, tests
-- 0.3.0 — Adaptive Context Engine, Arena example, basic inspector
-- 0.4.0 — Token estimates, Mermaid inspector, benchmark, large example (~78% savings under limits), CONTRIBUTING.md, adapters guide
+- 0.2.0 — Public release: manifest, graph, MCP tools, CLI, tests
+- 0.3.0 — Adaptive Context, Arena example, basic inspector
+- 0.4.0 — Token estimates, benchmark, large example (~78% savings), adapters guide
+- 0.5.0 — Fully local SVG inspector (no CDN), CI matrix (ubuntu/windows/macos × Node 20/22)
 
 ## Near-term
 
-- Optional real tokenizer (tiktoken or equivalent) behind a flag
-- One more concrete exporter example (Godot resource list or Colyseus-style rooms)
-- Cross-platform CI (Windows + macOS) and `npm pack` install verification in CI
-- Local-only inspector option (no CDN Mermaid)
+- Optional real tokenizer (tiktoken or equivalent) behind a flag for more accurate counts
+- One concrete exporter example (Godot resource list or simple Node multiplayer rooms)
+- Package install verification in CI (`npm pack` + install + test)
 
 ## Later
 
@@ -19,4 +19,4 @@
 - Optional write path with preview / confirmation / rollback
 - Community adapters
 
-All shipped features have tests. Savings figures are measured and reproducible via `npm run benchmark`.
+All shipped features have tests. Savings figures are measured via `npm run benchmark`.
