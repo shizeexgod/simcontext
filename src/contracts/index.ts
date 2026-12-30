@@ -1,0 +1,97 @@
+import { z } from 'zod';
+
+export const CONTRACT_VERSION = '0.2.0' as const;
+export const MANIFEST_VERSION = 1 as const;
+export const TOOL_NAMES = [
+  'get_project_info', 'search_sdk_docs', 'inspect_resource',
+  'validate_project_config', 'get_dev_status', 'get_diagnostics', 'analyze_resource_graph',
+] as const;
+export type ToolName = typeof TOOL_NAMES[number];
+export const SOURCE_MODES = ['synthetic-demo','local-manifest'] as const;
+export type SourceMode = typeof SOURCE_MODES[number];
+
+export const ResourceId = z.string().min(1).max(48).regex(/^[a-z0-9][a-z0-9_-]*$/);
+export const Language = z.enum(['en', 'ru', 'fr', 'de', 'vi', 'zh-Hans', 'zh-Hant', 'pt-BR', 'es']);
+export const Level = z.enum(['info', 'warning', 'error']);
+const safeText = (max: number) => z.string().max(max).refine(v => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v), 'Control characters are not allowed.');
+export const Config = z.strictObject({
+  name: safeText(64).optional(),
+  tickRate: z.number().finite().optional(),
+  maxPlayers: z.number().finite().optional(),
+  resources: z.array(ResourceId).max(32).optional(),
+});
+export const Resource = z.strictObject({
+  id: ResourceId, kind: z.enum(['server-script','client-ui','shared','asset','configuration','service']),
+  version: safeText(32), dependencies: z.array(ResourceId).max(8), description: safeText(200),
+});
+export const Documentation = z.strictObject({
+  id: ResourceId, language: Language, title: safeText(100), excerpt: safeText(800),
+});
+const issue = z.strictObject({ code:safeText(64), field:safeText(64), message:safeText(300) });
+const diagnostic = z.strictObject({
+  code:safeText(64), level:Level, message:safeText(300), origin:safeText(80), timestamp:safeText(40).nullable(),
+});
+const Range = z.strictObject({min:z.number().int().min(1).max(100_000),max:z.number().int().min(1).max(100_000)})
+  .refine(v=>v.min<=v.max,'Minimum must not exceed maximum.');
+export const ConfigPolicy = z.strictObject({tickRate:Range,maxPlayers:Range});
+export const Manifest = z.strictObject({
+  manifestVersion:z.literal(MANIFEST_VERSION),
+  project:z.strictObject({ id:ResourceId, name:safeText(100).min(1), sdkVersion:safeText(32), example:z.boolean() }),
+  resources:z.array(Resource).max(32),
+  documentation:z.array(Documentation).max(64),
+  config:Config,
+  policy:ConfigPolicy,
+}).superRefine((m,ctx)=>{
+  if(new Set(m.resources.map(r=>r.id)).size!==m.resources.length) ctx.addIssue({code:'custom',path:['resources'],message:'Duplicate resource identifier.'});
+  if(new Set(m.documentation.map(d=>d.language+':'+d.id)).size!==m.documentation.length) ctx.addIssue({code:'custom',path:['documentation'],message:'Duplicate documentation identifier in a language.'});
+});
+export type ProjectManifest = z.output<typeof Manifest>;
+export type ProjectResource = z.output<typeof Resource>;
+export type ProjectConfig = z.output<typeof Config>;
+export type DemoConfig = ProjectConfig;
+
+export const Inputs = {
+  get_project_info:z.strictObject({}),
+  search_sdk_docs:z.strictObject({query:z.string().trim().min(1).max(128), language:Language.default('en'), limit:z.number().int().min(1).max(10).default(5)}),
+  inspect_resource:z.strictObject({resourceId:ResourceId}),
+  validate_project_config:z.strictObject({config:Config.optional()}),
+  get_dev_status:z.strictObject({}),
+  get_diagnostics:z.strictObject({level:Level.optional(),limit:z.number().int().min(1).max(20).default(10)}),
+  analyze_resource_graph:z.strictObject({}),
+} as const;
+
+export const GraphResult = z.strictObject({
+  valid:z.boolean(),
+  resourceCount:z.number().int().min(0).max(32),
+  loadOrder:z.array(ResourceId).max(32),
+  blocked:z.array(ResourceId).max(32),
+  missing:z.array(z.strictObject({resourceId:ResourceId,dependencyId:ResourceId})).max(256),
+  duplicates:z.array(z.strictObject({resourceId:ResourceId,dependencyId:ResourceId})).max(256),
+  cycles:z.array(z.array(ResourceId).min(1).max(32)).max(32),
+});
+export type ResourceGraph = z.output<typeof GraphResult>;
+function result<T extends z.ZodType>(data:T) {
+  return z.strictObject({source:z.enum(SOURCE_MODES), example:z.boolean(),contractVersion:z.literal(CONTRACT_VERSION),
+    snapshotId:z.string().regex(/^sha256:[a-f0-9]{64}$/),data});
+}
+export const Outputs = {
+  get_project_info:result(z.strictObject({id:ResourceId,name:safeText(100),sdkVersion:safeText(32),capabilities:z.array(z.enum(TOOL_NAMES)).max(7),resources:z.array(Resource).max(32)})),
+  search_sdk_docs:result(z.strictObject({language:Language,matches:z.array(Documentation).max(10)})),
+  inspect_resource:result(Resource),
+  validate_project_config:result(z.strictObject({schema:z.literal('project-config/v1'),valid:z.boolean(),issues:z.array(issue).max(40)})),
+  get_dev_status:result(z.strictObject({state:z.literal('not-connected'),environment:z.enum(['synthetic','local-snapshot']),live:z.literal(false),detail:safeText(300)})),
+  get_diagnostics:result(z.strictObject({entries:z.array(diagnostic).max(20),live:z.literal(false)})),
+  analyze_resource_graph:result(GraphResult),
+} as const;
+export type Input<N extends ToolName> = z.output<typeof Inputs[N]>;
+export type Output<N extends ToolName> = z.output<typeof Outputs[N]>;
+
+export class AdapterError extends Error {
+  constructor(readonly code: 'not_supported'|'not_available'|'invalid_input'|'timeout', message:string) {super(message);this.name='AdapterError';}
+}
+/** Trusted in-process snapshot adapter. No untrusted plugin loading or live operations. */
+export interface DevelopmentAdapter {
+  readonly descriptor:{readonly id:string;readonly mode:SourceMode;readonly contractVersion:typeof CONTRACT_VERSION;readonly example:boolean;readonly snapshotId:string};
+  readonly capabilities:readonly ToolName[];
+  invoke<N extends ToolName>(name:N,input:Input<N>,signal:AbortSignal):Promise<Output<N>>;
+}

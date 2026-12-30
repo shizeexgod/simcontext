@@ -1,0 +1,18 @@
+{
+  "manifestVersion": 1,
+  "project": {"id":"harbor-sample","name":"Harbor example multiplayer project","sdkVersion":"sample-1.0","example":true},
+  "resources": [
+    {"id":"core","kind":"shared","version":"1.0","dependencies":[],"description":"Shared domain state and resource IDs."},
+    {"id":"inventory","kind":"server-script","version":"1.0","dependencies":["core"],"description":"Inventory service on the example server."},
+    {"id":"jobs","kind":"server-script","version":"1.2","dependencies":["core","inventory"],"description":"Job progress and inventory dependencies."},
+    {"id":"hud","kind":"client-ui","version":"1.1","dependencies":["jobs"],"description":"Client displays the current fictional job status."}
+  ],
+  "documentation": [
+    {"id":"inventory","language":"en","title":"Inventory resource","excerpt":"Inventory depends on core. Start core first and then inventory. Jobs depend on inventory."},
+    {"id":"jobs","language":"en","title":"Job resource","excerpt":"Jobs depend on core and inventory. HUD consumes job state. Inspect the resource graph before changing the configured set."},
+    {"id":"jobs","language":"ru","title":"Ресурс работ","excerpt":"Работы зависят от core и inventory. HUD использует состояние работы."},
+    {"id":"jobs","language":"vi","title":"Tài nguyên việc làm","excerpt":"Tiếng Việt: jobs phụ thuộc vào core và inventory."}
+  ],
+  "config":{"name":"Harbor development","tickRate":20,"maxPlayers":16,"resources":["core","inventory","jobs","hud"]},
+  "policy":{"tickRate":{"min":15,"max":40},"maxPlayers":{"min":1,"max":64}}
+}

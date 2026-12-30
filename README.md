@@ -1,0 +1,62 @@
+# SimContext SDK
+
+**Give AI coding agents the project context they actually need — without handing them a filesystem, shell, or live server.**
+
+SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It works with Claude Code, Codex, Grok, Gemini, Cursor, or any MCP-compatible client. No proprietary engine, no paid cloud, no LLM of its own.
+
+The current release (0.2.0) provides:
+- A versioned **Project Context Manifest** (JSON Schema + Zod)
+- Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
+- A safe **read-only MCP gateway** with seven tools
+- CLI for validation and graph reports
+- Two adapters: synthetic demo and reviewed local-manifest snapshot
+- Full unit, contract, and real MCP stdio tests
+
+## Quickstart
+
+```sh
+npm ci --ignore-scripts
+npm run typecheck
+npm test
+node dist/cli/index.js --check-manifest examples/harbor-project.json
+```
+
+The Harbor example is a synthetic multiplayer project (core → inventory → jobs → HUD). The check command returns a JSON report with validity, config issues, and topological load order.
+
+### MCP (stdio)
+
+```sh
+node dist/cli/index.js --demo
+# or
+node dist/cli/index.js --manifest examples/harbor-project.json
+```
+
+Add the absolute path to your MCP host. See [docs/host-setup.md](docs/host-setup.md).
+
+### Your own project
+
+Create an explicit JSON export that matches [docs/manifest.md](docs/manifest.md) and [schemas/project-manifest.v1.json](schemas/project-manifest.v1.json). Only include metadata you explicitly allow. No recursive scanning, no shell, no live server connection.
+
+| Tool | Purpose |
+|------|---------|
+| `get_project_info` | Manifest summary, capabilities, resources |
+| `search_sdk_docs` | Ranked multilingual search over included excerpts |
+| `inspect_resource` | Resource metadata by ID |
+| `validate_project_config` | Policy and prerequisite checks |
+| `analyze_resource_graph` | Missing/duplicate deps, cycles, partial order |
+| `get_dev_status` | Explicitly static snapshot status |
+| `get_diagnostics` | Derived static diagnostics |
+
+Every result includes provenance (`source`, `example`, `contractVersion`, `snapshotId`). Outputs are bounded.
+
+## Status
+
+This is an early public release based on a previously private prototype. Real Claude Code / Codex / Windows / macOS interactive verification and live project adapters are still pending. The Harbor example and demo adapter are fully tested.
+
+See [ROADMAP.md](ROADMAP.md), [docs/architecture.md](docs/architecture.md), [docs/security-model.md](docs/security-model.md), and [CHANGELOG.md](CHANGELOG.md).
+
+Russian: [README.ru.md](README.ru.md).
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
