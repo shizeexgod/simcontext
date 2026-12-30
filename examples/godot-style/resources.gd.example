@@ -1,0 +1,9 @@
+# Example of how a Godot project might declare resources.
+# This is documentation only — not executed.
+# A real Godot exporter would walk ProjectSettings or a custom Resource registry
+# and emit the same JSON shape.
+
+# autoload/core.gd          -> id: core,          kind: shared
+# scenes/player.tscn        -> id: player,        kind: client-ui, depends: core
+# scripts/inventory.gd      -> id: inventory,     kind: server-script, depends: core
+# scripts/quests.gd         -> id: quests,        kind: server-script, depends: inventory

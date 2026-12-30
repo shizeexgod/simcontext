@@ -58,3 +58,15 @@ node dist/cli/index.js --manifest /tmp/context.json
 ```
 
 The exporter only writes the explicit registry defined in `resources.js`. It does not scan directories or connect to a server.
+
+## Concrete example: godot-style
+
+See `examples/godot-style/`.
+
+```sh
+node examples/godot-style/export-manifest.mjs /tmp/godot-context.json
+node dist/cli/index.js --check-manifest /tmp/godot-context.json
+node dist/cli/index.js --inspect /tmp/godot-context.json
+```
+
+The exporter emits an explicit list (core → inventory → quests, player → hud). It does not open Godot or scan `res://`.

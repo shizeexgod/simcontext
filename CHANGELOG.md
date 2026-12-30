@@ -1,28 +1,37 @@
 # Changelog
 
+## 0.7.0 — 2026-12-30
+
+### Fixes and review
+- Rewrote `docs/tools-reference.md` for contract v0.3.0; documented `get_adaptive_context` and token fields.
+- Rewrote `docs/architecture.md` to include Adaptive Context, Inspector, and current component diagram.
+- Removed conflicting approximate-savings paragraph from README (exact tokenizer numbers remain).
+- Exported `selectAdaptiveContext`, `countTokens`, and related types from the package entrypoint.
+
+### Additions
+- Godot-style explicit exporter: `examples/godot-style/` with `export-manifest.mjs` and README.
+- Integration test covers graph order, adaptive selection, and snapshot adapter on the Godot example.
+- 27 tests green.
+
 ## 0.6.0 — 2026-12-30
 
-- Real token counting via `js-tiktoken` (cl100k_base).
-- Adaptive Context now returns `exactTokens`, `fullExactTokens`, and `tokenMethod`.
-- Approximate byte-based estimates are still reported for comparison.
-- Concrete exporter example: `examples/node-multiplayer/` with `export-manifest.mjs`.
-- Integration test verifies the exporter output is a valid, analyzable manifest.
-- Large-example savings now measured with the real tokenizer (~74% under limits).
-- 26 tests green.
+- Real cl100k_base token counting (js-tiktoken).
+- Node multiplayer exporter example.
+- 26 tests.
 
 ## 0.5.0 — 2026-12-30
 
-- Fully local SVG inspector (no CDN).
-- CI matrix (ubuntu/windows/macos × Node 20/22) plus package install smoke test.
+- Fully local SVG inspector.
+- CI matrix + package smoke test.
 
 ## 0.4.0 — 2026-12-30
 
-- Token estimates, benchmark, large example, adapters guide.
+- Approximate estimates, benchmark, large example.
 
 ## 0.3.0 — 2026-12-30
 
-- Adaptive Context Engine, Arena example, basic inspector.
+- Adaptive Context Engine, Arena example.
 
 ## 0.2.0 — 2026-12-30
 
-Public initial release under the SimContext name (MIT).
+Public initial release (MIT).

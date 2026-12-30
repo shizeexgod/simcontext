@@ -6,3 +6,7 @@ export { parseManifest, loadManifest, manifestIdentity, MAX_MANIFEST_BYTES } fro
 export type { Snapshot } from './project/manifest.js';
 export { analyzeGraph } from './project/graph.js';
 export { createServer } from './mcp/server.js';
+
+export { selectAdaptiveContext } from './context/adaptive.js';
+export type { AdaptiveRequest, AdaptiveResult } from './context/adaptive.js';
+export { countTokens, measureText } from './context/tokens.js';

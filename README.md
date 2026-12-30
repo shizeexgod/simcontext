@@ -63,10 +63,6 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 
 `examples/node-multiplayer/` contains a small explicit exporter. Run it, then point the CLI or MCP server at the generated JSON. See [docs/adapters.md](docs/adapters.md).
 
-## Previous approximate numbers
-
-On the included large synthetic example (15 resources), `get_adaptive_context` with limits of 5 resources / 3 docs reduces estimated tokens by approximately 78% compared with the full manifest (see `npm run benchmark`). Smaller examples show lower ratios because almost everything remains relevant. Numbers are approximate (4 characters per token) and reproducible.
-
 ## Status
 
 This is an early public release based on a previously private prototype. Real Claude Code / Codex / Windows / macOS interactive verification and live project adapters are still pending. The Harbor example and demo adapter are fully tested.

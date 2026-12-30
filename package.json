@@ -1,6 +1,6 @@
 {
   "name": "simcontext",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Provider-neutral development context SDK for simulation, game server, and multiplayer projects. Versioned manifests, deterministic resource graphs, adaptive context, and a safe read-only MCP gateway.",
   "type": "module",
   "license": "MIT",
@@ -29,7 +29,8 @@
     "examples/harbor-project.json",
     "examples/large-project.json",
     "examples/arena-project.json",
-    "examples/node-multiplayer"
+    "examples/node-multiplayer",
+    "examples/godot-style"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",

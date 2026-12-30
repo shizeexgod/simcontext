@@ -1,14 +1,29 @@
-# Tool reference (contract v0.2.0)
-All seven are read-only, bounded and work against the chosen snapshot. Fields not listed are rejected. Results carry source, example, contractVersion, snapshotId and data. Source is synthetic-demo or local-manifest. An example flag identifies fixture data even when loaded from disk. Errors are generic and do not echo raw inputs.
+# Tool reference (contract v0.3.0)
 
-| Method | Example arguments |
-|---|---|
-| get_project_info | {} |
-| search_sdk_docs | {"query":"inventory","language":"en","limit":3} |
-| inspect_resource | {"resourceId":"jobs"} |
-| validate_project_config | {"config":{"name":"example","tickRate":20,"maxPlayers":32,"resources":["core","inventory","jobs","hud"]}} |
-| get_dev_status | {} |
-| get_diagnostics | {"level":"error","limit":5} |
-| analyze_resource_graph | {} |
+All tools are read-only. Results include provenance: `source`, `example`, `contractVersion`, `snapshotId`.
 
-When config is omitted, validate the selected snapshot config; an explicitly supplied empty config reports missing fields. In the graph result `valid` means no missing edges, duplicate declared edges or cycles. `loadOrder` is a deterministic partial topological order, not instructions to start anything; `blocked` includes cyclic, missing-dependency and downstream resources. Duplicate edges are reported and deduplicated for ordering. `cycles` contains strongly connected components, not a traversal path. Independent loadable resources appear even when another part of the graph is invalid. An invalid graph is not a runtime failure. Diagnostics are derived from current static checks, `timestamp:null`, `live:false`. No live logs or player counts are returned.
+| Tool | Input | Notes |
+|------|-------|-------|
+| get_project_info | {} | Manifest summary, capabilities, resources |
+| search_sdk_docs | { query, language?, limit? } | Ranked search over included excerpts only |
+| inspect_resource | { resourceId } | Metadata by ID, not a path |
+| validate_project_config | { config? } | Policy and prerequisite checks |
+| analyze_resource_graph | {} | Missing/duplicate deps, cycles, partial load order |
+| get_dev_status | {} | Always static; `live: false` |
+| get_diagnostics | { level?, limit? } | Derived static diagnostics |
+| get_adaptive_context | { query, language?, maxResources?, maxDocs? } | Size-bounded relevant subset. Returns exact token counts (`cl100k_base`) and approximate estimates |
+
+## get_adaptive_context details
+
+- Selection: keyword overlap + configured-resource priority + direct dependency inclusion.
+- Limits: `maxResources` (default 8, max 16), `maxDocs` (default 6, max 12).
+- Token fields:
+  - `exactTokens` / `fullExactTokens` — real `cl100k_base` counts
+  - `estimatedTokens` / `fullEstimatedTokens` — ~4 characters per token
+  - `tokenMethod`: `"cl100k_base"`
+  - `savingsRatio`: based on exact tokens
+- Does not perform live search or network access.
+
+## Error shape
+
+On failure the tool returns `isError: true` and a JSON object with `error.code` (`not_supported`, `not_available`, `invalid_input`, `timeout`) and a safe message. Raw user input is not logged.
