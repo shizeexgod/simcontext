@@ -29,3 +29,11 @@ test('arena example graph is valid', async () => {
   assert.ok(graph.loadOrder.includes('lobby'));
   assert.ok(graph.loadOrder.indexOf('lobby') < graph.loadOrder.indexOf('match'));
 });
+
+test('large example shows substantial savings under limits', () => {
+  const large = parseManifest(readFileSync(new URL('../examples/large-project.json', import.meta.url)));
+  const result = selectAdaptiveContext(large.manifest, { query: 'inventory economy', maxResources: 5, maxDocs: 3 });
+  assert.ok(result.savingsRatio > 0.6);
+  assert.ok(result.selectedResources.length <= 5);
+  assert.ok(result.estimatedTokens < result.fullEstimatedTokens);
+});

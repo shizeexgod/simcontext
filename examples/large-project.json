@@ -1,0 +1,265 @@
+{
+  "manifestVersion": 1,
+  "project": {
+    "id": "large-sample",
+    "name": "Large synthetic multiplayer project",
+    "sdkVersion": "sample-1.0",
+    "example": true
+  },
+  "resources": [
+    {
+      "id": "auth",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [],
+      "description": "Auth service for the large sample multiplayer project. Handles auth related state and events."
+    },
+    {
+      "id": "session",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Session service for the large sample multiplayer project. Handles session related state and events."
+    },
+    {
+      "id": "inventory",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Inventory service for the large sample multiplayer project. Handles inventory related state and events."
+    },
+    {
+      "id": "economy",
+      "kind": "service",
+      "version": "1.0",
+      "dependencies": [
+        "auth",
+        "session"
+      ],
+      "description": "Economy service for the large sample multiplayer project. Handles economy related state and events."
+    },
+    {
+      "id": "quest",
+      "kind": "configuration",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Quest service for the large sample multiplayer project. Handles quest related state and events."
+    },
+    {
+      "id": "combat",
+      "kind": "asset",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Combat service for the large sample multiplayer project. Handles combat related state and events."
+    },
+    {
+      "id": "vehicle",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "auth",
+        "session"
+      ],
+      "description": "Vehicle service for the large sample multiplayer project. Handles vehicle related state and events."
+    },
+    {
+      "id": "housing",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Housing service for the large sample multiplayer project. Handles housing related state and events."
+    },
+    {
+      "id": "chat",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Chat service for the large sample multiplayer project. Handles chat related state and events."
+    },
+    {
+      "id": "voice",
+      "kind": "service",
+      "version": "1.0",
+      "dependencies": [
+        "auth",
+        "session"
+      ],
+      "description": "Voice service for the large sample multiplayer project. Handles voice related state and events."
+    },
+    {
+      "id": "admin",
+      "kind": "configuration",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Admin service for the large sample multiplayer project. Handles admin related state and events."
+    },
+    {
+      "id": "metrics",
+      "kind": "asset",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Metrics service for the large sample multiplayer project. Handles metrics related state and events."
+    },
+    {
+      "id": "anticheat-stub",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "auth",
+        "session"
+      ],
+      "description": "Anticheat-stub service for the large sample multiplayer project. Handles anticheat-stub related state and events."
+    },
+    {
+      "id": "persistence",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Persistence service for the large sample multiplayer project. Handles persistence related state and events."
+    },
+    {
+      "id": "replication",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "auth"
+      ],
+      "description": "Replication service for the large sample multiplayer project. Handles replication related state and events."
+    }
+  ],
+  "documentation": [
+    {
+      "id": "auth",
+      "language": "en",
+      "title": "Auth documentation",
+      "excerpt": "The auth resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "session",
+      "language": "en",
+      "title": "Session documentation",
+      "excerpt": "The session resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "inventory",
+      "language": "en",
+      "title": "Inventory documentation",
+      "excerpt": "The inventory resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "economy",
+      "language": "en",
+      "title": "Economy documentation",
+      "excerpt": "The economy resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "quest",
+      "language": "en",
+      "title": "Quest documentation",
+      "excerpt": "The quest resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "combat",
+      "language": "en",
+      "title": "Combat documentation",
+      "excerpt": "The combat resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "vehicle",
+      "language": "en",
+      "title": "Vehicle documentation",
+      "excerpt": "The vehicle resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "housing",
+      "language": "en",
+      "title": "Housing documentation",
+      "excerpt": "The housing resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "chat",
+      "language": "en",
+      "title": "Chat documentation",
+      "excerpt": "The chat resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "voice",
+      "language": "en",
+      "title": "Voice documentation",
+      "excerpt": "The voice resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "admin",
+      "language": "en",
+      "title": "Admin documentation",
+      "excerpt": "The admin resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "metrics",
+      "language": "en",
+      "title": "Metrics documentation",
+      "excerpt": "The metrics resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "anticheat-stub",
+      "language": "en",
+      "title": "Anticheat-stub documentation",
+      "excerpt": "The anticheat-stub resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "persistence",
+      "language": "en",
+      "title": "Persistence documentation",
+      "excerpt": "The persistence resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    },
+    {
+      "id": "replication",
+      "language": "en",
+      "title": "Replication documentation",
+      "excerpt": "The replication resource depends on its declared prerequisites. Review the graph before changing configuration. This is a synthetic example."
+    }
+  ],
+  "config": {
+    "name": "Large development",
+    "tickRate": 20,
+    "maxPlayers": 64,
+    "resources": [
+      "auth",
+      "session",
+      "inventory",
+      "economy",
+      "quest",
+      "combat",
+      "vehicle",
+      "housing"
+    ]
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 128
+    }
+  }
+}
