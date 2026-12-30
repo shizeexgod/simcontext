@@ -4,7 +4,7 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It works with Claude Code, Codex, Grok, Gemini, Cursor, or any MCP-compatible client. No proprietary engine, no paid cloud, no LLM of its own.
 
-The current release (0.5.0) provides:
+The current release (0.6.0) provides:
 - A versioned **Project Context Manifest** (JSON Schema + Zod)
 - Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
 - A safe **read-only MCP gateway** with seven tools
@@ -56,6 +56,14 @@ Every result includes provenance (`source`, `example`, `contractVersion`, `snaps
 
 
 ## Measured context reduction
+
+Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large synthetic example, adaptive selection under limits of 5 resources / 3 docs reduces exact tokens by approximately 74% versus the full manifest (`npm run benchmark`). Smaller examples show lower ratios. Both exact and approximate counts are returned.
+
+## Exporter example
+
+`examples/node-multiplayer/` contains a small explicit exporter. Run it, then point the CLI or MCP server at the generated JSON. See [docs/adapters.md](docs/adapters.md).
+
+## Previous approximate numbers
 
 On the included large synthetic example (15 resources), `get_adaptive_context` with limits of 5 resources / 3 docs reduces estimated tokens by approximately 78% compared with the full manifest (see `npm run benchmark`). Smaller examples show lower ratios because almost everything remains relevant. Numbers are approximate (4 characters per token) and reproducible.
 

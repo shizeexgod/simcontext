@@ -46,3 +46,15 @@ node dist/cli/index.js --manifest context.json
 ```
 
 Godot, Unity, or custom engine exporters follow the same pattern: a reviewed, explicit export step outside the MCP process.
+
+## Concrete example: node-multiplayer
+
+See `examples/node-multiplayer/`.
+
+```sh
+node examples/node-multiplayer/export-manifest.mjs /tmp/context.json
+node dist/cli/index.js --check-manifest /tmp/context.json
+node dist/cli/index.js --manifest /tmp/context.json
+```
+
+The exporter only writes the explicit registry defined in `resources.js`. It does not scan directories or connect to a server.

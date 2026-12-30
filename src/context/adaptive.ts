@@ -1,6 +1,7 @@
 import type { ProjectManifest, ProjectResource } from '../contracts/index.js';
 import { Documentation } from '../contracts/index.js';
 import type { z } from 'zod';
+import { countTokens, estimateTokensFromBytes } from './tokens.js';
 
 type DocType = z.infer<typeof Documentation>;
 
@@ -20,9 +21,12 @@ export interface AdaptiveResult {
   totalDocs: number;
   estimatedBytes: number;
   estimatedTokens: number;
+  exactTokens: number;
   fullEstimatedBytes: number;
   fullEstimatedTokens: number;
+  fullExactTokens: number;
   savingsRatio: number;
+  tokenMethod: 'cl100k_base';
   provenance: { method: 'keyword-overlap+priority'; queryTokens: string[] };
 }
 
@@ -40,11 +44,6 @@ function score(text: string, queryTokens: Set<string>): number {
   let hits = 0;
   for (const t of queryTokens) if (tokens.has(t)) hits++;
   return hits;
-}
-
-/** Rough token estimate: ~4 chars per token for mixed text. Honest approximation, not a model tokenizer. */
-function estimateTokens(bytes: number): number {
-  return Math.ceil(bytes / 4);
 }
 
 export function selectAdaptiveContext(
@@ -110,12 +109,22 @@ export function selectAdaptiveContext(
     bytes += add;
   }
 
-  const fullPayload = {
+  const selectedPayload = JSON.stringify({
+    resources: selectedRes.map(r => ({ id: r.id, kind: r.kind, description: r.description, dependencies: r.dependencies })),
+    documentation: selectedDocs.map(d => ({ id: d.id, language: d.language, title: d.title, excerpt: d.excerpt })),
+  });
+  const fullPayload = JSON.stringify({
     resources: manifest.resources.map(r => ({ id: r.id, kind: r.kind, description: r.description, dependencies: r.dependencies })),
     documentation: manifest.documentation.map(d => ({ id: d.id, language: d.language, title: d.title, excerpt: d.excerpt })),
-  };
-  const fullBytes = JSON.stringify(fullPayload).length;
-  const savingsRatio = fullBytes > 0 ? 1 - bytes / fullBytes : 0;
+  });
+
+  const estimatedBytes = Buffer.byteLength(selectedPayload, 'utf8');
+  const fullEstimatedBytes = Buffer.byteLength(fullPayload, 'utf8');
+  const exactTokens = countTokens(selectedPayload);
+  const fullExactTokens = countTokens(fullPayload);
+  const estimatedTokens = estimateTokensFromBytes(estimatedBytes);
+  const fullEstimatedTokens = estimateTokensFromBytes(fullEstimatedBytes);
+  const savingsRatio = fullExactTokens > 0 ? 1 - exactTokens / fullExactTokens : 0;
 
   return {
     query: req.query,
@@ -128,11 +137,14 @@ export function selectAdaptiveContext(
     })),
     totalResources: manifest.resources.length,
     totalDocs: manifest.documentation.length,
-    estimatedBytes: bytes,
-    estimatedTokens: estimateTokens(bytes),
-    fullEstimatedBytes: fullBytes,
-    fullEstimatedTokens: estimateTokens(fullBytes),
+    estimatedBytes,
+    estimatedTokens,
+    exactTokens,
+    fullEstimatedBytes,
+    fullEstimatedTokens,
+    fullExactTokens,
     savingsRatio: Math.round(savingsRatio * 1000) / 1000,
+    tokenMethod: 'cl100k_base' as const,
     provenance: { method: 'keyword-overlap+priority', queryTokens: [...queryTokens].sort() },
   };
 }

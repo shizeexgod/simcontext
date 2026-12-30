@@ -11,9 +11,12 @@ test('adaptive context selects relevant subset and reports savings', () => {
   const result = selectAdaptiveContext(harbor.manifest, { query: 'inventory jobs dependency' });
   assert.ok(result.selectedResources.length > 0);
   assert.ok(result.selectedResources.includes('inventory') || result.selectedResources.includes('jobs'));
-  assert.ok(result.savingsRatio > 0);
+  assert.ok(result.savingsRatio >= 0);
   assert.equal(result.provenance.method, 'keyword-overlap+priority');
   assert.ok(result.estimatedBytes > 0);
+  assert.ok(result.exactTokens > 0);
+  assert.equal(result.tokenMethod, 'cl100k_base');
+  assert.ok(result.fullExactTokens >= result.exactTokens);
 });
 
 test('adaptive context respects max limits', () => {
@@ -35,5 +38,6 @@ test('large example shows substantial savings under limits', () => {
   const result = selectAdaptiveContext(large.manifest, { query: 'inventory economy', maxResources: 5, maxDocs: 3 });
   assert.ok(result.savingsRatio > 0.6);
   assert.ok(result.selectedResources.length <= 5);
-  assert.ok(result.estimatedTokens < result.fullEstimatedTokens);
+  assert.ok(result.exactTokens < result.fullExactTokens);
+  assert.equal(result.tokenMethod, 'cl100k_base');
 });

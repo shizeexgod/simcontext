@@ -98,9 +98,12 @@ export const Outputs = {
     totalDocs:z.number().int(),
     estimatedBytes:z.number().int(),
     estimatedTokens:z.number().int(),
+    exactTokens:z.number().int(),
     fullEstimatedBytes:z.number().int(),
     fullEstimatedTokens:z.number().int(),
+    fullExactTokens:z.number().int(),
     savingsRatio:z.number(),
+    tokenMethod:z.literal('cl100k_base'),
     provenance:z.strictObject({ method:z.literal('keyword-overlap+priority'), queryTokens:z.array(z.string()).max(64) }),
   })),
 } as const;

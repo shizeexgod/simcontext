@@ -20,7 +20,7 @@ for (const [name, url] of files) {
     const r = selectAdaptiveContext(snap.manifest, { query: q, maxResources: 5, maxDocs: 3 });
     console.log(
       `  "${q}" (max 5/3): ${r.selectedResources.length}/${r.totalResources} res, ${r.selectedDocs.length} docs, ` +
-      `${r.estimatedTokens} tok (full ${r.fullEstimatedTokens}), savings ${(r.savingsRatio * 100).toFixed(1)}%`
+      `exact ${r.exactTokens} tok (full ${r.fullExactTokens}), est ${r.estimatedTokens}/${r.fullEstimatedTokens}, savings ${(r.savingsRatio * 100).toFixed(1)}% [${r.tokenMethod}]`
     );
   }
   console.log('');
