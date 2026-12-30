@@ -10,3 +10,5 @@ export { createServer } from './mcp/server.js';
 export { selectAdaptiveContext } from './context/adaptive.js';
 export type { AdaptiveRequest, AdaptiveResult } from './context/adaptive.js';
 export { countTokens, measureText } from './context/tokens.js';
+export { scoreKeyword, scoreTfidf, buildIdf, rankResources } from './context/ranking.js';
+export type { RankingMethod } from './context/ranking.js';

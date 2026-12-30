@@ -12,6 +12,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node: ['20', '22']
+        exclude:
+          # macOS arm64 runners are frequently capacity-constrained; keep one macOS job
+          - os: macos-latest
+            node: '22'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

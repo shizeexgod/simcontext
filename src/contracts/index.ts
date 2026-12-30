@@ -63,6 +63,7 @@ export const Inputs = {
     language:Language.optional(),
     maxResources:z.number().int().min(1).max(16).default(8),
     maxDocs:z.number().int().min(1).max(12).default(6),
+    method:z.enum(['keyword-overlap','tfidf-lite']).default('keyword-overlap'),
   }),
 } as const;
 
@@ -104,7 +105,7 @@ export const Outputs = {
     fullExactTokens:z.number().int(),
     savingsRatio:z.number(),
     tokenMethod:z.literal('cl100k_base'),
-    provenance:z.strictObject({ method:z.literal('keyword-overlap+priority'), queryTokens:z.array(z.string()).max(64) }),
+    provenance:z.strictObject({ method:z.string().max(64), queryTokens:z.array(z.string()).max(64) }),
   })),
 } as const;
 export type Input<N extends ToolName> = z.output<typeof Inputs[N]>;

@@ -11,7 +11,7 @@ const files = [
 
 const queries = ['inventory jobs', 'match combat hud', 'lobby voice'];
 
-console.log('SimContext adaptive context benchmark (approx. 4 chars/token)\n');
+console.log('SimContext adaptive context benchmark (cl100k_base exact tokens)\n');
 
 for (const [name, url] of files) {
   const snap = parseManifest(readFileSync(url));
@@ -24,4 +24,11 @@ for (const [name, url] of files) {
     );
   }
   console.log('');
+}
+
+console.log('## Method comparison on Large (query: inventory economy)');
+const largeSnap = parseManifest(readFileSync(new URL('../examples/large-project.json', import.meta.url)));
+for (const method of ['keyword-overlap', 'tfidf-lite']) {
+  const r = selectAdaptiveContext(largeSnap.manifest, { query: 'inventory economy', maxResources: 5, maxDocs: 3, method });
+  console.log(`  ${method}: ${r.selectedResources.join(', ')} | exact ${r.exactTokens}/${r.fullExactTokens} (${(r.savingsRatio*100).toFixed(1)}%)`);
 }

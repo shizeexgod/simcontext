@@ -41,3 +41,14 @@ test('large example shows substantial savings under limits', () => {
   assert.ok(result.exactTokens < result.fullExactTokens);
   assert.equal(result.tokenMethod, 'cl100k_base');
 });
+
+test('tfidf-lite method is accepted and returns provenance', () => {
+  const large = parseManifest(readFileSync(new URL('../examples/large-project.json', import.meta.url)));
+  const kw = selectAdaptiveContext(large.manifest, { query: 'inventory economy', maxResources: 4, method: 'keyword-overlap' });
+  const tf = selectAdaptiveContext(large.manifest, { query: 'inventory economy', maxResources: 4, method: 'tfidf-lite' });
+  assert.equal(kw.provenance.method, 'keyword-overlap+priority');
+  assert.equal(tf.provenance.method, 'tfidf-lite+priority');
+  assert.ok(tf.selectedResources.length > 0);
+  assert.equal(tf.tokenMethod, 'cl100k_base');
+  assert.ok(tf.exactTokens > 0);
+});

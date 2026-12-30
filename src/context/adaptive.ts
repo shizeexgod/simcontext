@@ -2,6 +2,7 @@ import type { ProjectManifest, ProjectResource } from '../contracts/index.js';
 import { Documentation } from '../contracts/index.js';
 import type { z } from 'zod';
 import { countTokens, estimateTokensFromBytes } from './tokens.js';
+import { buildIdf, rankResources, type RankingMethod } from './ranking.js';
 
 type DocType = z.infer<typeof Documentation>;
 
@@ -11,6 +12,7 @@ export interface AdaptiveRequest {
   maxResources?: number;
   maxDocs?: number;
   maxBytes?: number;
+  method?: RankingMethod;
 }
 
 export interface AdaptiveResult {
@@ -27,7 +29,7 @@ export interface AdaptiveResult {
   fullExactTokens: number;
   savingsRatio: number;
   tokenMethod: 'cl100k_base';
-  provenance: { method: 'keyword-overlap+priority'; queryTokens: string[] };
+  provenance: { method: string; queryTokens: string[] };
 }
 
 function tokenize(s: string): Set<string> {
@@ -55,16 +57,11 @@ export function selectAdaptiveContext(
   const maxBytes = Math.min(req.maxBytes ?? 12_000, 32_000);
   const queryTokens = tokenize(req.query);
 
-  // Score resources; boost those that appear in the configured set
+  const method: RankingMethod = req.method ?? 'keyword-overlap';
   const configured = new Set(manifest.config.resources ?? []);
-  const resourceScores = manifest.resources.map(r => ({
-    id: r.id,
-    score: score(`${r.id} ${r.description} ${r.kind}`, queryTokens)
-      + (configured.has(r.id) ? 1 : 0)
-      + (r.dependencies.length === 0 ? 0.3 : 0),
-    resource: r,
-  }));
-  resourceScores.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  const idf = method === 'tfidf-lite' ? buildIdf(manifest) : new Map<string, number>();
+  const ranked = rankResources(manifest.resources, queryTokens, method, idf, configured);
+  const resourceScores = ranked.map(r => ({ id: r.id, score: r.score, resource: r.item }));
 
   const selectedRes: ProjectResource[] = [];
   const selectedDocs: DocType[] = [];
@@ -145,6 +142,6 @@ export function selectAdaptiveContext(
     fullExactTokens,
     savingsRatio: Math.round(savingsRatio * 1000) / 1000,
     tokenMethod: 'cl100k_base' as const,
-    provenance: { method: 'keyword-overlap+priority', queryTokens: [...queryTokens].sort() },
+    provenance: { method: method === 'tfidf-lite' ? 'tfidf-lite+priority' : 'keyword-overlap+priority', queryTokens: [...queryTokens].sort() },
   };
 }

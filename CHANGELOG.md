@@ -1,45 +1,38 @@
 # Changelog
 
+## 0.8.0 — 2026-12-30
+
+- Adaptive Context supports two ranking methods: `keyword-overlap` (default) and `tfidf-lite`.
+- `tfidf-lite` computes IDF only over the current snapshot (no external corpus).
+- Benchmark includes a side-by-side method comparison.
+- On the large example the two methods currently select the same top resources for the tested query; both are measured and reported.
+- 28 tests green.
+- CI matrix excludes macOS + Node 22 (GitHub arm64 runner capacity cancellations). Ubuntu, Windows, and macOS Node 20 remain.
+
 ## 0.7.1 — 2026-12-30
 
-### CI fixes
-- Package job now runs `npm run test:package` (builds dist, verifies exact file list, installs tarball, runs smoke tests as ESM).
-- Updated `scripts/check-package.mjs` expected file list to match current package contents (45 files).
-- Test script no longer uses a shell glob; tests are listed explicitly so Windows finds them.
-- Exporter tests use `fileURLToPath` instead of `URL.pathname` (fixes `D:\D:\...` paths on Windows).
+- CI fixes: package job uses `test:package`, portable test list, `fileURLToPath` in exporters.
+- Windows and package jobs green.
 
 ## 0.7.0 — 2026-12-30
 
-
-### Fixes and review
-- Rewrote `docs/tools-reference.md` for contract v0.3.0; documented `get_adaptive_context` and token fields.
-- Rewrote `docs/architecture.md` to include Adaptive Context, Inspector, and current component diagram.
-- Removed conflicting approximate-savings paragraph from README (exact tokenizer numbers remain).
-- Exported `selectAdaptiveContext`, `countTokens`, and related types from the package entrypoint.
-
-### Additions
-- Godot-style explicit exporter: `examples/godot-style/` with `export-manifest.mjs` and README.
-- Integration test covers graph order, adaptive selection, and snapshot adapter on the Godot example.
-- 27 tests green.
+- Docs review fixes, Godot-style exporter.
 
 ## 0.6.0 — 2026-12-30
 
-- Real cl100k_base token counting (js-tiktoken).
-- Node multiplayer exporter example.
-- 26 tests.
+- Real cl100k_base token counting, node-multiplayer exporter.
 
 ## 0.5.0 — 2026-12-30
 
-- Fully local SVG inspector.
-- CI matrix + package smoke test.
+- Local SVG inspector, CI matrix.
 
 ## 0.4.0 — 2026-12-30
 
-- Approximate estimates, benchmark, large example.
+- Benchmark, large example.
 
 ## 0.3.0 — 2026-12-30
 
-- Adaptive Context Engine, Arena example.
+- Adaptive Context Engine.
 
 ## 0.2.0 — 2026-12-30
 

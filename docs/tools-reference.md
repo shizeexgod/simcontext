@@ -11,11 +11,11 @@ All tools are read-only. Results include provenance: `source`, `example`, `contr
 | analyze_resource_graph | {} | Missing/duplicate deps, cycles, partial load order |
 | get_dev_status | {} | Always static; `live: false` |
 | get_diagnostics | { level?, limit? } | Derived static diagnostics |
-| get_adaptive_context | { query, language?, maxResources?, maxDocs? } | Size-bounded relevant subset. Returns exact token counts (`cl100k_base`) and approximate estimates |
+| get_adaptive_context | { query, language?, maxResources?, maxDocs?, method? } | Size-bounded relevant subset. `method`: `keyword-overlap` (default) or `tfidf-lite`. Returns exact `cl100k_base` token counts. |
 
 ## get_adaptive_context details
 
-- Selection: keyword overlap + configured-resource priority + direct dependency inclusion.
+- Selection: `keyword-overlap` (default) or `tfidf-lite` (IDF computed only over the current snapshot) + configured-resource priority + direct dependency inclusion.
 - Limits: `maxResources` (default 8, max 16), `maxDocs` (default 6, max 12).
 - Token fields:
   - `exactTokens` / `fullExactTokens` — real `cl100k_base` counts
