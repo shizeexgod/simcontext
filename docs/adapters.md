@@ -1,0 +1,48 @@
+# Adapters
+
+SimContext adapters produce a reviewed Project Context Manifest. They never give the MCP process a filesystem, shell, or live server by default.
+
+## Current adapters
+
+| Adapter | Mode | Status |
+|---------|------|--------|
+| DemoAdapter | synthetic-demo | Built-in, fully tested |
+| SnapshotAdapter | local-manifest | Loads a user-reviewed JSON export |
+
+## Writing a new adapter
+
+1. Export only metadata the project owner explicitly allows (resource IDs, kinds, declared dependencies, short excerpts, safe config).
+2. Produce a JSON object that validates against `schemas/project-manifest.v1.json`.
+3. Load it with `SnapshotAdapter` or implement `DevelopmentAdapter` if you need custom behavior.
+4. Keep the process read-only. Do not scan the filesystem recursively or open network connections unless the user runs a separate, reviewed exporter.
+
+## Example: simple Node multiplayer exporter (sketch)
+
+A project using a plain Node server can write a small script that reads its own resource registry and emits a manifest:
+
+```js
+// export-manifest.mjs (run by the project owner, not by the MCP server)
+import { writeFileSync } from 'node:fs';
+const resources = [
+  { id: 'core', kind: 'shared', version: '1.0', dependencies: [], description: 'Core state' },
+  // ...
+];
+const manifest = {
+  manifestVersion: 1,
+  project: { id: 'my-server', name: 'My Server', sdkVersion: '1.0', example: false },
+  resources,
+  documentation: [],
+  config: { name: 'dev', tickRate: 20, maxPlayers: 32, resources: resources.map(r => r.id) },
+  policy: { tickRate: { min: 10, max: 60 }, maxPlayers: { min: 1, max: 128 } },
+};
+writeFileSync('context.json', JSON.stringify(manifest, null, 2));
+```
+
+Then:
+
+```sh
+node dist/cli/index.js --check-manifest context.json
+node dist/cli/index.js --manifest context.json
+```
+
+Godot, Unity, or custom engine exporters follow the same pattern: a reviewed, explicit export step outside the MCP process.
