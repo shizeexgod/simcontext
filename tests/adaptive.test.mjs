@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { selectAdaptiveContext } from '../dist/context/adaptive.js';
+import { parseManifest } from '../dist/project/manifest.js';
+import { readFileSync } from 'node:fs';
+
+const harbor = parseManifest(readFileSync(new URL('../examples/harbor-project.json', import.meta.url)));
+const arena = parseManifest(readFileSync(new URL('../examples/arena-project.json', import.meta.url)));
+
+test('adaptive context selects relevant subset and reports savings', () => {
+  const result = selectAdaptiveContext(harbor.manifest, { query: 'inventory jobs dependency' });
+  assert.ok(result.selectedResources.length > 0);
+  assert.ok(result.selectedResources.includes('inventory') || result.selectedResources.includes('jobs'));
+  assert.ok(result.savingsRatio > 0);
+  assert.equal(result.provenance.method, 'keyword-overlap');
+  assert.ok(result.estimatedBytes > 0);
+});
+
+test('adaptive context respects max limits', () => {
+  const result = selectAdaptiveContext(arena.manifest, { query: 'match combat hud', maxResources: 2, maxDocs: 1 });
+  assert.ok(result.selectedResources.length <= 2);
+  assert.ok(result.selectedDocs.length <= 1);
+});
+
+test('arena example graph is valid', async () => {
+  const { analyzeGraph } = await import('../dist/project/graph.js');
+  const graph = analyzeGraph(arena.manifest.resources);
+  assert.equal(graph.valid, true);
+  assert.ok(graph.loadOrder.includes('lobby'));
+  assert.ok(graph.loadOrder.indexOf('lobby') < graph.loadOrder.indexOf('match'));
+});

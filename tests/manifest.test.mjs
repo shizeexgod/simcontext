@@ -119,7 +119,7 @@ for(const mode of ['auto','legacy']){
     try{
       await client.connect(transport);
       assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),[...TOOL_NAMES].sort());
-      const args={get_project_info:{},search_sdk_docs:{query:'inventory'},inspect_resource:{resourceId:'jobs'},validate_project_config:{},get_dev_status:{},get_diagnostics:{},analyze_resource_graph:{}};
+      const args={get_project_info:{},search_sdk_docs:{query:'inventory'},inspect_resource:{resourceId:'jobs'},validate_project_config:{},get_dev_status:{},get_diagnostics:{},analyze_resource_graph:{}, get_adaptive_context:{query:"inventory"}};
       let snapshotId;
       for(const name of TOOL_NAMES){
         const result=await client.callTool({name,arguments:args[name]});

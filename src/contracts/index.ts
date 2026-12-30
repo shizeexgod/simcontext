@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
-export const CONTRACT_VERSION = '0.2.0' as const;
+export const CONTRACT_VERSION = '0.3.0' as const;
 export const MANIFEST_VERSION = 1 as const;
 export const TOOL_NAMES = [
   'get_project_info', 'search_sdk_docs', 'inspect_resource',
-  'validate_project_config', 'get_dev_status', 'get_diagnostics', 'analyze_resource_graph',
+  'validate_project_config', 'get_dev_status', 'get_diagnostics', 'analyze_resource_graph', 'get_adaptive_context',
 ] as const;
 export type ToolName = typeof TOOL_NAMES[number];
 export const SOURCE_MODES = ['synthetic-demo','local-manifest'] as const;
@@ -58,6 +58,12 @@ export const Inputs = {
   get_dev_status:z.strictObject({}),
   get_diagnostics:z.strictObject({level:Level.optional(),limit:z.number().int().min(1).max(20).default(10)}),
   analyze_resource_graph:z.strictObject({}),
+  get_adaptive_context:z.strictObject({
+    query:z.string().trim().min(1).max(256),
+    language:Language.optional(),
+    maxResources:z.number().int().min(1).max(16).default(8),
+    maxDocs:z.number().int().min(1).max(12).default(6),
+  }),
 } as const;
 
 export const GraphResult = z.strictObject({
@@ -75,13 +81,25 @@ function result<T extends z.ZodType>(data:T) {
     snapshotId:z.string().regex(/^sha256:[a-f0-9]{64}$/),data});
 }
 export const Outputs = {
-  get_project_info:result(z.strictObject({id:ResourceId,name:safeText(100),sdkVersion:safeText(32),capabilities:z.array(z.enum(TOOL_NAMES)).max(7),resources:z.array(Resource).max(32)})),
+  get_project_info:result(z.strictObject({id:ResourceId,name:safeText(100),sdkVersion:safeText(32),capabilities:z.array(z.enum(TOOL_NAMES)).max(8),resources:z.array(Resource).max(32)})),
   search_sdk_docs:result(z.strictObject({language:Language,matches:z.array(Documentation).max(10)})),
   inspect_resource:result(Resource),
   validate_project_config:result(z.strictObject({schema:z.literal('project-config/v1'),valid:z.boolean(),issues:z.array(issue).max(40)})),
   get_dev_status:result(z.strictObject({state:z.literal('not-connected'),environment:z.enum(['synthetic','local-snapshot']),live:z.literal(false),detail:safeText(300)})),
   get_diagnostics:result(z.strictObject({entries:z.array(diagnostic).max(20),live:z.literal(false)})),
   analyze_resource_graph:result(GraphResult),
+  get_adaptive_context:result(z.strictObject({
+    query:z.string(),
+    selectedResources:z.array(ResourceId).max(16),
+    selectedDocs:z.array(z.strictObject({
+      id:ResourceId, language:Language, title:safeText(100), excerpt:safeText(800)
+    })).max(12),
+    totalResources:z.number().int(),
+    totalDocs:z.number().int(),
+    estimatedBytes:z.number().int(),
+    savingsRatio:z.number(),
+    provenance:z.strictObject({ method:z.literal('keyword-overlap'), queryTokens:z.array(z.string()).max(64) }),
+  })),
 } as const;
 export type Input<N extends ToolName> = z.output<typeof Inputs[N]>;
 export type Output<N extends ToolName> = z.output<typeof Outputs[N]>;

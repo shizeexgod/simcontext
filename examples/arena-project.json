@@ -1,0 +1,19 @@
+{
+  "manifestVersion": 1,
+  "project": {"id":"arena-sample","name":"Arena example multiplayer project","sdkVersion":"sample-1.0","example":true},
+  "resources": [
+    {"id":"lobby","kind":"service","version":"1.0","dependencies":[],"description":"Player matchmaking and room assignment."},
+    {"id":"match","kind":"server-script","version":"1.1","dependencies":["lobby"],"description":"Active match state and simulation tick."},
+    {"id":"combat","kind":"shared","version":"1.0","dependencies":["match"],"description":"Shared combat rules and hit detection."},
+    {"id":"hud","kind":"client-ui","version":"1.2","dependencies":["combat"],"description":"Client health, score, and round display."},
+    {"id":"voice","kind":"service","version":"0.9","dependencies":["lobby"],"description":"Optional proximity voice channels."}
+  ],
+  "documentation": [
+    {"id":"lobby","language":"en","title":"Lobby resource","excerpt":"Lobby assigns players to matches. Start lobby before match."},
+    {"id":"match","language":"en","title":"Match resource","excerpt":"Match depends on lobby. Combat rules are applied inside the match tick."},
+    {"id":"combat","language":"en","title":"Combat resource","excerpt":"Shared combat definitions used by both server and client prediction."},
+    {"id":"hud","language":"ru","title":"HUD арены","excerpt":"Клиентский HUD отображает здоровье и счёт. Зависит от combat."}
+  ],
+  "config":{"name":"Arena development","tickRate":30,"maxPlayers":16,"resources":["lobby","match","combat","hud"]},
+  "policy":{"tickRate":{"min":20,"max":60},"maxPlayers":{"min":2,"max":32}}
+}

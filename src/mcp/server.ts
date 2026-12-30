@@ -67,5 +67,9 @@ export function createServer(adapter: DevelopmentAdapter = new DemoAdapter()) {
     description: 'Analyze declared prerequisites, missing or duplicate dependencies, cycles, and deterministic partial load order. Does not load resources.',
     inputSchema:Inputs.analyze_resource_graph,outputSchema:Outputs.analyze_resource_graph,annotations:annotation,
   },args=>run('analyze_resource_graph',args));
+  if (allowed.has('get_adaptive_context')) server.registerTool('get_adaptive_context', {
+    description: 'Return a size-bounded relevant subset of resources and documentation for a query. Keyword-overlap selection with measured savings. Not a live search.',
+    inputSchema: Inputs.get_adaptive_context, outputSchema: Outputs.get_adaptive_context, annotations: annotation,
+  }, args => run('get_adaptive_context', args));
   return server;
 }

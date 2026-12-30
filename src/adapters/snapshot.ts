@@ -1,6 +1,7 @@
 import { AdapterError, CONTRACT_VERSION, Inputs, Outputs, TOOL_NAMES, Manifest } from '../contracts/index.js';
 import type {DevelopmentAdapter, ProjectConfig, ProjectManifest, SourceMode, Input, Output, ToolName} from '../contracts/index.js';
 import { analyzeGraph } from '../project/graph.js';
+import { selectAdaptiveContext } from '../context/adaptive.js';
 import {manifestIdentity} from '../project/manifest.js';
 import type { Snapshot } from '../project/manifest.js';
 
@@ -63,6 +64,16 @@ export class SnapshotAdapter implements DevelopmentAdapter {
         data={state:'not-connected',environment:this.descriptor.mode==='synthetic-demo'?'synthetic':'local-snapshot',live:false,
           detail:'Static project context only. No live server connection or process check.'};break;
       case 'analyze_resource_graph':data=analyzeGraph(m.resources);break;
+      case 'get_adaptive_context': {
+        const input = parsed as Input<'get_adaptive_context'>;
+        data = selectAdaptiveContext(m, {
+          query: input.query,
+          ...(input.language ? { language: input.language } : {}),
+          maxResources: input.maxResources,
+          maxDocs: input.maxDocs,
+        });
+        break;
+      }
       case 'get_diagnostics': {
         const {level,limit}=parsed as Input<'get_diagnostics'>;
         const g=analyzeGraph(m.resources), v=validate(m.config,m);

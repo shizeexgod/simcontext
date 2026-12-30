@@ -4,12 +4,15 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It works with Claude Code, Codex, Grok, Gemini, Cursor, or any MCP-compatible client. No proprietary engine, no paid cloud, no LLM of its own.
 
-The current release (0.2.0) provides:
+The current release (0.3.0) provides:
 - A versioned **Project Context Manifest** (JSON Schema + Zod)
 - Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
 - A safe **read-only MCP gateway** with seven tools
 - CLI for validation and graph reports
 - Two adapters: synthetic demo and reviewed local-manifest snapshot
+- Adaptive Context Engine (`get_adaptive_context`) with measurable savings
+- Minimal local Context Inspector (`--inspect`)
+- Arena example project
 - Full unit, contract, and real MCP stdio tests
 
 ## Quickstart

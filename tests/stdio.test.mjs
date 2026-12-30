@@ -8,7 +8,7 @@ import {TOOL_NAMES, Outputs} from '../dist/index.js';
 const cli = process.env.SIMCONTEXT_TEST_INSTALLED_CLI ?? fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 for (const mode of ['auto','legacy']) {
   test('official MCP client stdio '+mode+': discovery and every read-only tool', {timeout: 15000}, async () => {
-    const client = new Client({name:'simcontext-test-client',version:'0.2.0'},{versionNegotiation:{mode}});
+    const client = new Client({name:'simcontext-test-client',version:'0.3.0'},{versionNegotiation:{mode}});
     const transport = new StdioClientTransport({command:process.execPath,args:[cli,'--demo'],env:{PATH:process.env.PATH??''}});
     try {
       await client.connect(transport);
@@ -22,14 +22,14 @@ for (const mode of ['auto','legacy']) {
       }
       const args = {
         get_project_info: {}, search_sdk_docs:{query:'demo'}, inspect_resource:{resourceId:'demo-ui'},
-        validate_project_config:{}, get_dev_status:{}, get_diagnostics:{limit:1}, analyze_resource_graph:{},
+        validate_project_config:{}, get_dev_status:{}, get_diagnostics:{limit:1}, analyze_resource_graph:{}, get_adaptive_context:{query:'inventory'},
       };
       for (const name of TOOL_NAMES) {
         const result = await client.callTool({name,arguments:args[name]});
         assert.equal(result.isError??false,false,name);
         const parsed = Outputs[name].parse(result.structuredContent);
         assert.equal(parsed.source,'synthetic-demo');
-        assert.equal(parsed.contractVersion,'0.2.0');
+        assert.equal(parsed.contractVersion,'0.3.0');
         assert.deepEqual(JSON.parse(result.content[0].text),parsed);
       }
       const invalid = await client.callTool({name:'inspect_resource',arguments:{resourceId:'does-not-exist'}});
