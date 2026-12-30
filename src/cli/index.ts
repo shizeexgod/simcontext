@@ -32,7 +32,7 @@ try {
       if (!result.data.valid || !graph.valid) process.exitCode = 2;
     } else if (args[0] === '--inspect') {
       const graph = analyzeGraph(snap.manifest.resources);
-      const html = generateInspectorHtml(graph, snap.manifest.project.name);
+      const html = generateInspectorHtml(graph, snap.manifest.resources, snap.manifest.project.name);
       const out = args[2] ?? 'inspector.html';
       writeFileSync(out, html, 'utf8');
       console.log(`Wrote ${out} (${graph.resourceCount} resources, valid=${graph.valid})`);

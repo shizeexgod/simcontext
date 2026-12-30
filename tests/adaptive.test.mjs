@@ -12,7 +12,7 @@ test('adaptive context selects relevant subset and reports savings', () => {
   assert.ok(result.selectedResources.length > 0);
   assert.ok(result.selectedResources.includes('inventory') || result.selectedResources.includes('jobs'));
   assert.ok(result.savingsRatio > 0);
-  assert.equal(result.provenance.method, 'keyword-overlap');
+  assert.equal(result.provenance.method, 'keyword-overlap+priority');
   assert.ok(result.estimatedBytes > 0);
 });
 

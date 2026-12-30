@@ -97,8 +97,11 @@ export const Outputs = {
     totalResources:z.number().int(),
     totalDocs:z.number().int(),
     estimatedBytes:z.number().int(),
+    estimatedTokens:z.number().int(),
+    fullEstimatedBytes:z.number().int(),
+    fullEstimatedTokens:z.number().int(),
     savingsRatio:z.number(),
-    provenance:z.strictObject({ method:z.literal('keyword-overlap'), queryTokens:z.array(z.string()).max(64) }),
+    provenance:z.strictObject({ method:z.literal('keyword-overlap+priority'), queryTokens:z.array(z.string()).max(64) }),
   })),
 } as const;
 export type Input<N extends ToolName> = z.output<typeof Inputs[N]>;

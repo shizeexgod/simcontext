@@ -1,6 +1,7 @@
 import type { ProjectManifest, ProjectResource } from '../contracts/index.js';
 import { Documentation } from '../contracts/index.js';
 import type { z } from 'zod';
+
 type DocType = z.infer<typeof Documentation>;
 
 export interface AdaptiveRequest {
@@ -18,8 +19,11 @@ export interface AdaptiveResult {
   totalResources: number;
   totalDocs: number;
   estimatedBytes: number;
+  estimatedTokens: number;
+  fullEstimatedBytes: number;
+  fullEstimatedTokens: number;
   savingsRatio: number;
-  provenance: { method: 'keyword-overlap'; queryTokens: string[] };
+  provenance: { method: 'keyword-overlap+priority'; queryTokens: string[] };
 }
 
 function tokenize(s: string): Set<string> {
@@ -38,6 +42,11 @@ function score(text: string, queryTokens: Set<string>): number {
   return hits;
 }
 
+/** Rough token estimate: ~4 chars per token for mixed text. Honest approximation, not a model tokenizer. */
+function estimateTokens(bytes: number): number {
+  return Math.ceil(bytes / 4);
+}
+
 export function selectAdaptiveContext(
   manifest: ProjectManifest,
   req: AdaptiveRequest
@@ -47,9 +56,13 @@ export function selectAdaptiveContext(
   const maxBytes = Math.min(req.maxBytes ?? 12_000, 32_000);
   const queryTokens = tokenize(req.query);
 
+  // Score resources; boost those that appear in the configured set
+  const configured = new Set(manifest.config.resources ?? []);
   const resourceScores = manifest.resources.map(r => ({
     id: r.id,
-    score: score(`${r.id} ${r.description} ${r.kind}`, queryTokens) + (r.dependencies.length === 0 ? 0.5 : 0),
+    score: score(`${r.id} ${r.description} ${r.kind}`, queryTokens)
+      + (configured.has(r.id) ? 1 : 0)
+      + (r.dependencies.length === 0 ? 0.3 : 0),
     resource: r,
   }));
   resourceScores.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
@@ -60,33 +73,48 @@ export function selectAdaptiveContext(
 
   for (const item of resourceScores) {
     if (selectedRes.length >= maxResources) break;
-    const add = JSON.stringify({ id: item.id, description: item.resource.description }).length;
+    const add = JSON.stringify({ id: item.id, kind: item.resource.kind, description: item.resource.description }).length;
     if (bytes + add > maxBytes) continue;
     selectedRes.push(item.resource);
     bytes += add;
   }
 
-  // Prefer docs that match selected resources or query
+  // Always include direct dependencies of selected resources if space allows
+  const selectedIds = new Set(selectedRes.map(r => r.id));
+  for (const r of selectedRes) {
+    for (const dep of r.dependencies) {
+      if (selectedIds.has(dep)) continue;
+      const depRes = manifest.resources.find(x => x.id === dep);
+      if (!depRes || selectedRes.length >= maxResources) continue;
+      const add = JSON.stringify({ id: dep, description: depRes.description }).length;
+      if (bytes + add > maxBytes) continue;
+      selectedRes.push(depRes);
+      selectedIds.add(dep);
+      bytes += add;
+    }
+  }
+
   const docCandidates = manifest.documentation
     .filter(d => !req.language || d.language === req.language)
     .map(d => ({
       doc: d,
-      score: score(`${d.title} ${d.excerpt}`, queryTokens) + (selectedRes.some(r => r.id === d.id) ? 2 : 0),
+      score: score(`${d.title} ${d.excerpt}`, queryTokens) + (selectedIds.has(d.id) ? 2 : 0),
     }))
     .sort((a, b) => b.score - a.score || a.doc.id.localeCompare(b.doc.id));
 
   for (const item of docCandidates) {
     if (selectedDocs.length >= maxDocs) break;
-    const add = item.doc.excerpt.length + item.doc.title.length;
+    const add = item.doc.excerpt.length + item.doc.title.length + 32;
     if (bytes + add > maxBytes) continue;
     selectedDocs.push(item.doc);
     bytes += add;
   }
 
-  const fullBytes = JSON.stringify({
-    resources: manifest.resources,
-    documentation: manifest.documentation,
-  }).length;
+  const fullPayload = {
+    resources: manifest.resources.map(r => ({ id: r.id, kind: r.kind, description: r.description, dependencies: r.dependencies })),
+    documentation: manifest.documentation.map(d => ({ id: d.id, language: d.language, title: d.title, excerpt: d.excerpt })),
+  };
+  const fullBytes = JSON.stringify(fullPayload).length;
   const savingsRatio = fullBytes > 0 ? 1 - bytes / fullBytes : 0;
 
   return {
@@ -101,7 +129,10 @@ export function selectAdaptiveContext(
     totalResources: manifest.resources.length,
     totalDocs: manifest.documentation.length,
     estimatedBytes: bytes,
+    estimatedTokens: estimateTokens(bytes),
+    fullEstimatedBytes: fullBytes,
+    fullEstimatedTokens: estimateTokens(fullBytes),
     savingsRatio: Math.round(savingsRatio * 1000) / 1000,
-    provenance: { method: 'keyword-overlap', queryTokens: [...queryTokens].sort() },
+    provenance: { method: 'keyword-overlap+priority', queryTokens: [...queryTokens].sort() },
   };
 }
