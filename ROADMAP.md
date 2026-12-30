@@ -1,23 +1,22 @@
 # Roadmap
 
-## Done in 0.4.0
+## Done
 
-- Token estimates and dependency-aware selection in Adaptive Context
-- Mermaid-based Context Inspector with edges
-- Reproducible benchmark script (`npm run benchmark`)
-- CONTRIBUTING.md
+- 0.2.0 — Public release: manifest, graph, 7 MCP tools, CLI, tests
+- 0.3.0 — Adaptive Context Engine, Arena example, basic inspector
+- 0.4.0 — Token estimates, Mermaid inspector, benchmark, large example (~78% savings under limits), CONTRIBUTING.md, adapters guide
 
-## Near-term (0.5.x)
+## Near-term
 
-- Real tokenizer integration (optional) for more accurate token counts
-- Additional example adapter or Godot-style resource export sample
-- Tighter adaptive selection defaults that demonstrate higher savings on larger manifests
-- Cross-platform CI (Windows/macOS) and package install verification
+- Optional real tokenizer (tiktoken or equivalent) behind a flag
+- One more concrete exporter example (Godot resource list or Colyseus-style rooms)
+- Cross-platform CI (Windows + macOS) and `npm pack` install verification in CI
+- Local-only inspector option (no CDN Mermaid)
 
 ## Later
 
-- Impact analysis before changes
-- Optional write operations with preview / confirmation / rollback
+- Impact analysis
+- Optional write path with preview / confirmation / rollback
 - Community adapters
 
-All completed work is backed by tests. Savings numbers are measured on the included examples; larger real projects will show higher ratios.
+All shipped features have tests. Savings figures are measured and reproducible via `npm run benchmark`.
