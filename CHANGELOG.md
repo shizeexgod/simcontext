@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a bounded portable reviewed workspace bundle for one-file validation, MCP startup/host preview, and local HTML inspection; optional static declaration artifacts retain existing binding and coverage checks. Existing files are never overwritten.
+
 - Added `--capture-source` / `--check-source` local source inventory using an explicit reviewed canonical root and file-to-resource map. Exact bounded SHA-256 byte fingerprints detect source-only edits, explicit moves and missing files without scanning, raw source output or MCP filesystem access. Separate from metadata handoff freshness; no Git attestation.
 
 - Added `--compare-context` paired baseline/candidate quality gate using exactly the same reviewed suite; per-case transitions, newly missing/excluded IDs, prerequisite drift and exact signed projection deltas. Candidate must pass independently even when baseline already fails. Added a second original competing Unity scene and query-swap controls under a one-closure budget for both ranking methods.
