@@ -61,21 +61,25 @@ function projectFor(snapshot:Snapshot){
 /** Only used with an explicitly reviewed, stable, local directory. */
 type CheckedPath={path:string,stat:BigIntStats};
 type Probe={chain:CheckedPath[],missingAt:number|null,file?:CheckedPath};
-function sameStat(a:BigIntStats,b:BigIntStats):boolean{
-  return a.dev===b.dev&&a.ino===b.ino&&a.mode===b.mode&&a.nlink===b.nlink&&a.size===b.size&&
-    a.mtimeNs===b.mtimeNs&&a.ctimeNs===b.ctimeNs;
+class InventoryFailure extends Error {}
+function fail(stage:string):never { throw new InventoryFailure('Reviewed source inventory: '+stage+'.'); }
+const statFields=['dev','ino','mode','nlink','size','mtimeNs','ctimeNs'] as const;
+function statDifferences(a:BigIntStats,b:BigIntStats):string[]{
+  return statFields.filter(field=>a[field]!==b[field]);
 }
+function sameStat(a:BigIntStats,b:BigIntStats):boolean{return statDifferences(a,b).length===0;}
 async function validateRoot(rootPath:string):Promise<CheckedPath>{
   if(typeof rootPath!=='string'||!rootPath.trim()) throw new Error('Choose an explicit local root.');
   const path=resolve(rootPath);
   if(path===parsePath(path).root) throw new Error('Choose a project directory, not a filesystem root.');
-  const stat=await lstat(path,{bigint:true});
-  if(!stat.isDirectory()||stat.isSymbolicLink()||await realpath(path)!==path) throw new Error('Choose a canonical local directory.');
+  const stat=await lstat(path,{bigint:true}).catch(()=>fail('root-inspection-failed'));
+  if(!stat.isDirectory()||stat.isSymbolicLink()) fail('root-not-regular-directory');
+  if(await realpath(path).catch(()=>fail('root-canonical-check-failed'))!==path) fail('root-not-canonical');
   return {path,stat};
 }
 async function verifyRoot(root:CheckedPath):Promise<void>{
   const current=await validateRoot(root.path);
-  if(!sameStat(root.stat,current.stat)) throw new Error('Reviewed root changed.');
+  if(!sameStat(root.stat,current.stat)) fail('root-stat-changed: '+statDifferences(root.stat,current.stat).join(','));
 }
 async function probe(root:CheckedPath,choice:Choice):Promise<Probe>{
   const chain:CheckedPath[]=[];
@@ -87,11 +91,12 @@ async function probe(root:CheckedPath,choice:Choice):Promise<Probe>{
     try {stat=await lstat(path,{bigint:true});}
     catch(error){
       if((error as NodeJS.ErrnoException).code==='ENOENT') return {chain,missingAt:i};
-      throw error;
+      fail('path-inspection-failed');
     }
     const last=i===parts.length-1;
-    if(stat.isSymbolicLink()||(last?(!stat.isFile()||stat.nlink!==1n):!stat.isDirectory())||await realpath(path)!==path)
-      throw new Error('Reviewed source path is not a canonical regular file.');
+    if(stat.isSymbolicLink()) fail('path-symbolic-link');
+    if(last?(!stat.isFile()||stat.nlink!==1n):!stat.isDirectory()) fail('path-not-regular-or-hardlinked');
+    if(await realpath(path).catch(()=>fail('path-canonical-check-failed'))!==path) fail('path-not-canonical');
     chain.push({path,stat});
   }
   return {chain,missingAt:null,file:chain.at(-1)!};
@@ -100,22 +105,24 @@ function sameProbe(a:Probe,b:Probe):boolean {
   return a.missingAt===b.missingAt&&a.chain.length===b.chain.length&&a.chain.every((c,i)=>c.path===b.chain[i]!.path&&sameStat(c.stat,b.chain[i]!.stat));
 }
 async function hashFile(file:CheckedPath,remaining:number):Promise<{bytes:number,digest:string}>{
-  if(file.stat.size>BigInt(MAX_FILE_BYTES)||file.stat.size>BigInt(remaining)) throw new Error('Reviewed source exceeds byte limits.');
+  if(file.stat.size>BigInt(MAX_FILE_BYTES)||file.stat.size>BigInt(remaining)) fail('file-byte-limit');
   const bytes=Number(file.stat.size);
-  const handle=await open(file.path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0));
+  const handle=await open(file.path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0)).catch(()=>fail('file-open-failed'));
   try{
-    const before=await handle.stat({bigint:true});
-    if(!before.isFile()||!sameStat(file.stat,before)) throw new Error('Reviewed source changed.');
+    const before=await handle.stat({bigint:true}).catch(()=>fail('file-descriptor-inspection-failed'));
+    if(!before.isFile()) fail('descriptor-not-regular-file');
+    if(!sameStat(file.stat,before)) fail('file-stat-before-different: '+statDifferences(file.stat,before).join(','));
     const hash=createHash('sha256'), buffer=Buffer.alloc(Math.min(65536,Math.max(bytes,1)));
     let offset=0;
     while(offset<bytes){
       const {bytesRead}=await handle.read(buffer,0,Math.min(buffer.length,bytes-offset),offset);
-      if(!bytesRead) throw new Error('Reviewed source changed.');
+      if(!bytesRead) fail('file-premature-end');
       hash.update(buffer.subarray(0,bytesRead));offset+=bytesRead;
     }
     const extra=await handle.read(buffer,0,1,offset);
     const after=await handle.stat({bigint:true});
-    if(extra.bytesRead!==0||!sameStat(before,after)) throw new Error('Reviewed source changed.');
+    if(extra.bytesRead!==0) fail('file-extra-bytes');
+    if(!sameStat(before,after)) fail('file-stat-after-different: '+statDifferences(before,after).join(','));
     return {bytes,digest:'sha256:'+hash.digest('hex')};
   }finally{await handle.close();}
 }
@@ -137,11 +144,11 @@ async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown):
       const result=await hashFile(first.file,MAX_TOTAL_BYTES-total);
       total+=result.bytes;entries.push({...choice,state:'present',...result});
     }else entries.push({...choice,state:'missing',bytes:null,digest:null});
-    if(!sameProbe(first,await probe(root,choice))) throw new Error('Reviewed source changed.');
+    if(!sameProbe(first,await probe(root,choice))) fail('file-path-changed');
     await verifyRoot(root);
   }
   // A second explicit-list pass rejects changes observed before the inventory completes.
-  for(const item of before) if(!sameProbe(item.probe,await probe(root,item.choice))) throw new Error('Reviewed source changed.');
+  for(const item of before) if(!sameProbe(item.probe,await probe(root,item.choice))) fail('file-final-path-changed');
   await verifyRoot(root);
   const body=Body.parse({inventoryVersion:1,project:selection.project,snapshotId:snapshot.snapshotId,
     complete:entries.every(e=>e.state==='present'),files:entries});
@@ -155,7 +162,7 @@ export function parseSourceInventoryJson(bytes:Uint8Array):unknown{
 /** Explicit local reads only; errors do not expose absolute paths or source content. */
 export async function captureSourceInventory(snapshot:Snapshot,root:string,reviewedFiles:unknown):Promise<SourceInventory>{
   try{return await collect(snapshot,root,reviewedFiles);}
-  catch{throw new Error('Cannot capture reviewed source inventory: check project, canonical root, relative regular files, stability and limits.');}
+  catch(error){if(error instanceof InventoryFailure) throw error; throw new Error('Cannot capture reviewed source inventory: check project, canonical root, relative regular files, stability and limits.');}
 }
 export async function checkSourceInventory(snapshot:Snapshot,root:string,reviewedFiles:unknown,baseline:unknown){
   try{
@@ -185,6 +192,6 @@ export async function checkSourceInventory(snapshot:Snapshot,root:string,reviewe
       metadataSnapshotChanged:saved.snapshotId!==current.snapshotId,currentComplete:current.complete,
       allUnchanged:current.complete&&files.every(f=>f.status==='unchanged'),affectedResourceIds,files,
     };
-  }catch{throw new Error('Cannot check reviewed source inventory: use a complete valid same-project baseline and canonical bounded reviewed files.');}
+  }catch(error){if(error instanceof InventoryFailure) throw error; throw new Error('Cannot check reviewed source inventory: use a complete valid same-project baseline and canonical bounded reviewed files.');}
 }
 export type SourceInventoryCheck=Awaited<ReturnType<typeof checkSourceInventory>>;
