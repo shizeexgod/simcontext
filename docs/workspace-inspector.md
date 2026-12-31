@@ -56,3 +56,17 @@ python scripts/smoke-workspace-inspector.py --declarations
 Requires Python Playwright and an already installed local Chromium executable; set `SIMCONTEXT_CHROMIUM_EXECUTABLE` if needed. It does not install browsers or publish anything. Optionally pass `--screenshots <new-directory>` to save local desktop dark/light and mobile screenshots. The source checkout's browser test is separate from the portable default Node suite. The workspace inspector was actually exercised in local headless Chromium at desktop 1440×1000 and mobile 390×844; this is not a formal external accessibility or cross-browser certification.
 
 The existing single-manifest `--inspect` output and separate MCP tools remain unchanged. Live editor embedding and a polished desktop Studio application are separate future milestones.
+
+## Compare a reviewed workspace revision
+
+For portable workspace bundles, supply an explicit previous baseline to the current report:
+
+```sh
+simcontext --inspect-workspace-bundle after.bundle.json revision.html --baseline before.bundle.json
+```
+
+Both selected artifacts are validated using the existing same-workspace comparison contract, including module project identity and exact pins. The new offline **Review changes** panel shows exact known root and resource totals, current/baseline graph validity, reviewed selected-file evidence, aggregate impact by valid graph side, and the exact before/after bundle and plan pins. Use the category selector to view changed roots, added/removed resources, modified metadata field names, changed composed graph edges and instance counts, current/baseline dependents, or source evidence. Each category displays its exact total and bounded whole-row sample (up to 24 per comparison subgroup), explicitly marking sampled results. A row can navigate only to a resource present in the current selected graph; removed resources are shown as unavailable, not as clickable live paths.
+
+If a graph side is invalid its aggregate impact is withheld, while the valid side and declared change counts remain visible. Missing selected-source coverage is not evidence that source is unchanged or changed; matching selected files are not whole-project verification. The revision panel embeds only the existing safe comparison data; no baseline paths, source bodies, documentation excerpts or config values. Existing current declaration-index behavior is unchanged. Report generation obeys the existing 512 KiB local HTML cap, fails before writing on invalid input or excessive output, and never overwrites an existing file. The ordinary workspace inspector is unchanged without a baseline. The SDK can likewise generate from two explicit byte artifacts with `generateWorkspaceRevisionInspectorHtml(beforeBytes, afterBytes)`.
+
+Optional actual browser smoke: after building locally and installing Python Playwright + a trusted local Chromium runtime, run `python scripts/smoke-workspace-revision.py` (set `SIMCONTEXT_CHROMIUM_EXECUTABLE` if needed). It stages only authored fixtures, edits a real method body, exercises keyboard graph selection, source coverage/sample counts, removed resources, invalid side withholding and desktop/mobile offline layout.

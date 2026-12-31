@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional offline workspace revision comparison panel for two reviewed portable bundles, with exact change/coverage counts, sampled rows, current-only graph navigation, and invalid-side impact withholding.
+
 - Added optional portable workspace MCP baseline and read-only revision briefing with exact known change, impact and source coverage counts, explicit comparison/projection truncation and bounded whole rows; no baseline means no extra tool.
 
 - Added dedicated required Linux native Godot integration CI with pinned official 4.8 stable archive SHA-256/version checks and focused installed-tarball native tests; missing/skipped native suites fail rather than silently passing.
