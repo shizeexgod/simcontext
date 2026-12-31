@@ -94,3 +94,7 @@ node dist/cli/index.js --check-manifest /tmp/unity-context.json
 ```
 
 Maps ScriptableObjects and prefabs. Does not open the Unity Editor or scan Assets/.
+
+## Native Godot 4 example
+
+[Native Godot example](../examples/godot-native/README.md) uses Godot itself to resolve external resource dependencies from a reviewed path map. The optional `npm run test:godot-native` tests a real scene edit and snapshot validation with an installed engine. The MCP server still reads only the explicit JSON export.

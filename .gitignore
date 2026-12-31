@@ -2,3 +2,6 @@ node_modules/
 dist/
 *.tgz
 .env*
+
+examples/godot-native/.godot/
+examples/godot-native/*.uid

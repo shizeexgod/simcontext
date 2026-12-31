@@ -1,0 +1,9 @@
+; Original minimal scene project for the SimContext native Godot example.
+config_version=5
+
+[application]
+config/name="SimContext Arena"
+run/main_scene="res://Arena.tscn"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
