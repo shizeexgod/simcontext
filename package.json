@@ -48,7 +48,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test tests/adaptive.test.mjs tests/demo.test.mjs tests/exporter.test.mjs tests/godot-exporter.test.mjs tests/manifest.test.mjs tests/colyseus-exporter.test.mjs tests/unity-exporter.test.mjs tests/impact.test.mjs tests/briefing-obsidian.test.mjs tests/stdio.test.mjs tests/snapshot-diff.test.mjs tests/host-config.test.mjs tests/unity-reviewed.test.mjs tests/reviewed-handoff.test.mjs tests/mcp-handoff.test.mjs tests/context-evaluation.test.mjs tests/context-comparison.test.mjs tests/source-inventory.test.mjs tests/source-handoff.test.mjs tests/source-navigation.test.mjs tests/mcp-source-navigation.test.mjs tests/workspace-map.test.mjs",
+    "test": "npm run build && node --test tests/adaptive.test.mjs tests/demo.test.mjs tests/exporter.test.mjs tests/godot-exporter.test.mjs tests/manifest.test.mjs tests/colyseus-exporter.test.mjs tests/unity-exporter.test.mjs tests/impact.test.mjs tests/briefing-obsidian.test.mjs tests/stdio.test.mjs tests/snapshot-diff.test.mjs tests/host-config.test.mjs tests/unity-reviewed.test.mjs tests/reviewed-handoff.test.mjs tests/mcp-handoff.test.mjs tests/context-evaluation.test.mjs tests/context-comparison.test.mjs tests/source-inventory.test.mjs tests/source-handoff.test.mjs tests/source-navigation.test.mjs tests/mcp-source-navigation.test.mjs tests/workspace-map.test.mjs tests/mcp-workspace.test.mjs",
     "start": "node dist/cli/index.js",
     "test:package": "node scripts/check-package.mjs",
     "schema:generate": "npm run build && node scripts/generate-schema.mjs",

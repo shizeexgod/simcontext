@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Manifest, ResourceId, type ProjectResource } from '../contracts/index.js';
+import { countTokens } from '../context/tokens.js';
+import { QualifiedWorkspaceId, WorkspaceInputs, WorkspaceOutputs, WORKSPACE_CONTRACT_VERSION, type WorkspaceInput, type WorkspaceOutput } from '../contracts/workspace.js';
 import { analyzeGraph, prerequisiteScope } from './graph.js';
 import { analyzeImpact } from './impact.js';
 import { manifestIdentity, MAX_MANIFEST_BYTES, type Snapshot } from './manifest.js';
@@ -99,22 +101,93 @@ export function checkWorkspacePlan(plan:unknown,selections:readonly WorkspaceSel
   catch{throw new Error('Cannot compose reviewed workspace: select 2–8 distinct pinned modules, matching project/example and snapshot IDs, known module link endpoints and at most 128 resources/links.');}
 }
 export type WorkspaceReport=ReturnType<typeof checkWorkspacePlan>;
-const QualifiedId=z.string().max(97).regex(/^[a-z0-9][a-z0-9_-]{0,47}\/[a-z0-9][a-z0-9_-]{0,47}$/);
+
 /** Full cross-module prerequisite and reverse impact navigation only for a valid selected graph. */
 export function analyzeWorkspaceImpact(plan:unknown,selections:readonly WorkspaceSelection[],changedId:string){
   try{
     const {report,resources,byId}=compose(plan,selections);
-    const id=QualifiedId.parse(changedId), resource=byId.get(id);
+    const id=QualifiedWorkspaceId.parse(changedId), resource=byId.get(id);
     if(!resource)throw new Error('Unknown scoped resource.');
     // Do not present a potentially incomplete graph as a definitive impact result.
-    const impact=report.valid?{
-      ...analyzeImpact(resources,id),
-      directPrerequisites:[...resource.dependencies].sort(),
-      allPrerequisites:prerequisiteScope(resources,[id]).present.filter(r=>r!==id),
-    }:null;
+    const impact=report.valid?impactFor(resources,resource):null;
     return limitReport({schema:'simcontext-workspace-impact/v1' as const,workspace:report.workspace,
       workspacePlanId:report.workspacePlanId,verifiedLive:false as const,changedId:id,valid:report.valid,
       graph:report,impact});
   }catch{throw new Error('Cannot analyze reviewed workspace impact: select matching reviewed module snapshots and a present qualified module/resource ID.');}
 }
 export type WorkspaceImpactReport=ReturnType<typeof analyzeWorkspaceImpact>;
+
+
+function impactFor(resources:readonly ProjectResource[],resource:ProjectResource){
+  return {...analyzeImpact(resources,resource.id),
+    directPrerequisites:[...resource.dependencies].sort(),
+    allPrerequisites:prerequisiteScope(resources,[resource.id]).present.filter(r=>r!==resource.id)};
+}
+
+type Budgets=WorkspaceInput<'get_workspace_summary'>;
+function projectRows<T>(eligible:readonly T[],options:Budgets){
+  const rows:T[]=[];
+  for(const row of eligible){
+    if(rows.length>=options.maxRows)break;
+    const payload=JSON.stringify([...rows,row]);
+    if(Buffer.byteLength(payload,'utf8')<=options.maxBytes&&countTokens(payload)<=options.maxTokens)rows.push(row);
+  }
+  const payload=JSON.stringify(rows);
+  return {matchedRows:eligible.length,returnedRows:rows.length,truncated:rows.length<eligible.length,
+    projectedBytes:Buffer.byteLength(payload,'utf8'),exactTokens:countTokens(payload),tokenMethod:'cl100k_base' as const,rows};
+}
+
+/** Compose and validate selected artifacts once, then expose only bounded in-memory graph projections.
+ * No filesystem, parser, network or automatic refresh. The SDK receives cloned report rows. */
+export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSelection[]){
+  const {report,resources,byId}=compose(plan,selections);
+  const blocked=new Set(report.graph.blocked);
+  const provenance=()=>({source:'reviewed-workspace' as const,contractVersion:WORKSPACE_CONTRACT_VERSION,
+    workspace:{...report.workspace},workspacePlanId:report.workspacePlanId,verifiedLive:false as const,
+    selectedModules:report.modules.length,selectedResources:report.totalResources,graphValid:report.valid});
+  const health=()=>({declaredInterModuleLinks:report.declaredInterModuleLinks,declaredGraphEdges:report.declaredGraphEdges,
+    loadableResources:report.graph.loadOrder.length,blockedResources:blocked.size,missingDependencyCount:report.graph.missingDependencyCount,
+    duplicateDependencyCount:report.graph.duplicateDependencyCount,cycleCount:report.graph.cycleCount,missingConsumerCount:report.graph.missingConsumerCount});
+  const moduleRows=report.modules.map(m=>({...m,blockedCount:resources.filter(r=>r.id.startsWith(m.id+'/')&&blocked.has(r.id)).length}));
+  const resourceRows=resources.map(r=>{
+    const [moduleId,resourceId]=r.id.split('/') as [string,string];
+    return {qualifiedId:r.id,moduleId,resourceId,kind:r.kind,blocked:blocked.has(r.id)};
+  });
+  const modules=new Set(moduleRows.map(m=>m.id));
+  function summary(input:unknown={}):WorkspaceOutput<'get_workspace_summary'>{
+    const options=WorkspaceInputs.get_workspace_summary.parse(input);
+    return WorkspaceOutputs.get_workspace_summary.parse({...provenance(),health:health(),...projectRows(moduleRows,options)});
+  }
+  function search(input:unknown):WorkspaceOutput<'search_workspace_resources'>{
+    const options=WorkspaceInputs.search_workspace_resources.parse(input);
+    const scope=options.moduleIds?new Set(options.moduleIds):undefined;
+    if(scope&&[...scope].some(id=>!modules.has(id)))throw new Error('Unknown reviewed module ID.');
+    const needle=options.query.toLowerCase();
+    const eligible=resourceRows.filter(r=>!scope||scope.has(r.moduleId)).flatMap(r=>{
+      const score=r.qualifiedId===needle||r.resourceId===needle?3:r.qualifiedId.startsWith(needle)||r.resourceId.startsWith(needle)?2:
+        r.qualifiedId.includes(needle)||r.resourceId.includes(needle)?1:0;
+      return score?[{score,row:r}]:[];
+    }).sort((a,b)=>b.score-a.score||compare(a.row.qualifiedId,b.row.qualifiedId)).map(r=>r.row);
+    return WorkspaceOutputs.search_workspace_resources.parse({...provenance(),...projectRows(eligible,options)});
+  }
+  function impact(input:unknown):WorkspaceOutput<'analyze_workspace_impact'>{
+    const options=WorkspaceInputs.analyze_workspace_impact.parse(input),resource=byId.get(options.resourceId);
+    if(!resource)throw new Error('Unknown qualified workspace resource ID.');
+    let projection:WorkspaceOutput<'analyze_workspace_impact'>['impact']=null;
+    // Invalid selected graph never gets a partial answer masquerading as a complete impact result.
+    if(report.valid){
+      const found=impactFor(resources,resource),direct=new Set(found.directPrerequisites);
+      const transitivePrerequisites=found.allPrerequisites.filter(id=>!direct.has(id));
+      const eligible=[
+        ...found.directPrerequisites.map(qualifiedId=>({qualifiedId,relation:'direct-prerequisite' as const})),
+        ...found.directlyAffected.map(qualifiedId=>({qualifiedId,relation:'direct-dependent' as const})),
+        ...transitivePrerequisites.map(qualifiedId=>({qualifiedId,relation:'transitive-prerequisite' as const})),
+        ...found.transitivelyAffected.map(qualifiedId=>({qualifiedId,relation:'transitive-dependent' as const})),
+      ];
+      projection={totals:{directPrerequisites:found.directPrerequisites.length,transitivePrerequisites:transitivePrerequisites.length,
+        directDependents:found.directlyAffected.length,transitiveDependents:found.transitivelyAffected.length},...projectRows(eligible,options)};
+    }
+    return WorkspaceOutputs.analyze_workspace_impact.parse({...provenance(),resourceId:options.resourceId,health:health(),impact:projection});
+  }
+  return {summary,search,impact};
+}
