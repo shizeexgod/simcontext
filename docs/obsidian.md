@@ -18,6 +18,7 @@ In Obsidian: **Open folder as vault** → select `./vault`.
 | `resources/<id>.md` | Note per resource: deps, impact, local Mermaid, docs |
 | `kinds/<kind>.md` | Index grouped by kind (server-script, client-ui, …) |
 | `Queries.md` | Dataview starters (roots, most connected) |
+| `Agent Guide.md` | How an agent should combine the vault with MCP tools |
 | `.obsidian/graph.json` | Graph view color groups by kind, arrows on |
 | `.obsidian/snippets/simcontext.css` | Light styling for resource notes |
 

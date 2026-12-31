@@ -12,7 +12,7 @@ All tools are read-only. Results include provenance: `source`, `example`, `contr
 | get_dev_status | {} | Always static; `live: false` |
 | get_diagnostics | { level?, limit? } | Derived static diagnostics |
 | analyze_impact | { resourceId } | Direct and transitive dependents if this resource changes |
-| get_agent_briefing | { query?, method? } | Compact static briefing: graph health, risks, suggested resources |
+| get_agent_briefing | { query?, method? } | Compact static briefing: graph health, risks, suggested resources, highestImpact (top blast radius) |
 | get_adaptive_context | { query, language?, maxResources?, maxDocs?, method? } | Size-bounded relevant subset. `method`: `keyword-overlap` (default) or `tfidf-lite`. Returns exact `cl100k_base` token counts. |
 
 ## get_adaptive_context details

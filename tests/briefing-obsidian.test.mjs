@@ -16,7 +16,10 @@ test('agent briefing and impact tools work on harbor', async () => {
   assert.equal(brief.data.graphValid, true);
   assert.ok(brief.data.suggestedResources.length > 0);
   assert.ok(brief.data.exactTokens > 0);
-  assert.match(brief.data.note, /Static snapshot/);
+  assert.ok(brief.data.highestImpact.length > 0);
+  assert.equal(brief.data.highestImpact[0].resourceId, 'core');
+  assert.ok(brief.data.highestImpact[0].affectedCount >= 3);
+  assert.match(brief.data.note, /analyze_impact/);
 });
 
 test('obsidian vault has notes, canvas, mermaid, dataview, graph settings', () => {
@@ -29,6 +32,7 @@ test('obsidian vault has notes, canvas, mermaid, dataview, graph settings', () =
   assert.ok(existsSync(join(dir, 'Resource Graph.canvas')));
   assert.ok(existsSync(join(dir, 'Impact Map.canvas')));
   assert.ok(existsSync(join(dir, 'Queries.md')));
+  assert.ok(existsSync(join(dir, 'Agent Guide.md')));
   assert.ok(existsSync(join(dir, 'resources', 'core.md')));
   assert.ok(existsSync(join(dir, 'kinds', 'shared.md')));
   assert.ok(existsSync(join(dir, '.obsidian', 'graph.json')));

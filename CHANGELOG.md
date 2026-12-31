@@ -1,6 +1,14 @@
 # Changelog
 
+## 0.15.0 — 2026-12-31
+
+- `get_agent_briefing` now includes `highestImpact`: top resources by downstream count.
+- Obsidian vault includes `Agent Guide.md` — how to combine the vault with MCP tools.
+- Index links to the guide.
+- 36 tests green.
+
 ## 0.14.0 — 2026-12-31
+
 
 - Resource Graph.canvas is now layered by load order (Layer 0 = roots, then dependents).
 - Impact Map.canvas shows the top resources by downstream count and who they affect.

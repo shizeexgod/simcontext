@@ -127,8 +127,12 @@ export const Outputs = {
     missing:z.number().int(),
     topRisks:z.array(safeText(200)).max(8),
     suggestedResources:z.array(ResourceId).max(16),
+    highestImpact:z.array(z.strictObject({
+      resourceId:ResourceId,
+      affectedCount:z.number().int().min(0).max(32),
+    })).max(8),
     exactTokens:z.number().int().optional(),
-    note:safeText(300),
+    note:safeText(400),
   })),
 } as const;
 export type Input<N extends ToolName> = z.output<typeof Inputs[N]>;

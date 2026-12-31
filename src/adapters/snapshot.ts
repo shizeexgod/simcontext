@@ -98,6 +98,10 @@ export class SnapshotAdapter implements DevelopmentAdapter {
           suggested = adaptive.selectedResources;
           exactTokens = adaptive.exactTokens;
         }
+        const highestImpact = m.resources
+          .map(r => ({ resourceId: r.id, affectedCount: analyzeImpact(m.resources, r.id).allAffected.length }))
+          .sort((a, b) => b.affectedCount - a.affectedCount || a.resourceId.localeCompare(b.resourceId))
+          .slice(0, 5);
         data = {
           projectName: m.project.name,
           resourceCount: m.resources.length,
@@ -107,8 +111,9 @@ export class SnapshotAdapter implements DevelopmentAdapter {
           missing: graph.missing.length,
           topRisks: risks.slice(0, 8),
           suggestedResources: suggested,
+          highestImpact,
           ...(exactTokens !== undefined ? { exactTokens } : {}),
-          note: 'Static snapshot briefing. Not a live server. Use analyze_impact before changing a resource.',
+          note: 'Static snapshot. Call analyze_impact before editing a high-impact resource. Not a live server.',
         };
         break;
       }

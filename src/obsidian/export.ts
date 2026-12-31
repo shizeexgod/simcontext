@@ -330,7 +330,7 @@ Static SimContext snapshot for Obsidian. Not a live server.
 ## Open the graph
 
 - **Graph view:** \`[[SimContext]]\` is linked to every resource. Open Graph view (Ctrl/Cmd+G).
-- **Canvas:** [[Resource Graph.canvas]] — load-order layers.\n- **Impact:** [[Impact Map.canvas]] — top resources by downstream count.
+- **Canvas:** [[Resource Graph.canvas]] — load-order layers.\n- **Impact:** [[Impact Map.canvas]] — top resources by downstream count.\n- **Agents:** [[Agent Guide]] — how to combine this vault with MCP tools.
 - **By kind:** ${kinds.map(k => `[[kinds/${k}|${k}]]`).join(' · ')}
 
 ## Load order
@@ -418,6 +418,38 @@ LIMIT 10
 `;
   writeFileSync(join(outDir, 'Queries.md'), queries, 'utf8');
   files++;
+  const guide = `---
+tags:
+  - simcontext
+  - agent-guide
+---
+
+# Agent guide
+
+How an AI coding agent should use this vault together with the SimContext MCP tools.
+
+## Before editing
+
+1. Call \`get_agent_briefing\` (optionally with the task query).
+2. Note \`highestImpact\` — resources with the largest downstream count.
+3. If you will change one of them, call \`analyze_impact\` with that id.
+4. Use \`get_adaptive_context\` to pull only the relevant notes, not the whole project.
+
+## In Obsidian
+
+- [[Resource Graph.canvas]] — load-order layers. Change a lower layer only after checking who depends on it.
+- [[Impact Map.canvas]] — visual blast radius.
+- Resource notes list **Depends on** and **Affects if changed**.
+
+## Rules
+
+- This vault is a static snapshot. It is not a live server.
+- Do not invent resources that are not in the index.
+- Prefer the MCP tools for machine-readable answers; use the vault to inspect structure.
+`;
+  writeFileSync(join(outDir, 'Agent Guide.md'), guide, 'utf8');
+  files++;
+
 
   return { files, index: join(outDir, 'SimContext.md'), canvas: canvasPath, impactCanvas: impactPath, vaultDir: outDir };
 }
