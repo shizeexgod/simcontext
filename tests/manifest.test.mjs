@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {mkdtemp,readFile,writeFile,symlink,rm,mkdir} from 'node:fs/promises';
+import {mkdtemp,readFile,writeFile,symlink,rm,mkdir,readdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {SnapshotAdapter,parseManifest,loadManifest,MAX_MANIFEST_BYTES,analyzeGraph,Inputs,TOOL_NAMES,Outputs} from '../dist/index.js';
+import {SnapshotAdapter,parseManifest,loadManifest,MAX_MANIFEST_BYTES,analyzeGraph,Inputs,TOOL_NAMES,Outputs,exportObsidianVault} from '../dist/index.js';
 
 const sample = fileURLToPath(new URL('../examples/harbor-project.json',import.meta.url));
 const bytes=await readFile(sample);
@@ -113,7 +113,7 @@ test('standalone local check command reports validity, exits without launching M
   assert.equal(bad.status,2);assert.equal(bad.stdout,'');
 });
 for(const mode of ['auto','legacy']){
-  test('official client selects local manifest and calls all seven tools ('+mode+')',{timeout:15000},async()=>{
+  test('official client selects local manifest and calls every tool ('+mode+')',{timeout:15000},async()=>{
     const client=new Client({name:'local-manifest-test',version:'1.0.0'},{versionNegotiation:{mode}});
     const transport=new StdioClientTransport({command:process.execPath,args:[cli,'--manifest',sample],env:{PATH:process.env.PATH??''}});
     try{
@@ -132,3 +132,82 @@ for(const mode of ['auto','legacy']){
     }finally{await client.close();}
   });
 }
+
+// Shared with the installed-tarball smoke via scripts/check-package.mjs.
+test('CLI accepts explicit and default export destinations and rejects unsupported extra arguments', async () => {
+  const dir=await mkdtemp(join(tmpdir(),'simcontext-cli-export-'));
+  const run=(...args)=>spawnSync(process.execPath,[cli,...args],{cwd:dir,encoding:'utf8',timeout:15000});
+  try {
+    const vault=join(dir,'custom vault');
+    const explicit=run('--obsidian',sample,vault);
+    assert.equal(explicit.status,0,explicit.stderr);
+    assert.match(await readFile(join(vault,'SimContext.md'),'utf8'),/Static SimContext snapshot/);
+    assert.ok(JSON.parse(await readFile(join(vault,'Resource Graph.canvas'),'utf8')).nodes.length>0);
+    const html=join(dir,'custom inspector.html');
+    const inspect=run('--inspect',sample,html);
+    assert.equal(inspect.status,0,inspect.stderr);
+    assert.match(await readFile(html,'utf8'),/<svg/);
+    assert.equal(run('--obsidian',sample).status,0);
+    assert.equal(run('--inspect',sample).status,0);
+    assert.match(await readFile(join(dir,'obsidian-vault','SimContext.md'),'utf8'),/Static SimContext snapshot/);
+    assert.match(await readFile(join(dir,'inspector.html'),'utf8'),/<svg/);
+    for(const args of [
+      ['--obsidian',sample,join(dir,'reject'),'unexpected'],
+      ['--inspect',sample,join(dir,'reject.html'),'unexpected'],
+      ['--check-manifest',sample,'unexpected'],
+      ['--manifest',sample,'unexpected'],
+      ['--obsidian',sample,''],
+    ]) assert.equal(run(...args).status,2,args[0]);
+    assert.ok(!(await readdir(dir)).some(n=>n.startsWith('reject')));
+  } finally { await rm(dir,{recursive:true,force:true}); }
+});
+
+test('export protects existing vault configuration, other files, and inspector output', async () => {
+  const dir=await mkdtemp(join(tmpdir(),'simcontext-cli-protect-'));
+  const run=(...args)=>spawnSync(process.execPath,[cli,...args],{cwd:dir,encoding:'utf8',timeout:15000});
+  try {
+    const vault=join(dir,'existing vault');
+    await mkdir(join(vault,'.obsidian'),{recursive:true});
+    const original={
+      'app.json':'{"original":"app"}',
+      'appearance.json':'{"original":"appearance"}',
+      'graph.json':'{"original":"graph"}',
+    };
+    for(const [name,body] of Object.entries(original)) await writeFile(join(vault,'.obsidian',name),body);
+    await writeFile(join(vault,'Personal.md'),'personal note');
+    const before=(await readdir(vault)).sort();
+    const cliResult=run('--obsidian',sample,vault);
+    assert.equal(cliResult.status,1,cliResult.stderr);
+    assert.match(cliResult.stderr,/new or empty directory/);
+    assert.throws(()=>exportObsidianVault(parseManifest(bytes).manifest,vault),/new or empty directory/);
+    assert.deepEqual((await readdir(vault)).sort(),before);
+    for(const [name,body] of Object.entries(original)) assert.equal(await readFile(join(vault,'.obsidian',name),'utf8'),body);
+    assert.equal(await readFile(join(vault,'Personal.md'),'utf8'),'personal note');
+    const existingFile=join(dir,'existing.html');
+    await writeFile(existingFile,'original html');
+    const inspector=run('--inspect',sample,existingFile);
+    assert.equal(inspector.status,1);
+    assert.match(inspector.stderr,/already exists/);
+    assert.equal(await readFile(existingFile,'utf8'),'original html');
+    const empty=join(dir,'empty');
+    await mkdir(empty);
+    assert.equal(run('--obsidian',sample,empty).status,0);
+    const first=await readFile(join(empty,'SimContext.md'),'utf8');
+    assert.equal(run('--obsidian',sample,empty).status,1);
+    assert.equal(await readFile(join(empty,'SimContext.md'),'utf8'),first);
+  } finally { await rm(dir,{recursive:true,force:true}); }
+});
+
+test('Obsidian export refuses a directory symlink or Windows junction, including trailing separator', async () => {
+  const dir=await mkdtemp(join(tmpdir(),'simcontext-vault-link-'));
+  try {
+    const target=join(dir,'target');
+    const link=join(dir,'link');
+    await mkdir(target);
+    await symlink(target,link,process.platform==='win32'?'junction':'dir');
+    const manifest=parseManifest(bytes).manifest;
+    assert.throws(()=>exportObsidianVault(manifest,link),/new or empty directory/);
+    assert.throws(()=>exportObsidianVault(manifest,link+'/'),/new or empty directory/);
+    assert.deepEqual(await readdir(target),[]);
+  } finally { await rm(dir,{recursive:true,force:true}); }
+});

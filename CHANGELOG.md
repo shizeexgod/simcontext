@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- CLI accepts the documented explicit output arguments for Inspector and Obsidian while rejecting unexpected extra arguments.
+- Obsidian export refuses nonempty or symbolic-link destinations; generated files are created exclusively. Inspector refuses to overwrite an existing HTML file.
+- Source and installed CLI regression tests cover export paths and preservation of existing vault files.
+- Regenerated the manifest JSON Schema to match the current ten-dependency limit; CI checks schema parity.
+
 ## 0.15.0 — 2026-12-31
 
 - `get_agent_briefing` now includes `highestImpact`: top resources by downstream count.

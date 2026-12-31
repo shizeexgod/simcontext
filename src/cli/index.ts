@@ -6,14 +6,17 @@ import { SnapshotAdapter } from '../adapters/snapshot.js';
 import { loadManifest } from '../project/manifest.js';
 import { analyzeGraph } from '../project/graph.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
-import { exportObsidianVault } from '../obsidian/export.js';
+import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
 import { writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
-  } else if (args.length === 2 && (args[0] === '--manifest' || args[0] === '--check-manifest' || args[0] === '--inspect' || args[0] === '--obsidian') && args[1]) {
+  } else if (args[1] && (
+    (args.length === 2 && (args[0] === '--manifest' || args[0] === '--check-manifest')) ||
+    ((args.length === 2 || (args.length === 3 && args[2])) && (args[0] === '--inspect' || args[0] === '--obsidian'))
+  )) {
     const snap = await loadManifest(args[1]);
     const adapter = new SnapshotAdapter(snap);
     if (args[0] === '--manifest') {
@@ -35,7 +38,7 @@ try {
       const graph = analyzeGraph(snap.manifest.resources);
       const html = generateInspectorHtml(graph, snap.manifest.resources, snap.manifest.project.name);
       const out = args[2] ?? 'inspector.html';
-      writeFileSync(out, html, 'utf8');
+      writeFileSync(out, html, { encoding: 'utf8', flag: 'wx' });
       console.log(`Wrote ${out} (${graph.resourceCount} resources, valid=${graph.valid})`);
     } else if (args[0] === '--obsidian') {
       const out = args[2] ?? 'obsidian-vault';
@@ -46,7 +49,13 @@ try {
     console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
-} catch {
-  console.error('SimContext: cannot start or validate the selected context. Use a readable regular UTF-8 JSON export matching manifest v1 (max 256 KiB).');
+} catch (error) {
+  if (error instanceof ObsidianDestinationError) {
+    console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
+  } else if (args[0] === '--inspect' && (error as NodeJS.ErrnoException).code === 'EEXIST') {
+    console.error('SimContext: inspector output already exists. Choose a new filename.');
+  } else {
+    console.error('SimContext: cannot read or validate the selected context, or write the requested output. Use a readable regular UTF-8 JSON manifest v1 (max 256 KiB) and a writable destination.');
+  }
   process.exitCode = 1;
 }

@@ -43,5 +43,5 @@ Install the Dataview community plugin to use the query blocks in `SimContext.md`
 ## Notes
 
 - Static export. No live sync, no required plugin.
-- Safe to copy into an existing vault; resource notes live under `resources/`.
-- Regenerating overwrites the SimContext files in the target folder.
+- Use a **new or empty dedicated folder**. Export refuses any nonempty destination (including existing vault settings or hidden files) and symbolic-link destinations. It never intentionally merges with an existing vault.
+- To regenerate, export to a different folder. Review and copy individual notes manually if needed; do not copy the generated `.obsidian/` configuration into a personal vault. The export is not a live memory store.

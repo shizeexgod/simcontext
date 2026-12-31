@@ -64,7 +64,7 @@
             "maxLength": 32
           },
           "dependencies": {
-            "maxItems": 8,
+            "maxItems": 10,
             "type": "array",
             "items": {
               "type": "string",

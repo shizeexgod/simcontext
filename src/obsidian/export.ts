@@ -1,5 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import type { ProjectManifest, ProjectResource } from '../contracts/index.js';
 import { analyzeGraph } from '../project/graph.js';
 import { analyzeImpact } from '../project/impact.js';
@@ -268,17 +268,41 @@ export interface ObsidianExportResult {
   vaultDir: string;
 }
 
+export class ObsidianDestinationError extends Error {
+  constructor() {
+    super('Obsidian snapshot destination must be a new or empty directory, not an existing vault, file or symbolic link.');
+    this.name = 'ObsidianDestinationError';
+  }
+}
+
+function prepareVaultDirectory(outDir: string): void {
+  // Reject an existing vault before creating any of its children.
+  // lstat, rather than stat, also rejects symlink/junction destinations.
+  const existing = lstatSync(outDir, { throwIfNoEntry: false });
+  if (existing && (!existing.isDirectory() || existing.isSymbolicLink())) throw new ObsidianDestinationError();
+  if (existing && readdirSync(outDir).length > 0) throw new ObsidianDestinationError();
+  if (!existing) mkdirSync(outDir, { recursive: true });
+  // Do not adopt pre-existing child directories. Exclusive file creation below
+  // also prevents accidental overwrites even if a file appears during export.
+  mkdirSync(join(outDir, 'resources'));
+  mkdirSync(join(outDir, 'kinds'));
+  mkdirSync(join(outDir, '.obsidian'));
+  mkdirSync(join(outDir, '.obsidian/snippets'));
+}
+
+function writeNewFile(path: string, content: string): void {
+  writeFileSync(path, content, { encoding: 'utf8', flag: 'wx' });
+}
+
 export function exportObsidianVault(manifest: ProjectManifest, outDir: string): ObsidianExportResult {
-  mkdirSync(join(outDir, 'resources'), { recursive: true });
-  mkdirSync(join(outDir, 'kinds'), { recursive: true });
-  mkdirSync(join(outDir, '.obsidian'), { recursive: true });
-  mkdirSync(join(outDir, '.obsidian/snippets'), { recursive: true });
+  outDir = resolve(outDir);
+  prepareVaultDirectory(outDir);
 
   const graph = analyzeGraph(manifest.resources);
   let files = 0;
 
   for (const r of manifest.resources) {
-    writeFileSync(join(outDir, 'resources', `${noteName(r.id)}.md`), resourceNote(r, manifest), 'utf8');
+    writeNewFile(join(outDir, 'resources', `${noteName(r.id)}.md`), resourceNote(r, manifest));
     files++;
   }
 
@@ -300,7 +324,7 @@ ${members.map(r => `- [[resources/${noteName(r.id)}|${r.id}]] — ${r.descriptio
 
 ${mermaidFor(members)}
 `;
-    writeFileSync(join(outDir, 'kinds', `${kind}.md`), body, 'utf8');
+    writeNewFile(join(outDir, 'kinds', `${kind}.md`), body);
     files++;
   }
 
@@ -361,32 +385,32 @@ FROM #resource
 WHERE length(affects) > 0
 \`\`\`
 `;
-  writeFileSync(join(outDir, 'SimContext.md'), index, 'utf8');
+  writeNewFile(join(outDir, 'SimContext.md'), index);
   files++;
 
   const canvasPath = join(outDir, 'Resource Graph.canvas');
-  writeFileSync(canvasPath, canvas(manifest), 'utf8');
+  writeNewFile(canvasPath, canvas(manifest));
   files++;
   const impactPath = join(outDir, 'Impact Map.canvas');
-  writeFileSync(impactPath, impactCanvas(manifest), 'utf8');
+  writeNewFile(impactPath, impactCanvas(manifest));
   files++;
 
-  writeFileSync(join(outDir, '.obsidian', 'graph.json'), graphSettings(), 'utf8');
-  writeFileSync(join(outDir, '.obsidian', 'app.json'), JSON.stringify({
+  writeNewFile(join(outDir, '.obsidian', 'graph.json'), graphSettings());
+  writeNewFile(join(outDir, '.obsidian', 'app.json'), JSON.stringify({
     defaultViewMode: 'source',
     livePreview: true,
     showLineNumber: false,
     readableLineLength: true,
-  }, null, 2), 'utf8');
-  writeFileSync(join(outDir, '.obsidian', 'appearance.json'), JSON.stringify({
+  }, null, 2));
+  writeNewFile(join(outDir, '.obsidian', 'appearance.json'), JSON.stringify({
     enabledCssSnippets: ['simcontext'],
     baseFontSize: 16,
-  }, null, 2), 'utf8');
-  writeFileSync(join(outDir, '.obsidian/snippets', 'simcontext.css'), `
+  }, null, 2));
+  writeNewFile(join(outDir, '.obsidian/snippets', 'simcontext.css'), `
 .simcontext-resource h1 { border-bottom: 1px solid var(--background-modifier-border); padding-bottom: 0.3em; }
 .simcontext-index table { font-size: 0.95em; }
 .callout[data-callout="info"] { --callout-color: 88, 166, 255; }
-`.trim() + '\n', 'utf8');
+`.trim() + '\n');
   files += 4;
 
   const queries = `---
@@ -416,7 +440,7 @@ SORT length(affects) DESC
 LIMIT 10
 \`\`\`
 `;
-  writeFileSync(join(outDir, 'Queries.md'), queries, 'utf8');
+  writeNewFile(join(outDir, 'Queries.md'), queries);
   files++;
   const guide = `---
 tags:
@@ -447,7 +471,7 @@ How an AI coding agent should use this vault together with the SimContext MCP to
 - Do not invent resources that are not in the index.
 - Prefer the MCP tools for machine-readable answers; use the vault to inspect structure.
 `;
-  writeFileSync(join(outDir, 'Agent Guide.md'), guide, 'utf8');
+  writeNewFile(join(outDir, 'Agent Guide.md'), guide);
   files++;
 
 
