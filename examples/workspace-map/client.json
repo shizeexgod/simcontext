@@ -1,0 +1,167 @@
+{
+  "manifestVersion": 1,
+  "project": {
+    "id": "harbor-interface",
+    "name": "Illustrative Harbor Client",
+    "sdkVersion": "fixture-1.0",
+    "example": true
+  },
+  "resources": [
+    {
+      "id": "core",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [],
+      "description": "Authored example client core metadata."
+    },
+    {
+      "id": "launcher",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example client launcher metadata."
+    },
+    {
+      "id": "hud",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example client hud metadata."
+    },
+    {
+      "id": "map",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "hud"
+      ],
+      "description": "Authored example client map metadata."
+    },
+    {
+      "id": "menu",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example client menu metadata."
+    },
+    {
+      "id": "login",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "launcher"
+      ],
+      "description": "Authored example client login metadata."
+    },
+    {
+      "id": "character",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "login"
+      ],
+      "description": "Authored example client character metadata."
+    },
+    {
+      "id": "shop",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "menu"
+      ],
+      "description": "Authored example client shop metadata."
+    },
+    {
+      "id": "settings",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "menu"
+      ],
+      "description": "Authored example client settings metadata."
+    },
+    {
+      "id": "notifications",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "hud"
+      ],
+      "description": "Authored example client notifications metadata."
+    },
+    {
+      "id": "jobs",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "hud"
+      ],
+      "description": "Authored example client jobs metadata."
+    },
+    {
+      "id": "inventory",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "menu"
+      ],
+      "description": "Authored example client inventory metadata."
+    },
+    {
+      "id": "vehicles",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "map"
+      ],
+      "description": "Authored example client vehicles metadata."
+    },
+    {
+      "id": "debug",
+      "kind": "client-ui",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example client debug metadata."
+    }
+  ],
+  "documentation": [],
+  "config": {
+    "name": "fixture",
+    "tickRate": 20,
+    "maxPlayers": 48,
+    "resources": [
+      "core",
+      "launcher",
+      "hud",
+      "map",
+      "menu",
+      "login",
+      "character",
+      "shop",
+      "settings",
+      "notifications",
+      "jobs",
+      "inventory",
+      "vehicles",
+      "debug"
+    ]
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 64
+    }
+  }
+}

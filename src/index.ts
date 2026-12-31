@@ -31,3 +31,6 @@ export type { SourceInventory, SourceInventoryCheck } from './source/inventory.j
 
 export { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError } from './source/navigation.js';
 export type { SourceNavigationIndex, SourceNavigationSearch } from './source/navigation.js';
+
+export { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson } from './project/workspace.js';
+export type { ReviewedWorkspacePlan, WorkspaceSelection, WorkspaceReport, WorkspaceImpactReport } from './project/workspace.js';

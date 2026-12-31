@@ -83,6 +83,10 @@ Use `--capture-source` and `--check-source` with a chosen canonical project root
 
 Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for resource, prerequisite and documentation recall, excluded decoys and exact projection byte/token budgets. The included [Godot and Unity reviewed cases](docs/context-evaluation.md) use the same adaptive selector as MCP, not an LLM or simulated host. Failed cases emit a report and exit 2. Compare two explicitly selected manifest revisions under the same suite with `--compare-context`; an unchanged failing candidate still fails.
 
+## Reviewed modular workspace map
+
+Compose explicitly selected v1 module manifests into a bounded workspace graph (up to 8 modules and 128 resources) using reviewed cross-module links and stable module/resource IDs. Check and navigate cross-module impact without expanding the existing MCP manifest limit. [Workspace guide](docs/workspace-map.md).
+
 ## Reviewed source navigation
 
 `--index-source` and `--search-source` locate named TypeScript/JavaScript declarations and line spans against explicitly reviewed source fingerprints. Install optional TypeScript 5.9.3 only for index capture; existing SDK/MCP operation does not require the parser. Select the complete inventory and index explicitly at startup to enable the optional `search_source_declarations` MCP tool. No live source reads or semantic call graph. [Source navigation guide](docs/source-navigation.md).
