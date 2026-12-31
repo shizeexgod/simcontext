@@ -27,17 +27,32 @@ func _initialize() -> void:
 		return
 	var selection: Variant = JSON.parse_string(file.get_as_text())
 	file.close()
-	if not selection is Array or selection.size() == 0 or selection.size() > 32:
+	if not selection is Dictionary or selection.size() != 2 or not selection.has("approved") or not selection.has("inspect"):
+		print(FAILURE + "invalid-selection")
+		return
+	if not selection.approved is Array or not selection.inspect is Array or selection.approved.size() == 0 or selection.approved.size() > 32 or selection.inspect.size() == 0:
 		print(FAILURE + "invalid-selection")
 		return
 	var approved := {}
-	for path: Variant in selection:
-		if not path is String or not path.begins_with("res://") or not (path.ends_with(".tscn") or path.ends_with(".tres")) or approved.has(path):
+	var text_paths := {}
+	for path: Variant in selection.approved:
+		if not path is String or not path.begins_with("res://") or not (path.ends_with(".tscn") or path.ends_with(".tres") or path.ends_with(".gd")) or approved.has(path):
 			print(FAILURE + "invalid-selection")
 			return
 		approved[path] = true
+		if not path.ends_with(".gd"):
+			text_paths[path] = true
+	var inspected := {}
+	for path: Variant in selection.inspect:
+		if not path is String or not text_paths.has(path) or inspected.has(path):
+			print(FAILURE + "invalid-selection")
+			return
+		inspected[path] = true
+	if inspected.size() != text_paths.size():
+		print(FAILURE + "invalid-selection")
+		return
 	var rows: Array[Dictionary] = []
-	for path: String in selection:
+	for path: String in selection.inspect:
 		if not ResourceLoader.exists(path):
 			print(FAILURE + "missing-resource")
 			return
