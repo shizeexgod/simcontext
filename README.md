@@ -77,7 +77,7 @@ Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimCo
 
 ## Reviewed local source fingerprints
 
-Use `--capture-source` and `--check-source` with a chosen canonical project root and explicit reviewed file-to-resource map. These compare exact selected file hashes without returning source text, discovering files, invoking Git or exposing filesystem access through MCP. [Source inventory](docs/source-inventory.md) is separate from metadata handoff freshness.
+Use `--capture-source` and `--check-source` with a chosen canonical project root and explicit reviewed file-to-resource map. These compare exact selected file hashes without returning source text, discovering files, invoking Git or exposing filesystem access through MCP. [Source inventory](docs/source-inventory.md) can also provide selected-file evidence for [reviewed handoffs](docs/handoff.md#optional-source-aware-review).
 
 ## Known-answer context evaluation
 
@@ -85,7 +85,7 @@ Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for
 
 ## Reviewed handoffs
 
-Bind reviewed decisions/handoffs to a selected project snapshot and its resource prerequisites, or explicitly pin a declared commit marker. `--capture-handoff` emits a local artifact; `--check-handoff` reports changed/missing resources and suppresses stale summaries. With an explicitly selected startup artifact, `get_agent_briefing` can opt into a relevant fresh-only note projection under strict byte/token limits. It does not read Git, inspect code bodies, or edit settings. See [reviewed handoff freshness](docs/handoff.md).
+Bind reviewed decisions/handoffs to a selected project snapshot and its resource prerequisites, or explicitly pin a declared commit marker. `--capture-handoff` emits a local artifact; `--check-handoff` reports changed/missing resources and suppresses stale summaries. Optional complete source inventory artifacts can catch selected code-only edits even when the metadata snapshot is unchanged. With an explicitly selected startup artifact, `get_agent_briefing` can opt into a relevant fresh-only note projection under strict byte/token limits. It does not read Git, inspect code bodies, or edit settings. See [reviewed handoff freshness](docs/handoff.md).
 
 ## Obsidian
 

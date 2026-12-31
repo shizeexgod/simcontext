@@ -45,7 +45,8 @@ export function projectFreshHandoff(manifest:ProjectManifest,report:HandoffRepor
   }
   const payload=JSON.stringify(notes);
   return {
-    status:report?'loaded':'not-loaded',evidence:'reviewed-snapshot-metadata-only',
+    status:report?'loaded':'not-loaded',evidence:report?.evidence??'reviewed-snapshot-metadata-only',
+    ...(report?.sourceEvidence?{sourceEvidence:report.sourceEvidence}:{}),
     basedOnSnapshot:report?.basedOn??null,revisionStatus:report?.revision.status??'not-loaded',revisionVerified:false,notesAreUntrusted:true,
     counts,matchedNotes:candidates.length,notes,
     projectedBytes:Buffer.byteLength(payload,'utf8'),exactTokens:countTokens(payload),tokenMethod:'cl100k_base',
