@@ -9,6 +9,8 @@ import { parseManifest } from '../dist/index.js';
 
 const fixture = fileURLToPath(new URL('../examples/godot-native/', import.meta.url));
 const cli = fileURLToPath(new URL('../dist/cli/index.js', import.meta.url));
+const evaluationCases=fileURLToPath(new URL('../examples/context-evaluation/godot-cases.json',import.meta.url));
+const reviewedNativeSnapshot=parseManifest(readFileSync(new URL('../examples/context-evaluation/godot-native-context.json',import.meta.url)));
 const engine = process.env.GODOT_BIN || 'godot';
 const files = ['project.godot','Arena.tscn','SpawnRules.tres','Decor.tres','export_context.gd'];
 
@@ -26,13 +28,18 @@ test('native Godot 4 dependency export follows real scene edits and refuses unap
     console.log('Godot runtime:',version.stdout.trim());
     const exportTo=output=>run(engine,['--headless','--path',project,'--script','res://export_context.gd','--',output]);
     const check=output=>run(process.execPath,[cli,'--check-manifest',output]);
+    const evaluate=output=>run(process.execPath,[cli,'--evaluate-context',output,evaluationCases]);
     const virtual=exportTo('res://unexpected.json');
     assert.equal(virtual.status,2);
     assert.equal(existsSync(join(project,'unexpected.json')),false);
     const original=join(dir,'original.json');
     const first=exportTo(original);
     assert.equal(first.status,0,first.error?.message || first.stderr);
-    const manifest=parseManifest(readFileSync(original)).manifest;
+    const nativeSnapshot=parseManifest(readFileSync(original));
+    const manifest=nativeSnapshot.manifest;
+    assert.equal(nativeSnapshot.snapshotId,reviewedNativeSnapshot.snapshotId);
+    const quality=evaluate(original);assert.equal(quality.status,0,quality.stderr);
+    assert.equal(JSON.parse(quality.stdout).passedCases,2);
     assert.deepEqual(manifest.resources.find(r=>r.id==='arena').dependencies,['spawn-rules']);
     assert.deepEqual(manifest.resources.find(r=>r.id==='decor').dependencies,[]);
     const result=check(original);
@@ -52,6 +59,9 @@ test('native Godot 4 dependency export follows real scene edits and refuses unap
     const modified=parseManifest(readFileSync(noEdge)).manifest;
     assert.deepEqual(modified.resources.find(r=>r.id==='arena').dependencies,[]);
     assert.equal(check(noEdge).status,0);
+    const changedQuality=evaluate(noEdge);
+    assert.equal(changedQuality.status,2,changedQuality.stderr);
+    assert.ok(JSON.parse(changedQuality.stdout).cases.every(c=>c.issues.includes('prerequisite-ground-truth')));
 
     // A resource existing in the test project but outside the explicit allowlist
     // must NOT silently enter the exported context.
@@ -72,6 +82,9 @@ test('native Godot 4 dependency export follows real scene edits and refuses unap
     assert.equal(brokenGraph.valid,false);
     assert.deepEqual(brokenGraph.missing,[{resourceId:'arena',dependencyId:'spawn-rules'}]);
     assert.ok(brokenGraph.blocked.includes('arena'));
+    const brokenQuality=evaluate(incomplete);
+    assert.equal(brokenQuality.status,2,brokenQuality.stderr);
+    assert.ok(JSON.parse(brokenQuality.stdout).cases.every(c=>c.issues.includes('invalid-required-scope')));
   } finally {
     rmSync(dir,{recursive:true,force:true});
   }

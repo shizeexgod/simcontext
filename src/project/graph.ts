@@ -48,3 +48,19 @@ export function analyzeGraph(resources: readonly ProjectResource[]): ResourceGra
   return {valid:missing.length===0&&duplicates.length===0&&cycles.length===0,
     resourceCount:ids.length,loadOrder,blocked:ids.filter(id=>!settled.has(id)),missing,duplicates,cycles};
 }
+
+/** Scope of explicitly reviewed roots, including prerequisite IDs absent from the resource list. */
+export function prerequisiteScope(resources:readonly ProjectResource[],roots:readonly string[]) {
+  const map=new Map(resources.map(r=>[r.id,r]));
+  const visited=new Set<string>(), missing=new Set<string>(), queue=[...roots];
+  for(let i=0;i<queue.length;i++){
+    const id=queue[i]!;
+    if(visited.has(id)) continue;
+    visited.add(id);
+    const resource=map.get(id);
+    if(!resource){missing.add(id);continue;}
+    queue.push(...resource.dependencies);
+  }
+  const present=[...visited].filter(id=>map.has(id)).sort();
+  return {present,missing:[...missing].sort(),valid:missing.size===0 && analyzeGraph(present.map(id=>map.get(id)!)).valid};
+}

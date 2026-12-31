@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Manifest, ResourceId } from '../contracts/index.js';
 import type { ProjectManifest } from '../contracts/index.js';
-import { analyzeGraph } from '../project/graph.js';
+import { prerequisiteScope } from '../project/graph.js';
 import { manifestIdentity, MAX_MANIFEST_BYTES, type Snapshot } from '../project/manifest.js';
 
 const hashId = z.string().regex(/^sha256:[a-f0-9]{64}$/);
@@ -72,22 +72,6 @@ function resourceFingerprint(m:ProjectManifest, id:string):string|undefined {
   const docs=m.documentation.filter(d=>d.id===id).sort((a,b)=>a.language<b.language?-1:a.language>b.language?1:0);
   return digest({resource:{...resource,dependencies:[...resource.dependencies].sort()},documentation:docs});
 }
-// Dependency closure is bounded by the validated 32-resource snapshot. Never opens files.
-function scope(m:ProjectManifest, roots:readonly string[]) {
-  const map = new Map(m.resources.map(r=>[r.id,r]));
-  const visited=new Set<string>(), missing=new Set<string>(), queue=[...roots];
-  for(let i=0;i<queue.length;i++){
-    const id=queue[i]!;
-    if(visited.has(id)) continue;
-    visited.add(id);
-    const resource=map.get(id);
-    if(!resource){missing.add(id);continue;}
-    queue.push(...resource.dependencies);
-  }
-  const present=uniqueSorted([...visited].filter(id=>map.has(id)));
-  return {present,missing:uniqueSorted([...missing]),valid:missing.size===0 && analyzeGraph(present.map(id=>map.get(id)!)).valid};
-}
-
 /** Parse bounded, selected JSON only; the following capture/check functions validate shape. */
 export function parseHandoffJson(bytes:Uint8Array):unknown{
   if(bytes.length===0 || bytes.length>MAX_MANIFEST_BYTES) throw new Error('Handoff JSON must be bounded.');
@@ -101,7 +85,7 @@ export function captureHandoff(snapshot:Snapshot,reviewed:unknown):ReviewedHando
     throw new Error('Choose notes for the same project and example status.');
   assertUniqueNotes(input.notes);
   const notes=input.notes.map(note=>{
-    const covered=scope(manifest,note.resourceIds);
+    const covered=prerequisiteScope(manifest.resources,note.resourceIds);
     if(!covered.valid || covered.missing.length) throw new Error('The reviewed resource scope is incomplete or invalid.');
     return {...note,resourceIds:uniqueSorted(note.resourceIds),references:covered.present.map(id=>({resourceId:id,digest:resourceFingerprint(manifest,id)!}))};
   }).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
@@ -126,7 +110,7 @@ export function checkHandoff(snapshot:Snapshot,reviewedHandoff:unknown,currentRe
   const notes=[...saved.notes].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(note=>{
     const oldIds=uniqueSorted(note.references.map(r=>r.resourceId));
     if(oldIds.length!==note.references.length || note.resourceIds.some(id=>!oldIds.includes(id))) throw new Error('Invalid captured resource references.');
-    const covered=scope(manifest,note.resourceIds);
+    const covered=prerequisiteScope(manifest.resources,note.resourceIds);
     const missing=uniqueSorted([...covered.missing,...oldIds.filter(id=>!manifest.resources.some(r=>r.id===id))]);
     const changed=uniqueSorted(note.references.filter(r=>{
       const currentDigest=resourceFingerprint(manifest,r.resourceId);

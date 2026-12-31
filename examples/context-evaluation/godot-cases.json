@@ -1,0 +1,68 @@
+{
+  "evaluationVersion": 1,
+  "suiteId": "godot-arena-known-answers",
+  "project": {
+    "id": "godot-arena",
+    "example": true
+  },
+  "cases": [
+    {
+      "id": "arena-keywords",
+      "request": {
+        "query": "Arena scene",
+        "language": "en",
+        "method": "keyword-overlap",
+        "maxResources": 2,
+        "maxDocs": 1,
+        "maxBytes": 1200
+      },
+      "maxProjectionTokens": 220,
+      "expected": {
+        "resources": [
+          "arena"
+        ],
+        "prerequisites": [
+          "spawn-rules"
+        ],
+        "documentation": [
+          {
+            "id": "arena",
+            "language": "en"
+          }
+        ],
+        "excludedResources": [
+          "decor"
+        ]
+      }
+    },
+    {
+      "id": "arena-tfidf",
+      "request": {
+        "query": "Arena scene",
+        "language": "en",
+        "method": "tfidf-lite",
+        "maxResources": 2,
+        "maxDocs": 1,
+        "maxBytes": 1200
+      },
+      "maxProjectionTokens": 220,
+      "expected": {
+        "resources": [
+          "arena"
+        ],
+        "prerequisites": [
+          "spawn-rules"
+        ],
+        "documentation": [
+          {
+            "id": "arena",
+            "language": "en"
+          }
+        ],
+        "excludedResources": [
+          "decor"
+        ]
+      }
+    }
+  ]
+}
