@@ -30,3 +30,5 @@ SimContext is a local, provider-neutral development context toolkit.
 No recursive filesystem scan, no shell, no live server connection by default. The MCP process only sees the reviewed snapshot it was started with. See [security-model.md](security-model.md).
 
 The [reviewed workspace map](workspace-map.md) is a separate local composition layer over pinned manifest v1 graphs. It uses qualified module/resource IDs and additive reviewed cross-module links; a separate opt-in workspace MCP session offers three bounded static tools, without expanding the existing manifest-v1 MCP resource bounds or discovering repositories.
+
+The [local Workspace Inspector](workspace-inspector.md) generates an offline interactive HTML view of the same reviewed graph; the browser receives only qualified IDs, dependency edges, status and snapshot pins. Existing manifest inspector and MCP modes are unchanged.

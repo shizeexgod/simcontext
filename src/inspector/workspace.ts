@@ -1,0 +1,170 @@
+import { createHash } from 'node:crypto';
+import { createWorkspaceInspectorModel, type WorkspaceSelection } from '../project/workspace.js';
+
+const STYLES=String.raw`
+:root{color-scheme:dark;--bg:#0b1018;--panel:#131b27;--panel2:#192334;--border:#2b374b;--text:#edf3fb;--muted:#a9b9ce;--accent:#72e9ca;--accent-bg:#163b36;--warn:#ffc486;--warn-bg:#403121;--danger:#ffb6ae;--danger-bg:#452d32;--focus:#fff2a6;--line:#7293a9}
+:root[data-theme="light"]{color-scheme:light;--bg:#f4f7fa;--panel:#fff;--panel2:#edf2f7;--border:#cdd6e1;--text:#182639;--muted:#4d627b;--accent:#006b55;--accent-bg:#d8f4e9;--warn:#8a4c09;--warn-bg:#fff0d9;--danger:#9a3026;--danger-bg:#fde9e7;--focus:#174fa0;--line:#768da2}
+*{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
+.shell{max-width:1500px;margin:auto;padding:28px clamp(16px,3vw,40px) 56px}
+.header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}.eyebrow{font-size:11px;font-weight:750;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 4px}.header h1{font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0;overflow-wrap:anywhere}.muted{color:var(--muted)}.header p{margin:6px 0 0}
+.pill,.theme,.small-btn{border:1px solid var(--border);border-radius:8px;background:var(--panel2);padding:8px 12px;color:var(--text)}.theme{flex-shrink:0}.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;white-space:nowrap}.healthy{background:var(--accent-bg);color:var(--accent);border-color:var(--accent)}.invalid{background:var(--danger-bg);color:var(--danger);border-color:var(--danger)}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}.stat{border:1px solid var(--border);background:var(--panel);border-radius:12px;padding:15px 18px;min-width:0}.stat span{display:block;color:var(--muted);font-size:12px}.stat b{display:block;font-size:24px;line-height:1.4;font-weight:650;overflow-wrap:anywhere}.stat small{color:var(--muted)}.stat .pill{display:inline-flex}.stat .healthy{color:var(--accent)}.stat .invalid{color:var(--danger)}
+.warning{border:1px solid var(--danger);background:var(--danger-bg);color:var(--danger);padding:12px 16px;border-radius:10px;margin-bottom:18px}.warning[hidden]{display:none}
+.layout{display:grid;grid-template-columns:minmax(245px,300px) minmax(0,1fr);gap:16px;align-items:start}.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;min-width:0}.section{padding:16px}.section+.section{border-top:1px solid var(--border)}h2,h3,h4{margin:0;font-weight:650}h2{font-size:16px}h3{font-size:15px}h4{font-size:13px}.section-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}.section-help{font-size:12px;color:var(--muted);margin:5px 0 12px}
+.module-list{display:flex;flex-direction:column;gap:7px}.module{width:100%;text-align:left;border:1px solid var(--border);border-radius:9px;background:var(--panel2);padding:9px 11px;display:block}.module[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg)}.module-line{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.module strong{overflow-wrap:anywhere}.pin{font:11px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted);overflow-wrap:anywhere}
+.controls{display:flex;gap:8px;align-items:center;margin-bottom:10px}.controls input{width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;background:var(--bg);padding:9px 10px}.controls input::placeholder{color:var(--muted)}.controls button{flex-shrink:0}.result-count{font-size:12px;color:var(--muted);margin:4px 0 8px}.resource-list{max-height:522px;overflow:auto;display:flex;flex-direction:column;gap:4px;scrollbar-color:var(--border) var(--panel)}
+.resource{width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:8px;padding:8px 10px;display:block}.resource:hover,.link:hover,.module:hover{background:var(--panel2);border-color:var(--border)}.resource[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg)}.resource strong,.link{overflow-wrap:anywhere}.resource small{display:block;color:var(--muted);font-size:11px}.status{font-size:11px;color:var(--muted)}.blocked{color:var(--danger)}.empty{color:var(--muted);padding:10px 0}
+.selection{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}.selection h2{font-size:22px;overflow-wrap:anywhere}.selection-meta{margin:4px 0 0;color:var(--muted)}.section-label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 4px}
+.graph-scroller{overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg);scrollbar-color:var(--border) var(--bg)}.graph{display:block;min-width:620px;width:100%;height:auto}.graph .graph-label{fill:var(--muted);font-size:14px;font-weight:600}.graph .node-label{fill:var(--text);font-size:14px;font-weight:650}.graph .node-sub{fill:var(--muted);font-size:12px}.graph .node-rect{fill:var(--panel2);stroke:var(--border);stroke-width:1.5}.graph .node-main{fill:var(--accent-bg);stroke:var(--accent)}.graph .node-blocked{stroke:var(--danger)}.graph .node-select{cursor:pointer}.graph .node-select:hover .node-rect,.graph .node-select:focus .node-rect{stroke:var(--accent);stroke-width:3}.graph .edge{fill:none;stroke:var(--line);stroke-width:2}.graph .arrow{fill:var(--line)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:12px}.legend strong{color:var(--text)}.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.detail-card{border:1px solid var(--border);border-radius:9px;padding:12px;background:var(--panel2);min-width:0}.detail-card h3{margin-bottom:5px}.detail-card ul{list-style:none;padding:0;margin:0;max-height:250px;overflow:auto;scrollbar-color:var(--border) var(--panel2)}.detail-card li{margin:0}.link{border:1px solid transparent;background:transparent;color:var(--accent);border-radius:6px;text-align:left;padding:5px 6px;width:100%;display:block}.count{color:var(--muted);font-size:12px;font-weight:500}.section-note{margin:10px 0 0;color:var(--muted)}.diagnostics{padding:0;margin:10px 0 0;list-style:none}.diagnostics li{border-bottom:1px solid var(--border);padding:7px 0;overflow-wrap:anywhere}.diagnostics li:last-child{border-bottom:0}.provenance{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:18px;color:var(--muted);font-size:12px}.provenance code{overflow-wrap:anywhere}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-list{max-height:260px}.module-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.header{align-items:flex-start}.section{padding:14px}}
+@media(max-width:470px){.shell{padding:18px 12px 32px}.header{gap:10px}.header h1{font-size:24px}.theme{font-size:12px;padding:7px 9px}.stats{gap:8px}.stat{padding:12px}.stat b{font-size:20px}.details{grid-template-columns:1fr}.module-list{grid-template-columns:repeat(2,minmax(0,1fr))}.selection h2{font-size:19px}}
+`;
+
+const SCRIPT=String.raw`
+'use strict';
+const model=JSON.parse(document.getElementById('workspace-data').textContent);
+const report=model.report,nodes=model.nodes;
+const byId=new Map(nodes.map(node=>[node.id,node]));
+const reverse=new Map(nodes.map(node=>[node.id,[]]));
+const uniqueSorted=values=>[...new Set(values)].sort();
+for(const node of nodes)for(const dep of node.dependencies)if(reverse.has(dep))reverse.get(dep).push(node.id);
+for(const [id,list] of reverse)reverse.set(id,uniqueSorted(list));
+const byModule=new Map(report.modules.map(module=>[module.id,module]));
+const $=id=>document.getElementById(id);
+function el(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
+function replace(node,...children){node.replaceChildren(...children);}
+function set(id,text){$(id).textContent=String(text);}
+const initial=[...nodes].sort((a,b)=>reverse.get(b.id).length-reverse.get(a.id).length||(a.id<b.id?-1:a.id>b.id?1:0))[0];
+let selected=initial?initial.id:null,moduleFilter=null,query='';
+set('workspace-title',report.workspace.id);
+set('scope-label',report.workspace.example?'Illustrative fixture · reviewed static snapshot':'Reviewed static workspace snapshot');
+set('modules-count',report.modules.length);set('resources-count',nodes.length);set('links-count',report.declaredInterModuleLinks);set('blocked-count',report.graph.blocked.length);
+set('ready-count',report.graph.loadOrder.length+' loadable resources');
+set('health-label',report.valid?'Graph valid':'Graph invalid');
+$('health-label').classList.add(report.valid?'healthy':'invalid');
+set('plan-id',report.workspacePlanId);
+const warning=$('warning');
+if(!report.valid){warning.hidden=false;warning.textContent='The selected graph is invalid. Direct declared neighbors can be inspected, but transitive impact is withheld until missing, duplicate or cyclic dependencies are reviewed.';}
+const theme=$('theme');let light=window.matchMedia('(prefers-color-scheme: light)').matches;
+function setTheme(){document.documentElement.dataset.theme=light?'light':'dark';theme.textContent=light?'Dark mode':'Light mode';theme.setAttribute('aria-pressed',String(light));}
+theme.addEventListener('click',()=>{light=!light;setTheme();});setTheme();
+function visible(){const q=query.trim().toLowerCase();return nodes.filter(n=>(!moduleFilter||n.moduleId===moduleFilter)&&(!q||n.id.toLowerCase().includes(q)||n.kind.toLowerCase().includes(q)));}
+function renderModules(){
+  const buttons=[null,...report.modules.map(m=>m.id)].map(id=>{
+    const module=id===null?null:byModule.get(id),button=el('button',undefined,'module');button.type='button';button.setAttribute('aria-pressed',String(moduleFilter===id));
+    const line=el('span',undefined,'module-line');line.append(el('strong',module?module.id:'All modules'),el('span',module?String(module.resourceCount):String(nodes.length),'muted'));button.append(line);
+    if(module){const pin=el('div',module.snapshotId.slice(0,19)+'…','pin');pin.title=module.snapshotId;pin.setAttribute('aria-label','Snapshot '+module.snapshotId);button.append(el('span',module.projectId,'status'),pin);}else button.append(el('div','Selected reviewed scope','status'));
+    button.addEventListener('click',()=>{moduleFilter=id;refreshFilter();const same=[...$('module-list').children].find(b=>b.getAttribute('aria-pressed')==='true');if(same)same.focus();});return button;
+  });replace($('module-list'),...buttons);
+}
+function renderList(){
+  const rows=visible();set('result-count',rows.length+' of '+nodes.length+' resources');
+  const items=rows.map(n=>{
+    const b=el('button',undefined,'resource');b.type='button';b.dataset.resource=n.id;b.setAttribute('aria-pressed',String(n.id===selected));
+    b.append(el('strong',n.id),el('small',n.kind+(n.blocked?' · blocked':' · load '+n.loadPosition),n.blocked?'blocked':''));
+    b.addEventListener('click',()=>choose(n.id,true));return b;
+  });
+  replace($('resource-list'),...(items.length?items:[el('p','No matching resources. Try another module or clear the search.','empty')]));
+}
+function focusSelection(){const button=[...$('resource-list').querySelectorAll('button')].find(b=>b.dataset.resource===selected);if(button)button.focus();else $('selected-title').focus();}
+function choose(id,focus){if(!byId.has(id))return;selected=id;renderList();renderDetail();if(focus)focusSelection();}
+function refreshFilter(){const rows=visible();if(!rows.some(n=>n.id===selected))selected=rows.length?rows[0].id:null;renderModules();renderList();renderDetail();}
+$('search').addEventListener('input',e=>{query=e.target.value;refreshFilter();});
+$('clear').addEventListener('click',()=>{query='';moduleFilter=null;$('search').value='';refreshFilter();$('search').focus();});
+function closure(root,neighbors){const visited=new Set([root]),queue=[root];for(let i=0;i<queue.length;i++)for(const next of neighbors(queue[i]))if(byId.has(next)&&!visited.has(next)){visited.add(next);queue.push(next);}visited.delete(root);return [...visited].sort();}
+function relationButton(id){const b=el('button',id,'link');b.type='button';b.addEventListener('click',()=>choose(id,true));return b;}
+function detailCard(title,ids){const card=el('section',undefined,'detail-card'),h=el('h3',title+' ');h.append(el('span','('+ids.length+')','count'));card.append(h);
+  if(!ids.length){card.append(el('p','None in selected scope','empty'));return card;}
+  const ul=el('ul');for(const id of ids){const li=el('li');if(byId.has(id))li.append(relationButton(id));else li.append(el('span',id+' · missing','blocked'));ul.append(li);}card.append(ul);return card;
+}
+function svg(tag,attrs,text){const item=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const [key,val] of Object.entries(attrs))item.setAttribute(key,String(val));if(text!==undefined)item.textContent=text;return item;}
+function graphNode(graph,id,x,y,main){
+  const n=byId.get(id),group=svg('g',{'class':main?'':'node-select',transform:'translate('+x+' '+y+')'});
+  const name=n?n.resourceId:id.split('/').at(-1),sub=n?n.moduleId:'missing';
+  group.append(svg('rect',{x:-104,y:-24,width:208,height:48,rx:8,'class':'node-rect'+(main?' node-main':'')+(n?.blocked||!n?' node-blocked':'')}));
+  const truncate=t=>t.length>23?t.slice(0,21)+'…':t;
+  group.append(svg('text',{x:0,y:-3,'text-anchor':'middle','class':'node-label'},truncate(name)));
+  group.append(svg('text',{x:0,y:15,'text-anchor':'middle','class':'node-sub'},truncate(sub)));
+  group.append(svg('title',{},id));
+  if(!main&&n){group.setAttribute('role','button');group.setAttribute('tabindex','0');group.setAttribute('aria-label','Inspect '+id);group.addEventListener('click',()=>choose(id,true));group.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(id,true);}});}
+  graph.append(group);
+}
+function renderGraph(node,left,right){
+  const graph=$('graph'),limit=8,L=left.slice(0,limit),R=right.slice(0,limit),height=Math.max(260,95+Math.max(L.length,R.length)*62),mid=Math.floor(height/2);
+  graph.setAttribute('viewBox','0 0 850 '+height);graph.setAttribute('height',String(height));
+  const defs=svg('defs',{}),marker=svg('marker',{id:'arrow',viewBox:'0 0 10 10',refX:8,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse'});marker.append(svg('path',{d:'M 0 0 L 10 5 L 0 10 z','class':'arrow'}));defs.append(marker);
+  replace(graph,defs,svg('text',{x:120,y:28,'text-anchor':'middle','class':'graph-label'},'Prerequisites · '+left.length),svg('text',{x:425,y:28,'text-anchor':'middle','class':'graph-label'},'Selected resource'),svg('text',{x:730,y:28,'text-anchor':'middle','class':'graph-label'},'Direct dependents · '+right.length));
+  const edge=(x1,y1,x2,y2)=>graph.append(svg('path',{d:'M '+x1+' '+y1+' C '+((x1+x2)/2)+' '+y1+', '+((x1+x2)/2)+' '+y2+', '+x2+' '+y2,'class':'edge','marker-end':'url(#arrow)'}));
+  const y=(count,i)=>mid+(i-(count-1)/2)*62;
+  L.forEach((id,i)=>edge(321,mid,224,y(L.length,i)));R.forEach((id,i)=>edge(626,y(R.length,i),529,mid));
+  L.forEach((id,i)=>graphNode(graph,id,120,y(L.length,i),false));R.forEach((id,i)=>graphNode(graph,id,730,y(R.length,i),false));graphNode(graph,node.id,425,mid,true);
+  const extras=Math.max(0,left.length-limit)+Math.max(0,right.length-limit);set('graph-extra',extras?extras+' additional direct links listed below.':'All direct declared links shown.');
+}
+function renderDetail(){
+  const node=byId.get(selected);
+  if(!node){set('selected-title','No resource selected');set('selected-meta','Filter or select a reviewed resource.');set('selected-status','No selection');$('selected-status').classList.remove('healthy','invalid');replace($('graph'));replace($('details'));set('graph-extra','');return;}
+  set('selected-title',node.id);set('selected-meta',node.kind+' · '+(node.loadPosition===null?'Blocked in selected graph':'Load order '+node.loadPosition)+(visible().some(n=>n.id===selected)?'':' · outside current filter'));
+  set('selected-status',node.blocked?'Blocked':'Loadable');$('selected-status').classList.toggle('invalid',node.blocked);$('selected-status').classList.toggle('healthy',!node.blocked);
+  const left=uniqueSorted(node.dependencies),right=reverse.get(node.id);
+  renderGraph(node,left,right);
+  const cards=[detailCard('Direct prerequisites',left),detailCard('Direct dependents',right)];
+  if(report.valid){
+    const l=new Set(left),r=new Set(right);
+    const prerequisites=closure(node.id,id=>byId.get(id).dependencies).filter(id=>!l.has(id));
+    const dependents=closure(node.id,id=>reverse.get(id)).filter(id=>!r.has(id));
+    cards.push(detailCard('Transitive prerequisites',prerequisites),detailCard('Transitive dependents',dependents));
+  }else{const box=el('section',undefined,'detail-card');box.append(el('h3','Transitive impact unavailable'),el('p','Review the invalid selected graph before relying on impact analysis.','blocked'));cards.push(box);}
+  replace($('details'),...cards);
+}
+function diagnostics(){
+  const g=report.graph;
+  set('diag-count',g.missingDependencyCount+' missing · '+g.duplicateDependencyCount+' duplicate · '+g.cycleCount+' cycles · '+g.missingConsumerCount+' missing consumers');
+  const entries=[];
+  for(const edge of g.missingDependencies)entries.push('Missing prerequisite: '+edge.resourceId+' → '+edge.dependencyId);
+  for(const edge of g.duplicateDependencies)entries.push('Repeated dependency: '+edge.resourceId+' → '+edge.dependencyId);
+  for(const cycle of g.cycles)entries.push('Cycle component: '+cycle.join(', '));
+  for(const row of g.missingConsumers)entries.push('Missing consumer: '+row.consumerId+' → '+row.prerequisiteId);
+  replace($('diagnostics'),...(entries.length?entries.map(t=>el('li',t)):[el('li','No declared graph issues in selected scope.','muted')]));
+  set('diag-note',g.diagnosticsTruncated?'Diagnostic samples limited to '+g.diagnosticsSampleLimit+' per category; counts remain exact.':'All diagnostic records shown.');
+}
+renderModules();renderList();renderDetail();diagnostics();
+`;
+
+const sha=(value:string)=>createHash('sha256').update(value).digest('base64');
+const embeddedJson=(value:unknown)=>JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>('\u005c'+'u'+c.charCodeAt(0).toString(16).padStart(4,'0')));
+
+/** Self-contained local visual report of explicitly selected module graphs; no dynamic data execution. */
+export function generateWorkspaceInspectorHtml(plan:unknown,selections:readonly WorkspaceSelection[]):string{
+  const data=embeddedJson(createWorkspaceInspectorModel(plan,selections));
+  const html=`<!doctype html>
+<html lang="en" data-theme="dark">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${sha(SCRIPT)}'; style-src 'sha256-${sha(STYLES)}'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>SimContext Workspace Inspector</title>
+<style>${STYLES}</style></head>
+<body><main class="shell">
+<header class="header"><div><p class="eyebrow">SimContext · Workspace inspector</p><h1 id="workspace-title"></h1><p id="scope-label" class="muted"></p></div><button id="theme" class="theme" type="button" aria-pressed="false">Light mode</button></header>
+<section class="stats" aria-label="Reviewed workspace coverage">
+<div class="stat"><span>Selected modules</span><b id="modules-count"></b><small>Explicit snapshot pins</small></div>
+<div class="stat"><span>Selected resources</span><b id="resources-count"></b><small id="ready-count"></small></div>
+<div class="stat"><span>Cross-module links</span><b id="links-count"></b><small>Reviewed declarations</small></div>
+<div class="stat"><span>Blocked resources</span><b id="blocked-count"></b><small><span id="health-label" class="pill"></span></small></div>
+</section><div id="warning" class="warning" role="status" hidden></div>
+<div class="layout"><aside class="panel" aria-label="Workspace navigation">
+<section class="section"><div class="section-head"><h2>Modules</h2><span class="muted">Pinned</span></div><div id="module-list" class="module-list"></div></section>
+<section class="section"><div class="section-head"><h2>Resources</h2></div><div class="controls"><label for="search" class="section-label">Find</label><input id="search" type="search" placeholder="Module / resource" autocomplete="off"><button id="clear" class="small-btn" type="button">Clear</button></div><p id="result-count" class="result-count" aria-live="polite"></p><div id="resource-list" class="resource-list" aria-label="Matching resources"></div></section>
+</aside><article class="panel" aria-label="Selected resource details">
+<section class="section"><div class="selection"><div><p class="section-label">Selected resource</p><h2 id="selected-title" tabindex="-1"></h2><p class="selection-meta" id="selected-meta"></p></div><span class="pill" id="selected-status"></span></div></section>
+<section class="section"><div class="section-head"><h2>Dependency map</h2><span class="muted">Direct declared neighbors</span></div><p class="section-help">Select a node to inspect its own links. Scroll the diagram horizontally on smaller screens.</p>
+<div class="graph-scroller" tabindex="0" aria-label="Scrollable dependency diagram"><svg id="graph" class="graph" width="850" height="260" aria-label="Selected resource and its direct dependency neighborhood"></svg></div>
+<div class="legend"><span><strong>Arrow:</strong> consumer → prerequisite</span><span id="graph-extra"></span></div><div id="details" class="details"></div></section>
+<section class="section"><div class="section-head"><h2>Graph diagnostics</h2></div><p id="diag-count" class="muted"></p><ul id="diagnostics" class="diagnostics"></ul><p id="diag-note" class="section-note"></p></section>
+</article></div>
+<footer class="provenance"><span>Static reviewed graph only · No live server or source reads · No network.</span><span>Plan: <code id="plan-id"></code></span></footer>
+<noscript>This local inspector requires JavaScript for interactive navigation. Use the CLI workspace check for a text report.</noscript>
+</main><script type="application/json" id="workspace-data">${data}</script><script>${SCRIPT}</script></body></html>`;
+  if(Buffer.byteLength(html,'utf8')>512*1024)throw new Error('Workspace inspector exceeds the local HTML size limit.');
+  return html;
+}
