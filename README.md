@@ -83,6 +83,8 @@ Use `--capture-source` and `--check-source` with a chosen canonical project root
 
 Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for resource, prerequisite and documentation recall, excluded decoys and exact projection byte/token budgets. The included [Godot and Unity reviewed cases](docs/context-evaluation.md) use the same adaptive selector as MCP, not an LLM or simulated host. Failed cases emit a report and exit 2. Compare two explicitly selected manifest revisions under the same suite with `--compare-context`; an unchanged failing candidate still fails.
 
+**Native Godot onboarding:** [export approved text scenes/resources from a trusted local project](examples/godot-native/README.md#export-from-your-own-reviewed-project-no-script-edits) without modifying the exporter.
+
 ## Reviewed modular workspace map
 
 Compose explicitly selected v1 module manifests into a bounded workspace graph (up to 8 modules and 128 resources) using reviewed cross-module links and stable module/resource IDs. Check and navigate cross-module impact via CLI/SDK or the explicit workspace MCP session with three default graph tools and optional reviewed cross-module declaration search without expanding the existing manifest-v1 limit. [Workspace guide](docs/workspace-map.md). Generate a self-contained visual overview with `--inspect-workspace`; see the [local Workspace Inspector](docs/workspace-inspector.md), including optional reviewed declaration search.
