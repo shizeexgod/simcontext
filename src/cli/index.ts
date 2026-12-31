@@ -9,6 +9,8 @@ import { analyzeGraph } from '../project/graph.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
 import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
 import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 try {
@@ -18,6 +20,12 @@ try {
     const diff = compareSnapshots(await loadManifest(args[1]), await loadManifest(args[2]));
     console.log(JSON.stringify(diff, null, 2));
     if (!diff.graph.after.valid) process.exitCode = 2;
+  } else if (args.length === 2 && args[0] === '--host-config' && args[1]) {
+    // Validate exactly the selected startup manifest before emitting a local launch preview.
+    // Do not read or write host settings; never construct a shell command.
+    const manifestPath = resolve(args[1]);
+    await loadManifest(manifestPath);
+    console.log(JSON.stringify({ mcpServers: { simcontext: { command: process.execPath, args: [fileURLToPath(import.meta.url), '--manifest', manifestPath] } } }, null, 2));
   } else if (args[1] && (
     (args.length === 2 && (args[0] === '--manifest' || args[0] === '--check-manifest')) ||
     ((args.length === 2 || (args.length === 3 && args[2])) && (args[0] === '--inspect' || args[0] === '--obsidian'))
@@ -51,7 +59,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --host-config <json> | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {

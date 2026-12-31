@@ -1,5 +1,27 @@
 # Local MCP host setup
-The SDK prototype requires no model subscription for its tests. To use with an entitled MCP host, install and build first, review the chosen manifest, then supply absolute paths. Examples follow the current official docs; configuring a host is an explicit user action and was **not** performed in verification.
+SimContext requires no model subscription for its tests. To use an entitled MCP host, first build with `npm ci --ignore-scripts && npm run build` (or install a verified local package archive). Review the chosen JSON manifest before connecting a host: its contents will become accessible to that host and its model provider.
+
+## Preview a local configuration
+
+From the source checkout, run:
+
+```sh
+node examples/node-multiplayer/export-manifest.mjs "reviewed context.json"
+node dist/cli/index.js --check-manifest "reviewed context.json"
+node dist/cli/index.js --host-config "reviewed context.json"
+```
+
+Use a fresh filename for the example exporter. If you have installed the CLI from an approved archive, run `simcontext --host-config "reviewed context.json"` instead (or use the installed CLI path directly).
+
+The last command prints a JSON object with an `mcpServers.simcontext` entry containing an absolute Node binary path and an argument array with the absolute SimContext entry point, `--manifest`, and the absolute selected manifest path. It schema-validates the selected file first; use `--check-manifest` separately to check graph and config issues. It does **not** install the server, configure any host, write a config file, or start another process. No shell command is assembled, and Windows path separators, spaces, and Unicode are handled by JSON encoding.
+
+For a compatible host accepting local `mcpServers` JSON (e.g. Claude Code), inspect the output and merge only the entry into your local settings via that host's documented interface. Do not overwrite existing settings. Do not commit or share these machine-specific paths. For Codex's `config.toml`, the same command and argument list belong under `[mcp_servers.simcontext]`; follow its documented format. If an installation or reviewed manifest moves, regenerate the preview. If the data changes, review it and restart the MCP session; the preview does not freeze the file or grant an entitlement.
+
+The end-to-end test launches exactly these emitted command/argument values with the official MCP client, in an unrelated working directory, and checks the actual exported Node example's project ID, five-resource graph, downstream impact, adaptive context and static provenance. The same test runs against the installed archive. This verifies the protocol and setup preview, not the interactive Claude Code or Codex applications.
+
+## Manual host setup
+
+Examples below follow official host documentation; configuration remains an explicit user action and has not been performed in verification.
 
 Claude Code (local project-scoped config):
 ```sh
@@ -15,4 +37,4 @@ codex mcp list
 ```
 Official reference: https://developers.openai.com/codex/mcp . Prefer an isolated development environment; remove or disable the test entry when finished.
 
-Example test prompt for an authorized session: “Use the simcontext tools to identify the snapshot, analyze its resource graph and explain the declared config problems. Distinguish static evidence from live status. Do not modify the project.” Expected Harbor graph: all four resources in dependency-first order. Current checks use the official MCP SDK client over stdio, not these host UIs. Test actual host compatibility/platform once those clients and permissions are available.
+Example test prompt for an authorized session: “Use the simcontext tools to identify the snapshot, analyze its resource graph and explain the declared config problems. Distinguish static evidence from live status. Do not modify the project.” Expected Harbor graph: all four resources in dependency-first order. If using the Node example exported above instead, expect core → auth → rooms → state → client; changing rooms affects state directly and client transitively. Current checks use the official MCP SDK client over stdio, not these host UIs. Test actual host compatibility/platform once those clients and permissions are available.

@@ -9,7 +9,7 @@ The current source provides:
 - Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
 - A safe **read-only MCP gateway** with ten tools
 - CLI for validation, graph reports, and [snapshot comparisons](docs/snapshot-diff.md)
-- Two adapters: synthetic demo and reviewed local-manifest snapshot
+- Two MCP adapter modes: synthetic demo and reviewed local-manifest snapshot, with explicit exporters and a [native Godot 4 example](examples/godot-native/README.md)
 - Adaptive Context Engine (`get_adaptive_context`) with token estimates and measurable savings
 - Fully local Context Inspector (SVG, no CDN) via `--inspect`
 - `npm run benchmark` for reproducible size comparisons
@@ -35,7 +35,13 @@ node dist/cli/index.js --demo
 node dist/cli/index.js --manifest examples/harbor-project.json
 ```
 
-Add the absolute path to your MCP host. See [docs/host-setup.md](docs/host-setup.md).
+For a copyable configuration preview using absolute paths (no host settings changed):
+
+```sh
+node dist/cli/index.js --host-config examples/harbor-project.json
+```
+
+Review the manifest and preview before adding the entry to your MCP host. See [docs/host-setup.md](docs/host-setup.md).
 
 ### Your own project
 
@@ -86,7 +92,7 @@ MCP tool `get_agent_briefing` returns a compact static summary (graph health, ri
 
 ## Status
 
-This is an early public project based on a previously private prototype. Automated Windows/Linux and macOS CI is distinct from interactive Claude Code / Codex host verification and live project adapters, which remain pending. Npm registry publication is not established by CI. The Harbor example and demo adapter are fully tested.
+This is an early public project based on a previously private prototype. Automated Windows/Linux and macOS CI is distinct from interactive Claude Code / Codex host verification and live project adapters, which remain pending. The native Godot 4 example resolves dependencies with an installed engine and exports a static snapshot, not a live adapter. Npm registry publication is not established by CI. The Harbor example and demo adapter are tested.
 
 See [ROADMAP.md](ROADMAP.md), [docs/architecture.md](docs/architecture.md), [docs/security-model.md](docs/security-model.md), and [CHANGELOG.md](CHANGELOG.md).
 
