@@ -72,6 +72,7 @@ export class SnapshotAdapter implements DevelopmentAdapter {
           ...(input.language ? { language: input.language } : {}),
           maxResources: input.maxResources,
           maxDocs: input.maxDocs,
+          maxBytes: input.maxBytes,
           ...(input.method ? { method: input.method } : {}),
         });
         break;
