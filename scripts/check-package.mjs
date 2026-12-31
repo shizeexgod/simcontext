@@ -17,7 +17,7 @@ const temp = mkdtempSync(join(tmpdir(), 'simcontext-pack-'));
 const required = [
   'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
   'schemas/project-manifest.v1.json',
-  'examples/harbor-project.json',
+  'examples/harbor-project.json', 'examples/unity-reviewed/reviewed-export.json', 'examples/unity-reviewed/Assets/Scenes/Arena.unity', 'examples/unity-reviewed/Assets/Scenes/Arena.unity.meta', 'dist/adapters/unity/reviewed-export.js',
   'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd',
   'examples/godot-native/Arena.tscn', 'examples/godot-native/SpawnRules.tres',
   'examples/godot-native/Decor.tres', 'examples/godot-native/README.md',
@@ -69,7 +69,12 @@ try {
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/node-multiplayer/export-manifest.mjs',import.meta.url)","new URL('./node_modules/simcontext/examples/node-multiplayer/export-manifest.mjs',import.meta.url)");
   writeFileSync(join(installed,'host-config.test.mjs'),hostSmoke);
+  const unitySmoke=readFileSync(join(root,'tests','unity-reviewed.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/unity-reviewed/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-reviewed/',import.meta.url)");
+  writeFileSync(join(installed,'unity-reviewed.test.mjs'),unitySmoke);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit',tarball,'@modelcontextprotocol/client@2.6.0'],installed);
-  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs','unity-reviewed.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }

@@ -2,6 +2,8 @@ import { z } from 'zod';
 
 export const CONTRACT_VERSION = '0.4.0' as const;
 export const MANIFEST_VERSION = 1 as const;
+const MAX_RESOURCES = 32;
+const MAX_DIRECT_DEPENDENCIES = 10;
 export const TOOL_NAMES = [
   'get_project_info', 'search_sdk_docs', 'inspect_resource',
   'validate_project_config', 'get_dev_status', 'get_diagnostics', 'analyze_resource_graph', 'get_adaptive_context', 'analyze_impact', 'get_agent_briefing',
@@ -18,11 +20,11 @@ export const Config = z.strictObject({
   name: safeText(64).optional(),
   tickRate: z.number().finite().optional(),
   maxPlayers: z.number().finite().optional(),
-  resources: z.array(ResourceId).max(32).optional(),
+  resources: z.array(ResourceId).max(MAX_RESOURCES).optional(),
 });
 export const Resource = z.strictObject({
   id: ResourceId, kind: z.enum(['server-script','client-ui','shared','asset','configuration','service']),
-  version: safeText(32), dependencies: z.array(ResourceId).max(10), description: safeText(200),
+  version: safeText(32), dependencies: z.array(ResourceId).max(MAX_DIRECT_DEPENDENCIES), description: safeText(200),
 });
 export const Documentation = z.strictObject({
   id: ResourceId, language: Language, title: safeText(100), excerpt: safeText(800),
@@ -37,7 +39,7 @@ export const ConfigPolicy = z.strictObject({tickRate:Range,maxPlayers:Range});
 export const Manifest = z.strictObject({
   manifestVersion:z.literal(MANIFEST_VERSION),
   project:z.strictObject({ id:ResourceId, name:safeText(100).min(1), sdkVersion:safeText(32), example:z.boolean() }),
-  resources:z.array(Resource).max(32),
+  resources:z.array(Resource).max(MAX_RESOURCES),
   documentation:z.array(Documentation).max(64),
   config:Config,
   policy:ConfigPolicy,
@@ -78,7 +80,8 @@ export const GraphResult = z.strictObject({
   resourceCount:z.number().int().min(0).max(32),
   loadOrder:z.array(ResourceId).max(32),
   blocked:z.array(ResourceId).max(32),
-  missing:z.array(z.strictObject({resourceId:ResourceId,dependencyId:ResourceId})).max(256),
+  // All declared missing edges must fit the output, including the maximum bounded graph.
+  missing:z.array(z.strictObject({resourceId:ResourceId,dependencyId:ResourceId})).max(MAX_RESOURCES * MAX_DIRECT_DEPENDENCIES),
   duplicates:z.array(z.strictObject({resourceId:ResourceId,dependencyId:ResourceId})).max(256),
   cycles:z.array(z.array(ResourceId).min(1).max(32)).max(32),
 });
