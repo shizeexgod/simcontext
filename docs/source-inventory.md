@@ -46,3 +46,5 @@ SDK: `captureSourceInventory(snapshot, root, reviewedFiles)`, `checkSourceInvent
 ## What the report does not establish
 
 Neither source contents nor absolute paths are returned or logged by the CLI; relative paths, lengths and content digests are still project metadata. Do not select credentials/private code or share inventories without reviewing them. Hashes are not encryption, proof of authorization, semantic code analysis, proof of current Git revision, signatures or evidence that an unlisted file is unchanged. A saved artifact must be trusted by the reviewer; recomputing its identity detects accidental inconsistency, not malicious authorship. No automatic scanning, code execution, memory refresh or source access through the MCP gateway is provided.
+
+For complete reviewed TS/JS selections, the local [source navigation workflow](source-navigation.md) can index declared symbols and line spans using the exact guarded bytes verified against the captured inventory. It does not expose file access through MCP.

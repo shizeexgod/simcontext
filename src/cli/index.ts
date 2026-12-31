@@ -4,6 +4,7 @@ import { createServer } from '../mcp/server.js';
 import { DemoAdapter } from '../adapters/demo.js';
 import { SnapshotAdapter } from '../adapters/snapshot.js';
 import { loadManifest, readExplicitJson } from '../project/manifest.js';
+import { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError } from '../source/navigation.js';
 import { captureSourceInventory, checkSourceInventory, parseSourceInventoryJson } from '../source/inventory.js';
 import { captureHandoff, checkHandoff, parseHandoffJson } from '../handoff/reviewed.js';
 import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from '../context/evaluation.js';
@@ -38,6 +39,12 @@ function handoffTail(tail:string[],positionalRevision:boolean):{revision?:string
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
+  } else if (args.length===4 && args[0]==='--index-source' && args[1]&&args[2]&&args[3]) {
+    const index=await captureSourceNavigation(await loadManifest(args[1]),args[2],parseSourceInventoryJson(await readExplicitJson(args[3])));
+    console.log(JSON.stringify(index,null,2));
+  } else if (args.length===5 && args[0]==='--search-source' && args[1]&&args[2]&&args[3]&&args[4]) {
+    const result=searchSourceNavigation(await loadManifest(args[1]),parseSourceInventoryJson(await readExplicitJson(args[2])),parseSourceNavigationJson(await readExplicitJson(args[3])),args[4]);
+    console.log(JSON.stringify(result,null,2));
   } else if (args.length===4 && args[0]==='--capture-source' && args[1]&&args[2]&&args[3]) {
     const inventory=await captureSourceInventory(await loadManifest(args[1]),args[2],parseSourceInventoryJson(await readExplicitJson(args[3])));
     console.log(JSON.stringify(inventory,null,2));
@@ -125,7 +132,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] | --check-manifest <json> | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] | --check-manifest <json> | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -133,6 +140,10 @@ try {
     console.error('SimContext: ' + error.message);
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
+  } else if(error instanceof SourceParserUnavailableError) {
+    console.error('SimContext: '+error.message);
+  } else if(args[0]==='--index-source'||args[0]==='--search-source'){
+    console.error('SimContext: invalid reviewed source navigation inputs. Use complete matching selected TS/JS source inventory and bounded index; refresh after edits.');
   } else if (args[0] === '--capture-source' || args[0] === '--check-source') {
     console.error('SimContext: cannot validate reviewed source inventory inputs. Select a same-project manifest, canonical root and bounded regular-file list; checking requires a complete valid baseline.');
   } else if (args[0] === '--evaluate-context' || args[0] === '--compare-context') {

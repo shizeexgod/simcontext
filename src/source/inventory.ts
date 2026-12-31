@@ -114,7 +114,7 @@ async function probe(root:CheckedPath,choice:Choice):Promise<Probe>{
 function sameProbe(a:Probe,b:Probe):boolean {
   return a.missingAt===b.missingAt&&a.chain.length===b.chain.length&&a.chain.every((c,i)=>c.path===b.chain[i]!.path&&sameStat(c.stat,b.chain[i]!.stat));
 }
-async function hashFile(file:CheckedPath,remaining:number):Promise<{bytes:number,digest:string}>{
+async function hashFile(file:CheckedPath,remaining:number,keepBytes:boolean):Promise<{bytes:number,digest:string,content?:Buffer}>{
   if(file.stat.size>BigInt(MAX_FILE_BYTES)||file.stat.size>BigInt(remaining)) fail('file-byte-limit');
   const bytes=Number(file.stat.size);
   const handle=await open(file.path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0)).catch(()=>fail('file-open-failed'));
@@ -123,20 +123,21 @@ async function hashFile(file:CheckedPath,remaining:number):Promise<{bytes:number
     if(!before.isFile()) fail('descriptor-not-regular-file');
     if(!sameStat(file.stat,before)) fail('file-stat-before-different: '+statDifferences(file.stat,before).join(','));
     const hash=createHash('sha256'), buffer=Buffer.alloc(Math.min(65536,Math.max(bytes,1)));
+    const content=keepBytes?Buffer.alloc(bytes):undefined;
     let offset=0;
     while(offset<bytes){
       const {bytesRead}=await handle.read(buffer,0,Math.min(buffer.length,bytes-offset),offset);
       if(!bytesRead) fail('file-premature-end');
-      hash.update(buffer.subarray(0,bytesRead));offset+=bytesRead;
+      hash.update(buffer.subarray(0,bytesRead));if(content) buffer.copy(content,offset,0,bytesRead);offset+=bytesRead;
     }
     const extra=await handle.read(buffer,0,1,offset);
     const after=await handle.stat({bigint:true});
     if(extra.bytesRead!==0) fail('file-extra-bytes');
     if(!sameStat(before,after)) fail('file-stat-after-different: '+statDifferences(before,after).join(','));
-    return {bytes,digest:'sha256:'+hash.digest('hex')};
+    return {bytes,digest:'sha256:'+hash.digest('hex'),...(content?{content}:{})};
   }finally{await handle.close();}
 }
-async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown):Promise<SourceInventory>{
+async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown,visit?:(choice:Choice,content:Buffer,digest:string)=>void):Promise<SourceInventory>{
   const manifest=projectFor(snapshot), selection=Reviewed.parse(reviewedFiles);
   if(selection.project.id!==manifest.project.id||selection.project.example!==manifest.project.example||
     (selection.snapshotId!==undefined&&selection.snapshotId!==snapshot.snapshotId)) throw new Error('Wrong project or snapshot.');
@@ -151,8 +152,9 @@ async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown):
     const first=await probe(root,choice);
     before.push({choice,probe:first});
     if(first.file){
-      const result=await hashFile(first.file,MAX_TOTAL_BYTES-total);
-      total+=result.bytes;entries.push({...choice,state:'present',...result});
+      const {bytes,digest,content}=await hashFile(first.file,MAX_TOTAL_BYTES-total,visit!==undefined);
+      total+=bytes;entries.push({...choice,state:'present',bytes,digest});
+      if(visit&&content) visit(choice,content,digest);
     }else entries.push({...choice,state:'missing',bytes:null,digest:null});
     if(!sameProbe(first,await probe(root,choice))) fail('file-path-changed');
     await verifyRoot(root);
@@ -163,6 +165,22 @@ async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown):
   const body=Body.parse({inventoryVersion:1,project:selection.project,snapshotId:snapshot.snapshotId,
     complete:entries.every(e=>e.state==='present'),files:entries});
   return {...body,inventoryId:inventoryIdentity(body)};
+}
+/** Internal local parser bridge: reuse the same exact bytes and path/stat checks as inventory capture.
+ * Caller supplies only an already reviewed complete artifact; reject any drift before returning results.
+ * Do not expose this callback as an MCP or package entry point. */
+export async function inspectReviewedInventory(snapshot:Snapshot,root:string,raw:unknown,
+  visit:(choice:Choice,content:Buffer)=>void):Promise<SourceInventory>{
+  const expected=inventoryForSnapshot(snapshot,raw);
+  const choices=expected.files.map(({id,resourceId,path})=>({id,resourceId,path}));
+  const byId=new Map(expected.files.map(file=>[file.id,file]));
+  const actual=await collect(snapshot,root,{sourceFilesVersion:1,project:expected.project,snapshotId:expected.snapshotId,files:choices},(choice,content,digest)=>{
+    const old=byId.get(choice.id)!;
+    if(old.digest!==digest||old.bytes!==content.length) throw new Error('Selected source does not match its reviewed inventory.');
+    visit(choice,content);
+  });
+  if(!actual.complete||actual.inventoryId!==expected.inventoryId) throw new Error('Selected source does not match its reviewed inventory.');
+  return actual;
 }
 export function parseSourceInventoryJson(bytes:Uint8Array):unknown{
   if(bytes.length===0||bytes.length>MAX_MANIFEST_BYTES) throw new Error('Source inventory inputs must be bounded JSON.');
