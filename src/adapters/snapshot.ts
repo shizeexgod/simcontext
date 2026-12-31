@@ -6,10 +6,18 @@ import { selectAdaptiveContext } from '../context/adaptive.js';
 import {manifestIdentity} from '../project/manifest.js';
 import type { Snapshot } from '../project/manifest.js';
 import { checkHandoff, type HandoffReport } from '../handoff/reviewed.js';
+import { createSourceNavigationLookup } from '../source/navigation.js';
+import { countTokens } from '../context/tokens.js';
 import { projectFreshHandoff } from '../handoff/projection.js';
 
 export interface SnapshotHandoffOptions { readonly handoff:unknown; readonly sourceRevision?:string; readonly sourceInventory?:unknown; }
 
+export interface SnapshotOptions {
+  readonly handoff?:unknown;
+  readonly sourceRevision?:string;
+  readonly sourceInventory?:unknown;
+  readonly sourceNavigation?:{readonly inventory:unknown;readonly index:unknown};
+}
 type Issue={code:string;field:string;message:string};
 function validate(config:ProjectConfig, manifest:ProjectManifest) {
   const issues:Issue[]=[];
@@ -33,14 +41,22 @@ function validate(config:ProjectConfig, manifest:ProjectManifest) {
 
 export class SnapshotAdapter implements DevelopmentAdapter {
   readonly descriptor:DevelopmentAdapter['descriptor'];
-  readonly capabilities=TOOL_NAMES;
+  readonly capabilities:readonly ToolName[];
   private readonly manifest:ProjectManifest;
   private readonly handoffReport:HandoffReport|undefined;
-  constructor(snapshot:Snapshot, mode:SourceMode='local-manifest', options?:SnapshotHandoffOptions) {
+  private readonly sourceLookup:ReturnType<typeof createSourceNavigationLookup>|undefined;
+  constructor(snapshot:Snapshot, mode:SourceMode='local-manifest', options?:SnapshotOptions) {
     this.manifest=Manifest.parse(snapshot.manifest); // clone caller-owned input
     if(manifestIdentity(this.manifest)!==snapshot.snapshotId) throw new Error('Snapshot identity does not match validated manifest.');
-    if(options && mode!=='local-manifest') throw new Error('Reviewed handoff is only supported for a selected local manifest.');
-    this.handoffReport=options?checkHandoff({manifest:this.manifest,snapshotId:snapshot.snapshotId},options.handoff,options.sourceRevision,options.sourceInventory):undefined;
+    if(options && mode!=='local-manifest') throw new Error('Reviewed artifacts are only supported for a selected local manifest.');
+    if(options?.handoff===undefined&&(options?.sourceRevision!==undefined||options?.sourceInventory!==undefined))throw new Error('Select a handoff for its source evidence.');
+    const selected={manifest:this.manifest,snapshotId:snapshot.snapshotId};
+    this.handoffReport=options?.handoff!==undefined?checkHandoff(selected,options.handoff,options.sourceRevision,options.sourceInventory):undefined;
+    this.sourceLookup=options?.sourceNavigation?createSourceNavigationLookup(selected,options.sourceNavigation.inventory,options.sourceNavigation.index):undefined;
+    const handoffInventoryId=this.handoffReport?.sourceEvidence?.currentInventoryId;
+    if(handoffInventoryId&&this.sourceLookup&&handoffInventoryId!==this.sourceLookup.inventoryId)
+      throw new Error('Use the same current source inventory for handoff and declaration navigation.');
+    this.capabilities=this.sourceLookup?Object.freeze([...TOOL_NAMES,'search_source_declarations'] as const):TOOL_NAMES;
     this.descriptor=Object.freeze({id:this.manifest.project.id,mode,contractVersion:CONTRACT_VERSION,
       example:mode==='synthetic-demo'||this.manifest.project.example,snapshotId:snapshot.snapshotId});
   }
@@ -51,7 +67,7 @@ export class SnapshotAdapter implements DevelopmentAdapter {
     let data:unknown;
     switch(name) {
       case 'get_project_info':
-        data={id:m.project.id,name:m.project.name,sdkVersion:m.project.sdkVersion,resources:m.resources,capabilities:TOOL_NAMES};break;
+        data={id:m.project.id,name:m.project.name,sdkVersion:m.project.sdkVersion,resources:m.resources,capabilities:this.capabilities};break;
       case 'search_sdk_docs': {
         const {query,language,limit}=parsed as Input<'search_sdk_docs'>;
         const norm=(s:string)=>s.normalize('NFC').toLocaleLowerCase(language).normalize('NFC');
@@ -89,6 +105,15 @@ export class SnapshotAdapter implements DevelopmentAdapter {
         const impact = analyzeImpact(m.resources, input.resourceId);
         if (!m.resources.some(r => r.id === input.resourceId)) throw new AdapterError('not_available', 'Unknown resource ID.');
         data = impact;
+        break;
+      }
+      case 'search_source_declarations': {
+        if(!this.sourceLookup)throw new AdapterError('not_supported','Select reviewed source navigation artifacts at startup.');
+        const request=parsed as Input<'search_source_declarations'>;
+        if(request.resourceIds?.some(id=>!m.resources.some(resource=>resource.id===id)))
+          throw new AdapterError('invalid_input','Use known manifest resource IDs.');
+        const result=this.sourceLookup.search(request.query,{maxResults:request.maxResults,maxBytes:request.maxBytes,maxTokens:request.maxTokens,...(request.resourceIds?{resourceIds:request.resourceIds}:{})});
+        data={...result,exactTokens:countTokens(JSON.stringify(result.matches)),tokenMethod:'cl100k_base'};
         break;
       }
       case 'get_agent_briefing': {

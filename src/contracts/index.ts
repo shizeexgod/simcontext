@@ -8,11 +8,27 @@ export const TOOL_NAMES = [
   'get_project_info', 'search_sdk_docs', 'inspect_resource',
   'validate_project_config', 'get_dev_status', 'get_diagnostics', 'analyze_resource_graph', 'get_adaptive_context', 'analyze_impact', 'get_agent_briefing',
 ] as const;
-export type ToolName = typeof TOOL_NAMES[number];
+/** Optional capabilities are advertised only by a loaded, validated local snapshot. */
+export const OPTIONAL_TOOL_NAMES=['search_source_declarations'] as const;
+export const ALL_TOOL_NAMES=[...TOOL_NAMES,...OPTIONAL_TOOL_NAMES] as const;
+export type ToolName = typeof ALL_TOOL_NAMES[number];
 export const SOURCE_MODES = ['synthetic-demo','local-manifest'] as const;
 export type SourceMode = typeof SOURCE_MODES[number];
 
 export const ResourceId = z.string().min(1).max(48).regex(/^[a-z0-9][a-z0-9_-]*$/);
+// Portable relative names only. Do not normalize aliases into another path.
+export const ReviewedRelativePath=z.string().min(1).max(240).refine(path=>
+  !/[\\:<>|"*?\u0000-\u001f\u007f]/.test(path) && !/\p{Cs}/u.test(path) &&
+  path.split('/').every(part=>part.length>0&&part.length<=128&&part!=='.'&&part!=='..'&&
+    !/[. ]$/.test(part)&&!/^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(?: *\.|$)/i.test(part)),
+  'Use a canonical reviewed relative path.');
+const symbolName=z.string().min(1).max(120).regex(/^#?[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u);
+const Kind=z.enum(['function','class','interface','type','enum','variable','method','constructor','getter','setter']);
+export const SourceDeclarationSymbol=z.strictObject({
+  name:symbolName,kind:Kind,container:symbolName.nullable(),exported:z.boolean(),
+  startLine:z.number().int().min(1).max(1024*1024+1),endLine:z.number().int().min(1).max(1024*1024+1),
+}).refine(s=>s.endLine>=s.startLine,'Invalid declaration span.');
+export const SourceDeclarationQuery=z.string().trim().min(1).max(120).refine(q=>!/[\u0000-\u001f\u007f]/.test(q),'Invalid query.');
 export const Language = z.enum(['en', 'ru', 'fr', 'de', 'vi', 'zh-Hans', 'zh-Hant', 'pt-BR', 'es']);
 export const Level = z.enum(['info', 'warning', 'error']);
 const safeText = (max: number) => z.string().max(max).refine(v => !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v), 'Control characters are not allowed.');
@@ -69,6 +85,13 @@ export const Inputs = {
     method:z.enum(['keyword-overlap','tfidf-lite']).default('keyword-overlap'),
   }),
   analyze_impact:z.strictObject({ resourceId: ResourceId }),
+  search_source_declarations:z.strictObject({
+    query:SourceDeclarationQuery,
+    resourceIds:z.array(ResourceId).min(1).max(8).refine(ids=>new Set(ids).size===ids.length,'Use distinct resource IDs.').optional(),
+    maxResults:z.number().int().min(1).max(20).default(8),
+    maxBytes:z.number().int().min(128).max(8192).default(4096),
+    maxTokens:z.number().int().min(32).max(2048).default(700),
+  }),
   get_agent_briefing:z.strictObject({
     query:z.string().trim().min(1).max(256).optional(),
     method:z.enum(['keyword-overlap','tfidf-lite']).default('keyword-overlap'),
@@ -97,7 +120,7 @@ function result<T extends z.ZodType>(data:T) {
     snapshotId:z.string().regex(/^sha256:[a-f0-9]{64}$/),data});
 }
 export const Outputs = {
-  get_project_info:result(z.strictObject({id:ResourceId,name:safeText(100),sdkVersion:safeText(32),capabilities:z.array(z.enum(TOOL_NAMES)).max(10),resources:z.array(Resource).max(32)})),
+  get_project_info:result(z.strictObject({id:ResourceId,name:safeText(100),sdkVersion:safeText(32),capabilities:z.array(z.enum(ALL_TOOL_NAMES)).max(ALL_TOOL_NAMES.length),resources:z.array(Resource).max(32)})),
   search_sdk_docs:result(z.strictObject({language:Language,matches:z.array(Documentation).max(10)})),
   inspect_resource:result(Resource),
   validate_project_config:result(z.strictObject({schema:z.literal('project-config/v1'),valid:z.boolean(),issues:z.array(issue).max(40)})),
@@ -127,6 +150,15 @@ export const Outputs = {
     directlyAffected:z.array(ResourceId).max(32),
     transitivelyAffected:z.array(ResourceId).max(32),
     allAffected:z.array(ResourceId).max(32),
+  })),
+  search_source_declarations:result(z.strictObject({
+    schema:z.literal('simcontext-source-navigation-search/v1'),evidence:z.literal('reviewed-static-syntax-index'),
+    project:z.strictObject({id:ResourceId,example:z.boolean()}),snapshotId:z.string().regex(/^sha256:[a-f0-9]{64}$/),
+    inventoryId:z.string().regex(/^sha256:[a-f0-9]{64}$/),indexId:z.string().regex(/^sha256:[a-f0-9]{64}$/),parserVersion:z.literal('5.9.3'),
+    verifiedLive:z.literal(false),matched:z.number().int().min(0).max(256),returned:z.number().int().min(0).max(20),
+    projectedBytes:z.number().int().min(2).max(8192),exactTokens:z.number().int().min(1).max(2048),tokenMethod:z.literal('cl100k_base'),
+    matches:z.array(z.strictObject({fileId:ResourceId,resourceId:ResourceId,path:ReviewedRelativePath,language:z.enum(['typescript','javascript']),...SourceDeclarationSymbol.shape})
+      .refine(s=>s.endLine>=s.startLine,'Invalid declaration span.')).max(20),
   })),
   get_agent_briefing:result(z.strictObject({
     projectName:safeText(100),

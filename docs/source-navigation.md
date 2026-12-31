@@ -1,6 +1,6 @@
 # Reviewed TypeScript and JavaScript source navigation
 
-SimContext can build a deterministic syntax-level declaration index from explicitly reviewed local TypeScript/JavaScript files. This helps a developer find a named declaration and its location without dumping source bodies or scanning an entire project. It is a **local CLI and SDK workflow**; the MCP gateway does not read source files or expose this index yet.
+SimContext can build a deterministic syntax-level declaration index from explicitly reviewed local TypeScript/JavaScript files. This helps a developer find a named declaration and its location without dumping source bodies or scanning an entire project. It is a local CLI and SDK workflow with an optional read-only MCP search capability using explicitly selected precomputed artifacts. The MCP gateway never reads source files.
 
 ## Optional parser
 
@@ -43,6 +43,26 @@ The declaration start and end are **1-based inclusive lines**, excluding leading
 Limits: 64 files, 1 MiB each, 8 MiB total from the reviewed source inventory; up to 64 indexed declarations per file and 256 total, identifier names up to 120 UTF-16 code units, serialized formatted artifact at most 256 KiB. Capture rejects excess, not silent truncation. Index identity is deterministic over its canonical sorted files and declared metadata.
 
 Search validates complete artifact identity and exact binding to the selected inventory/project/snapshot. It uses Unicode NFC normalization and JavaScript lowercasing (not language-aware case folding or fuzzy transliteration). Query is trimmed, 1–120 UTF-16 code units, no control characters. Exact name or class-qualified name ranks first, prefix next, substring last; ties ordered by selected file ID and line spans. Results include stable file/resource IDs, reviewed relative path, language, symbol kind, optional class container, modifier and inclusive lines. The output counts eligible matches and returned matches. It selects up to 20 whole rows whose compact JSON array is at most 8,192 UTF-8 bytes; `projectedBytes` measures that array, not the response envelope or LLM input. No raw source bodies, comments, literals, import strings or absolute paths are returned. Symbol names and relative paths can still contain sensitive project metadata; review before sharing.
+
+## Optional MCP declaration navigation
+
+After capturing and reviewing both artifacts, launch the selected snapshot with:
+
+```sh
+node dist/cli/index.js --manifest examples/harbor-project.json --source-navigation reviewed-inventory.json reviewed-index.json
+```
+
+Replace `--manifest` with `--host-config` to print the exact local host command/argument preview. No host settings are written. The optional `search_source_declarations` capability is advertised by `listTools` and `get_project_info` only when both artifacts are loaded and validated. The normal ten-tool list remains unchanged for demo or manifest without navigation. The startup option can be appended after the existing `--handoff <json> [--revision <sha>] [--source-inventory <json>]` options; if a current source-aware handoff inventory is also selected, its ID must equal the navigation inventory ID. A legacy metadata-only handoff can be used independently.
+
+Call the tool with a reviewed symbol query and optional known manifest resource IDs (1–8 distinct IDs), for example:
+
+```json
+{"query":"HarborInventory.addItem","resourceIds":["inventory"],"maxResults":4,"maxBytes":2048,"maxTokens":256}
+```
+
+The result returns only whole ranked declaration rows. Defaults: 8 rows, 4096 compact JSON-array bytes, 700 `cl100k_base` tokens; supported ranges: 1–20 rows, 128–8192 bytes and 32–2048 tokens. `matched` counts matching rows after resource filtering but before caps, `returned` is the selected count. `projectedBytes` and `exactTokens` measure the same compact JSON matches array, not the response envelope, host tokens or cost. Oversized rows are skipped, never truncated. No file path is accepted as a tool input, nor can the agent expand its approved source selection; unknown resource IDs and extra fields are rejected. Results include reviewed relative paths, declaration names and spans, index/inventory provenance, `verifiedLive:false`, and no code bodies.
+
+Both JSON artifacts are validated and copied into memory exactly at session startup; an invalid, incomplete or mismatched pair fails before serving or preview. The session neither re-reads its source inventory/index nor loads the optional compiler. Refresh artifacts and restart after changes. The official MCP stdio client has been tested with the installed package without the optional parser, not an interactive paid host application.
 
 ## Honest provenance
 

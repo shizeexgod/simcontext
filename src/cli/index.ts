@@ -78,36 +78,46 @@ try {
     console.log(JSON.stringify(manifest, null, 2));
     // Missing/cyclic prerequisites remain visible.
     if (!analyzeGraph(manifest.resources).valid) process.exitCode = 2;
-  } else if ((args[0] === '--manifest' || args[0] === '--host-config') && args[1] &&
-    args[2] === '--handoff' && args[3] && args.length<=8) {
-    const manifestPath=resolve(args[1]), handoffPath=resolve(args[3]);
-    const snapshot=await loadManifest(manifestPath);
-    const handoff=parseHandoffJson(await readExplicitJson(handoffPath));
-    const options=handoffTail(args.slice(4),false);
-    const sourcePath=options.sourcePath===undefined?undefined:resolve(options.sourcePath);
+  } else if ((args[0]==='--manifest'||args[0]==='--host-config')&&args[1]&&(args.length===2||args[2]==='--handoff'||args[2]==='--source-navigation')) {
+    // Startup paths are chosen explicitly by the person, never through a tool request.
+    const manifestPath=resolve(args[1]),snapshot=await loadManifest(manifestPath),tail=args.slice(2);
+    const navAt=tail.indexOf('--source-navigation');
+    let navigationInventoryPath:string|undefined,navigationIndexPath:string|undefined;
+    if(navAt!==-1){
+      if(tail.length!==navAt+3||!tail[navAt+1]||!tail[navAt+2])throw new Error('Invalid source navigation startup arguments.');
+      navigationInventoryPath=resolve(tail[navAt+1]!);navigationIndexPath=resolve(tail[navAt+2]!);
+      tail.splice(navAt);
+    }
+    let handoffPath:string|undefined,sourcePath:string|undefined,revision:string|undefined;
+    if(tail.length){
+      if(tail[0]!=='--handoff'||!tail[1])throw new Error('Invalid startup arguments.');
+      handoffPath=resolve(tail[1]);
+      const parsed=handoffTail(tail.slice(2),false);
+      revision=parsed.revision;sourcePath=parsed.sourcePath===undefined?undefined:resolve(parsed.sourcePath);
+    }
+    const handoff=handoffPath===undefined?undefined:parseHandoffJson(await readExplicitJson(handoffPath));
     const sourceInventory=await sourceArtifact(sourcePath);
-    const adapter=new SnapshotAdapter(snapshot,'local-manifest',{handoff,...(options.revision?{sourceRevision:options.revision}:{}),...(sourcePath?{sourceInventory}:{})});
-    if(args[0]==='--manifest') {
-      serveStdio(()=>createServer(adapter));
-    } else {
-      const launchArgs=[fileURLToPath(import.meta.url),'--manifest',manifestPath,'--handoff',handoffPath,...(options.revision?['--revision',options.revision]:[]),...(sourcePath?['--source-inventory',sourcePath]:[])];
+    const sourceNavigation=navigationInventoryPath&&navigationIndexPath?{
+      inventory:navigationInventoryPath===sourcePath?sourceInventory:await sourceArtifact(navigationInventoryPath),
+      index:parseSourceNavigationJson(await readExplicitJson(navigationIndexPath)),
+    }:undefined;
+    const adapter=new SnapshotAdapter(snapshot,'local-manifest',{
+      ...(handoffPath?{handoff}:{}),...(revision?{sourceRevision:revision}:{}),...(sourcePath?{sourceInventory}:{}),...(sourceNavigation?{sourceNavigation}:{}),
+    });
+    if(args[0]==='--manifest')serveStdio(()=>createServer(adapter));
+    else {
+      const launchArgs=[fileURLToPath(import.meta.url),'--manifest',manifestPath,
+        ...(handoffPath?['--handoff',handoffPath]:[]),...(revision?['--revision',revision]:[]),...(sourcePath?['--source-inventory',sourcePath]:[]),
+        ...(navigationInventoryPath&&navigationIndexPath?['--source-navigation',navigationInventoryPath,navigationIndexPath]:[])];
       console.log(JSON.stringify({mcpServers:{simcontext:{command:process.execPath,args:launchArgs}}},null,2));
     }
-  } else if (args.length === 2 && args[0] === '--host-config' && args[1]) {
-    // Validate exactly the selected startup manifest before emitting a local launch preview.
-    // Do not read or write host settings; never construct a shell command.
-    const manifestPath = resolve(args[1]);
-    await loadManifest(manifestPath);
-    console.log(JSON.stringify({ mcpServers: { simcontext: { command: process.execPath, args: [fileURLToPath(import.meta.url), '--manifest', manifestPath] } } }, null, 2));
   } else if (args[1] && (
-    (args.length === 2 && (args[0] === '--manifest' || args[0] === '--check-manifest')) ||
+    (args.length === 2 && args[0] === '--check-manifest') ||
     ((args.length === 2 || (args.length === 3 && args[2])) && (args[0] === '--inspect' || args[0] === '--obsidian'))
   )) {
     const snap = await loadManifest(args[1]);
     const adapter = new SnapshotAdapter(snap);
-    if (args[0] === '--manifest') {
-      serveStdio(() => createServer(adapter));
-    } else if (args[0] === '--check-manifest') {
+    if (args[0] === '--check-manifest') {
       const result = await adapter.invoke('validate_project_config', {}, new AbortController().signal);
       const graph = analyzeGraph(snap.manifest.resources);
       console.log(JSON.stringify({
@@ -132,7 +142,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] | --check-manifest <json> | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -148,6 +158,8 @@ try {
     console.error('SimContext: cannot validate reviewed source inventory inputs. Select a same-project manifest, canonical root and bounded regular-file list; checking requires a complete valid baseline.');
   } else if (args[0] === '--evaluate-context' || args[0] === '--compare-context') {
     console.error('SimContext: cannot validate the selected context evaluation inputs. Use a bounded same-project case suite with distinct reviewed expectations and valid budgets.');
+  } else if ((args[0]==='--manifest'||args[0]==='--host-config')&&args.slice(2).includes('--source-navigation')){
+    console.error('SimContext: invalid reviewed source navigation startup inputs. Select matching complete source inventory and static index for this manifest.');
   } else if (args[0] === '--capture-handoff' || args[0] === '--check-handoff' || ((args[0] === '--manifest' || args[0] === '--host-config') && args[2] === '--handoff')) {
     console.error('SimContext: cannot validate the selected handoff inputs. Use same-project snapshot metadata, valid reviewed note IDs/scopes, an optional full hexadecimal commit marker and complete matching reviewed source inventories when selected.');
   } else if (args[0] === '--import-unity') {

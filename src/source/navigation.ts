@@ -1,22 +1,17 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type * as TypeScript from 'typescript';
-import { ResourceId } from '../contracts/index.js';
+import { ResourceId, SourceDeclarationSymbol, SourceDeclarationQuery } from '../contracts/index.js';
 import { MAX_MANIFEST_BYTES, type Snapshot } from '../project/manifest.js';
-import { inspectReviewedInventory, inventoryForSnapshot } from './inventory.js';
+import { countTokens } from '../context/tokens.js';
+import { inspectReviewedInventory, inventoryForSnapshot, type SourceInventory } from './inventory.js';
 
 const PARSER_VERSION='5.9.3';
 const MAX_SYMBOLS=256, MAX_FILE_SYMBOLS=64, MAX_RESULTS=20, MAX_RESULT_BYTES=8192;
 const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
-const symbolName=z.string().min(1).max(120).regex(/^#?[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u);
-const Kind=z.enum(['function','class','interface','type','enum','variable','method','constructor','getter','setter']);
-const Symbol=z.strictObject({
-  name:symbolName,kind:Kind,container:symbolName.nullable(),exported:z.boolean(),
-  startLine:z.number().int().min(1).max(1024*1024+1),endLine:z.number().int().min(1).max(1024*1024+1),
-}).refine(s=>s.endLine>=s.startLine,'Invalid declaration span.');
 const File=z.strictObject({
   id:ResourceId,resourceId:ResourceId,language:z.enum(['typescript','javascript']),
-  digest:hashId,bytes:z.number().int().min(0).max(1024*1024),symbols:z.array(Symbol).max(MAX_FILE_SYMBOLS),
+  digest:hashId,bytes:z.number().int().min(0).max(1024*1024),symbols:z.array(SourceDeclarationSymbol).max(MAX_FILE_SYMBOLS),
 });
 const Body=z.strictObject({
   indexVersion:z.literal(1),project:z.strictObject({id:ResourceId,example:z.boolean()}),
@@ -25,7 +20,7 @@ const Body=z.strictObject({
 const Index=Body.extend({indexId:hashId});
 export type SourceNavigationIndex=z.output<typeof Index>;
 type IndexedFile=z.output<typeof File>;
-type SymbolEntry=z.output<typeof Symbol>;
+type SymbolEntry=z.output<typeof SourceDeclarationSymbol>;
 type Parser=typeof TypeScript;
 const digest=(value:unknown)=>'sha256:'+createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const sorted=<T extends {id:string}>(items:readonly T[])=>[...items].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
@@ -61,7 +56,7 @@ function declarations(ts:Parser,path:string,content:Buffer,remaining:number):Sym
     if(entries.length>=MAX_FILE_SYMBOLS||entries.length>=remaining)throw new Error('Selected declaration limit exceeded.');
     const startLine=sf.getLineAndCharacterOfPosition(node.getStart(sf)).line+1;
     const endLine=sf.getLineAndCharacterOfPosition(Math.max(node.getStart(sf),node.getEnd()-1)).line+1;
-    entries.push(Symbol.parse({name,kind,container,exported:exportedDeclaration,startLine,endLine}));
+    entries.push(SourceDeclarationSymbol.parse({name,kind,container,exported:exportedDeclaration,startLine,endLine}));
   };
   for(const statement of sf.statements){
     if(ts.isFunctionDeclaration(statement))add(statement,nameOf(statement.name),'function',null,exported(statement));
@@ -109,8 +104,8 @@ export async function captureSourceNavigation(snapshot:Snapshot,root:string,inve
     return index;
   }catch(error){if(error instanceof SourceParserUnavailableError)throw error;throw new Error('Cannot index reviewed source: use a matching complete TS/JS inventory, stable canonical files, valid UTF-8 syntax and declaration limits.');}
 }
-function validatedIndex(snapshot:Snapshot,inventory:unknown,raw:unknown):SourceNavigationIndex{
-  const expected=inventoryForSnapshot(snapshot,inventory), index=Index.parse(raw);
+function validatedIndex(expected:SourceInventory,raw:unknown):SourceNavigationIndex{
+  const index=Index.parse(raw);
   const {indexId,...body}=index;
   if(index.project.id!==expected.project.id||index.project.example!==expected.project.example||
     index.snapshotId!==expected.snapshotId||index.inventoryId!==expected.inventoryId||bodyIdentity(body)!==indexId||
@@ -127,24 +122,37 @@ function validatedIndex(snapshot:Snapshot,inventory:unknown,raw:unknown):SourceN
   return index;
 }
 const normalized=(v:string)=>v.normalize('NFC').toLowerCase();
-const Query=z.string().trim().min(1).max(120).refine(q=>!/[\u0000-\u001f\u007f]/.test(q),'Invalid query.');
-/** Search a selected static index; no source files, compiler or filesystem access required. */
-export function searchSourceNavigation(snapshot:Snapshot,inventory:unknown,indexArtifact:unknown,query:string){
-  try{
-    const index=validatedIndex(snapshot,inventory,indexArtifact), expected=inventoryForSnapshot(snapshot,inventory), needle=normalized(Query.parse(query));
-    const candidates=index.files.flatMap(file=>file.symbols.flatMap(symbol=>{
+interface LookupOptions {resourceIds?:readonly string[];maxResults?:number;maxBytes?:number;maxTokens?:number;}
+/** Validate and clone selected artifacts once. Returned rows are new objects, no file reads or parser imports. */
+export function createSourceNavigationLookup(snapshot:Snapshot,inventory:unknown,indexArtifact:unknown){
+  const expected=inventoryForSnapshot(snapshot,inventory), index=validatedIndex(expected,indexArtifact);
+  const known=new Set(snapshot.manifest.resources.map(r=>r.id));
+  const paths=new Map(expected.files.map(f=>[f.id,f.path]));
+  function search(query:string,options:LookupOptions={}){
+    const needle=normalized(SourceDeclarationQuery.parse(query));
+    const resourceIds=options.resourceIds===undefined?undefined:new Set(options.resourceIds);
+    if(resourceIds&&[...resourceIds].some(id=>!known.has(id)))throw new Error('Unknown manifest resource ID.');
+    const candidates=index.files.filter(file=>!resourceIds||resourceIds.has(file.resourceId)).flatMap(file=>file.symbols.flatMap(symbol=>{
       const name=normalized(symbol.name),qualified=normalized(symbol.container?symbol.container+'.'+symbol.name:symbol.name);
       const score=name===needle||qualified===needle?3:name.startsWith(needle)||qualified.startsWith(needle)?2:name.includes(needle)||qualified.includes(needle)?1:0;
-      return score?[{score,fileId:file.id,resourceId:file.resourceId,path:expected.files.find(f=>f.id===file.id)!.path,language:file.language,...symbol}]:[];
+      return score?[{score,fileId:file.id,resourceId:file.resourceId,path:paths.get(file.id)!,language:file.language,...symbol}]:[];
     })).sort((a,b)=>b.score-a.score||(a.fileId<b.fileId?-1:a.fileId>b.fileId?1:0)||a.startLine-b.startLine||a.endLine-b.endLine);
     const matches:Omit<(typeof candidates)[number],'score'>[]=[];
     for(const {score,...row} of candidates){
-      if(matches.length>=MAX_RESULTS)break;
-      if(Buffer.byteLength(JSON.stringify([...matches,row]),'utf8')<=MAX_RESULT_BYTES)matches.push(row);
+      if(matches.length>=(options.maxResults??MAX_RESULTS))break;
+      const payload=JSON.stringify([...matches,row]);
+      if(Buffer.byteLength(payload,'utf8')<=(options.maxBytes??MAX_RESULT_BYTES)&&
+        (options.maxTokens===undefined||countTokens(payload)<=options.maxTokens))matches.push(row);
     }
     return {schema:'simcontext-source-navigation-search/v1' as const,evidence:'reviewed-static-syntax-index' as const,
-      project:index.project,snapshotId:index.snapshotId,inventoryId:index.inventoryId,indexId:index.indexId,parserVersion:index.parserVersion,
+      project:{...index.project},snapshotId:index.snapshotId,inventoryId:index.inventoryId,indexId:index.indexId,parserVersion:index.parserVersion,
       verifiedLive:false as const,matched:candidates.length,returned:matches.length,projectedBytes:Buffer.byteLength(JSON.stringify(matches),'utf8'),matches};
-  }catch{throw new Error('Cannot search reviewed source index: select matching project, inventory and bounded index, then a nonempty bounded symbol query.');}
+  }
+  return {inventoryId:index.inventoryId,search};
+}
+/** Search a selected static index; no source files, compiler or filesystem access required. */
+export function searchSourceNavigation(snapshot:Snapshot,inventory:unknown,indexArtifact:unknown,query:string){
+  try{return createSourceNavigationLookup(snapshot,inventory,indexArtifact).search(query);}
+  catch{throw new Error('Cannot search reviewed source index: select matching project, inventory and bounded index, then a nonempty bounded symbol query.');}
 }
 export type SourceNavigationSearch=ReturnType<typeof searchSourceNavigation>;

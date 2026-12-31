@@ -12,6 +12,7 @@ All tools are read-only. Results include provenance: `source`, `example`, `contr
 | get_dev_status | {} | Always static; `live: false` |
 | get_diagnostics | { level?, limit? } | Derived static diagnostics |
 | analyze_impact | { resourceId } | Direct and transitive dependents if this resource changes |
+| search_source_declarations (optional startup artifacts) | { query, resourceIds?, maxResults?, maxBytes?, maxTokens? } | Bounded static TS/JS declaration search; relative reviewed locations, not live or semantic references |
 | get_agent_briefing | { query?, method?, handoff? } | Compact static briefing: graph health, risks, suggested resources, highestImpact; optional fresh-only reviewed notes |
 | get_adaptive_context | { query, language?, maxResources?, maxDocs?, maxBytes?, method? } | Size-bounded relevant subset. `method`: `keyword-overlap` (default) or `tfidf-lite`. Returns exact `cl100k_base` token counts. |
 
@@ -28,7 +29,7 @@ All tools are read-only. Results include provenance: `source`, `example`, `contr
 
 ## Optional handoff briefing
 
-- For old inputs (no `handoff` object), the briefing output is unchanged. The ten tool names and required fields remain unchanged.
+- For old inputs (no `handoff` object), the briefing output is unchanged. The ten default tool names and required fields remain unchanged.
 - Enable the optional projection using an input such as `{"query":"jobs","handoff":{"resourceIds":["hud"],"maxNotes":2,"maxBytes":1024,"maxTokens":250}}`. The optional resource filter accepts 1–8 known manifest IDs, not file paths. Limits: `maxNotes` 1–6 (default 4), `maxBytes` 128–4096 (default 2048), `maxTokens` 32–1024 (default 500).
 - The artifact must have been selected explicitly through the local startup flags; requesting the projection without an artifact returns `not-loaded` and no notes. No MCP tool loads a file or re-checks a changed disk artifact.
 - Only notes classified fresh by the scoped metadata/revision-marker check are candidates. A resource filter requires intersection with their reviewed root/prerequisite scope. Without a filter, query lexical matches in fresh note text, resource metadata or associated docs determine relevance; without a query or filter, select by stable note ID. Rank resource-root overlap ahead of broader scope overlap, then lexical matches and note ID. No semantic or model relevance claims.
@@ -38,3 +39,7 @@ All tools are read-only. Results include provenance: `source`, `example`, `contr
 ## Error shape
 
 On failure the tool returns `isError: true` and a JSON object with `error.code` (`not_supported`, `not_available`, `invalid_input`, `timeout`) and a safe message. Raw user input is not logged.
+
+## Optional source declaration search
+
+Only advertised when the complete reviewed source inventory and matching static declaration index are explicitly selected at startup. The default ten-tool list is unchanged. Exact name/class-qualified name, prefix and substring ranking, optional 1–8 known resource IDs. Whole matches fit all requested caps (1–20 results, 128–8192 compact array bytes, 32–2048 tokens). The output measures the array only, includes static binding IDs, and records `verifiedLive:false`. No file path input, raw code, source reads, compiler or runtime connection. See [source navigation](source-navigation.md#optional-mcp-declaration-navigation).
