@@ -27,7 +27,7 @@ const required = [
   'dist/mcp/server.js',
   'dist/context/adaptive.js',
   'dist/context/ranking.js',
-  'dist/inspector/generate.js', 'dist/inspector/workspace.js', 'dist/inspector/workspace.d.ts', 'docs/workspace-inspector.md', 'docs/workspace-bundle.md', 'dist/project/workspace-bundle.js', 'dist/project/workspace-bundle.d.ts', 'dist/project/workspace-diff.js', 'dist/project/workspace-diff.d.ts', 'docs/workspace-diff.md',
+  'dist/inspector/generate.js', 'dist/inspector/workspace.js', 'dist/inspector/workspace.d.ts', 'docs/workspace-inspector.md', 'docs/workspace-bundle.md', 'dist/project/workspace-bundle.js', 'dist/project/workspace-bundle.d.ts', 'dist/project/workspace-diff.js', 'dist/project/workspace-diff.d.ts','dist/project/revision-brief.js','dist/project/revision-brief.d.ts', 'docs/workspace-diff.md',
   'dist/project/diff.js', 'dist/project/diff.d.ts', 'docs/snapshot-diff.md', 'dist/project/workspace.js', 'dist/project/workspace.d.ts', 'dist/contracts/workspace.js', 'dist/contracts/workspace.d.ts', 'dist/mcp/workspace.js', 'dist/mcp/workspace.d.ts', 'docs/workspace-map.md', 'examples/workspace-map/workspace.json', 'examples/workspace-map/core.json', 'examples/workspace-map/services.json', 'examples/workspace-map/client.json', 'examples/workspace-map/navigation/client/source-files.json', 'examples/workspace-map/navigation/client/src/inventory.ts', 'examples/workspace-map/navigation/services/source-files.json', 'examples/workspace-map/navigation/services/src/inventory.ts',
 ];
 
@@ -262,8 +262,55 @@ test('installed workspace MCP declaration federation needs no optional parser',a
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
   writeFileSync(join(installed,'workspace-diff.test.mjs'),diffTest);
+  // Prepare one real method-body change with the checkout's parser, then give
+  // the installed stdio server only two explicit portable bundles.
+  const editedRoot=join(installed,'edited-private-fixture');mkdirSync(editedRoot);mkdirSync(join(editedRoot,'src'));
+  const originalService=join(workspaceRoot,'navigation','services');
+  const originalCode=readFileSync(join(originalService,'src','inventory.ts'),'utf8');
+  const editedCode=originalCode.replace('return true;','return false;');assert.notEqual(editedCode,originalCode);
+  writeFileSync(join(editedRoot,'src','inventory.ts'),editedCode);
+  writeFileSync(join(editedRoot,'source-files.json'),readFileSync(join(originalService,'source-files.json')));
+  const editedManifest=join(workspaceRoot,'services.json'),editedInv=join(installed,'edited-inventory.json'),editedIdx=join(installed,'edited-index.json');
+  const capturedEdit=spawnSync(process.execPath,[installedCli,'--capture-source',editedManifest,realpathSync.native(editedRoot),join(editedRoot,'source-files.json')],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(capturedEdit.status,0,capturedEdit.stderr);writeFileSync(editedInv,capturedEdit.stdout);
+  const indexedEdit=spawnSync(process.execPath,[join(root,'dist','cli','index.js'),'--index-source',editedManifest,realpathSync.native(editedRoot),editedInv],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(indexedEdit.status,0,indexedEdit.stderr);writeFileSync(editedIdx,indexedEdit.stdout);
+  const editedBundle=join(installed,'edited-workspace-bundle.json');
+  const editedArgs=workspaceArgs.slice(2).map(arg=>arg===join(installed,'services-source-inventory.json')?editedInv:arg===join(installed,'services-source-index.json')?editedIdx:arg);
+  const exportedEdit=spawnSync(process.execPath,[installedCli,'--export-workspace-bundle',workspaceArgs[1],editedBundle,...editedArgs],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(exportedEdit.status,0,exportedEdit.stderr);
+  rmSync(editedRoot,{recursive:true,force:true});rmSync(editedInv);rmSync(editedIdx);
+  writeFileSync(join(installed,'parser-free-revision-brief.test.mjs'),`
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import {WorkspaceOutputs,WORKSPACE_TOOL_NAMES,countTokens} from 'simcontext';
+test('installed optional revision brief finds actual source-only change without optional parser',async()=>{
+  const client=new Client({name:'installed-revision-brief',version:'1.0.0'});
+  try{
+    await client.connect(new StdioClientTransport({command:process.execPath,args:${JSON.stringify([installedCli,'--workspace-bundle',editedBundle,'--baseline',portable])}}));
+    assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),[...WORKSPACE_TOOL_NAMES,'search_workspace_declarations','get_workspace_revision_brief'].sort());
+    const result=await client.callTool({name:'get_workspace_revision_brief',arguments:{category:'roots'}});
+    assert.equal(result.isError??false,false);
+    const data=WorkspaceOutputs.get_workspace_revision_brief.parse(result.structuredContent);
+    assert.equal(data.beforePlanId,data.afterPlanId);assert.notEqual(data.beforeBundleId,data.afterBundleId);
+    assert.deepEqual(data.rows,[{kind:'root',qualifiedId:'services/inventory'}]);
+    assert.equal(data.sourceCoverage.knownChangedResources,1);assert.equal(data.verifiedLive,false);
+    assert.equal(data.exactTokens,countTokens(JSON.stringify(data.rows)));
+    const impact=WorkspaceOutputs.get_workspace_revision_brief.parse((await client.callTool({name:'get_workspace_revision_brief',arguments:{category:'after-impact'}})).structuredContent);
+    assert.ok(impact.rows.some(r=>r.qualifiedId==='client/inventory'&&r.relation==='direct-dependent'));
+  }finally{await client.close();}
+});
+`);
+  execFileSync(process.execPath,['--test','parser-free-revision-brief.test.mjs'],{cwd:installed,stdio:'inherit',timeout:30000});
+  const revisionTest=readFileSync(join(root,'tests','workspace-revision-brief.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
+  writeFileSync(join(installed,'workspace-revision-brief.test.mjs'),revisionTest);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3'],installed);
-  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs','workspace-revision-brief.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   // Native execution is optional; exercise the installed worker from an empty
   // consumer where a trusted local Godot binary is actually available.
   if(probeGodot())runInstalledNativeTests(root,installed);

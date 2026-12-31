@@ -4,7 +4,7 @@ import { ResourceId, Resource, SourceDeclarationQuery, ReviewedRelativePath, Sou
 /** Separate workspace session contract; never expands manifest v1 or the normal tool list. */
 export const WORKSPACE_CONTRACT_VERSION='1.0.0' as const;
 export const WORKSPACE_TOOL_NAMES=['get_workspace_summary','search_workspace_resources','analyze_workspace_impact'] as const;
-export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations'] as const;
+export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations','get_workspace_revision_brief'] as const;
 export const ALL_WORKSPACE_TOOL_NAMES=[...WORKSPACE_TOOL_NAMES,...OPTIONAL_WORKSPACE_TOOL_NAMES] as const;
 export const QualifiedWorkspaceId=z.string().max(97).regex(/^[a-z0-9][a-z0-9_-]{0,47}\/[a-z0-9][a-z0-9_-]{0,47}$/);
 const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
@@ -28,6 +28,7 @@ export const WorkspaceInputs={
     resourceIds:z.array(QualifiedWorkspaceId).min(1).max(8).refine(ids=>new Set(ids).size===ids.length,'Use distinct qualified resource IDs.').optional(),
     ...budgets,
   }),
+  get_workspace_revision_brief:z.strictObject({category:z.enum(['all','roots','before-impact','after-impact','source']).default('all'),...budgets}),
   analyze_workspace_impact:z.strictObject({resourceId:QualifiedWorkspaceId,...budgets}),
 } as const;
 const provenance={
@@ -53,6 +54,18 @@ const IndexBinding=z.strictObject({moduleId:ResourceId,projectId:ResourceId,snap
 const DeclarationRow=z.strictObject({moduleId:ResourceId,qualifiedResourceId:QualifiedWorkspaceId,fileId:ResourceId,resourceId:ResourceId,
   path:ReviewedRelativePath,language:z.enum(['typescript','javascript']),...SourceDeclarationSymbol.shape})
   .refine(s=>s.endLine>=s.startLine,'Invalid declaration span.');
+const SourceRevisionStatus=z.enum(['changed','coverage-changed','matching-selected','uncovered-before','uncovered-after','uncovered-both']);
+const fileCount=z.number().int().min(0).max(64);
+const RevisionRow=z.discriminatedUnion('kind',[
+  z.strictObject({kind:z.literal('root'),qualifiedId:QualifiedWorkspaceId}),
+  z.strictObject({kind:z.literal('impact'),side:z.enum(['before','after']),relation:z.enum(['direct-dependent','transitive-dependent']),qualifiedId:QualifiedWorkspaceId}),
+  z.strictObject({kind:z.literal('source-evidence'),qualifiedId:QualifiedWorkspaceId,status:SourceRevisionStatus,
+    beforeFiles:fileCount,afterFiles:fileCount,matchedFiles:fileCount,beforeOnly:fileCount,afterOnly:fileCount,contentChanged:fileCount,locationChanged:fileCount}),
+]);
+const RevisionImpact=z.strictObject({presentRoots:count,directCount:count,transitiveOnlyCount:count,totalAffected:count}).nullable();
+const RevisionCoverage=z.strictObject({scope:z.literal('common-resources-reviewed-files-only'),commonResources:count,
+  knownChangedResources:count,contentChangedFiles:z.number().int().min(0).max(512),locationChangedFiles:z.number().int().min(0).max(512),
+  groups:z.array(z.strictObject({status:SourceRevisionStatus,count})).length(6)});
 export const WorkspaceOutputs={
   get_workspace_summary:z.strictObject({...provenance,health:GraphHealth,...projection,rows:z.array(ModuleRow).max(8)}),
   search_workspace_resources:z.strictObject({...provenance,...projection,rows:z.array(ResourceRow).max(32)}),
@@ -62,6 +75,19 @@ export const WorkspaceOutputs={
     searchedModuleIds:z.array(ResourceId).max(8),searchedIndexedResources:count,
     unindexedRequestedResourceIds:z.array(QualifiedWorkspaceId).max(8),
     ...projection,matchedRows:z.number().int().min(0).max(2048),rows:z.array(DeclarationRow).max(32),
+  }),
+  get_workspace_revision_brief:z.strictObject({
+    source:z.literal('reviewed-workspace'),contractVersion:z.literal(WORKSPACE_CONTRACT_VERSION),
+    evidence:z.literal('reviewed-workspace-bundle-comparison'),verifiedLive:z.literal(false),
+    workspace:z.strictObject({id:ResourceId,example:z.boolean()}),
+    beforeBundleId:hashId,afterBundleId:hashId,beforePlanId:hashId,afterPlanId:hashId,
+    graph:z.strictObject({beforeValid:z.boolean(),afterValid:z.boolean(),beforeBlocked:count,afterBlocked:count}),
+    resources:z.strictObject({before:count,after:count,added:count,removed:count,modified:count}),
+    rootCount:z.number().int().min(0).max(256),beforeImpact:RevisionImpact,afterImpact:RevisionImpact,sourceCoverage:RevisionCoverage,
+    category:z.enum(['all','roots','before-impact','after-impact','source']),
+    comparisonSampleLimit:z.literal(24),availableSampleRows:z.number().int().min(0).max(640),
+    comparisonTruncated:z.boolean(),budgetTruncated:z.boolean(),
+    ...projection,matchedRows:z.number().int().min(0).max(640),rows:z.array(RevisionRow).max(32),
   }),
   analyze_workspace_impact:z.strictObject({...provenance,resourceId:QualifiedWorkspaceId,health:GraphHealth,
     impact:z.strictObject({

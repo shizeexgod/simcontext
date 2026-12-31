@@ -1,10 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { WORKSPACE_CONTRACT_VERSION, WorkspaceInputs, WorkspaceOutputs, type WorkspaceToolName, type WorkspaceOutput } from '../contracts/workspace.js';
+import type { createWorkspaceRevisionBrief } from '../project/revision-brief.js';
 import type { createWorkspaceView } from '../project/workspace.js';
 
 const annotations={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false} as const;
 /** Separate reviewed workspace session, never a flattened manifest-v1 adapter. */
-export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView>){
+export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView>,revision?:ReturnType<typeof createWorkspaceRevisionBrief>){
   const server=new McpServer({name:'simcontext-workspace',version:WORKSPACE_CONTRACT_VERSION},{
     instructions:'Read-only reviewed modular graph. Use qualified module/resource IDs, never paths. Only startup-selected static snapshots are represented; no live or semantic code access. Impact is withheld on invalid selected graphs.',
   });
@@ -35,5 +36,9 @@ export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView
     description:'Search named TypeScript/JavaScript declarations in the selected reviewed module indexes. Optional known module and qualified resource filters, global bounded ranked rows with reviewed relative paths and line spans; no body, semantic references, or live verification.',
     inputSchema:WorkspaceInputs.search_workspace_declarations,outputSchema:WorkspaceOutputs.search_workspace_declarations,annotations,
   },args=>response('search_workspace_declarations',()=>view.declarations(args)));
+  if(revision)server.registerTool('get_workspace_revision_brief',{
+    description:'Compare the explicitly selected baseline and current portable workspace bundles. Exact change, aggregate impact and source-evidence counts with separately bounded sample rows. Invalid graph side impact is null. Static reviewed artifacts, not live source verification.',
+    inputSchema:WorkspaceInputs.get_workspace_revision_brief,outputSchema:WorkspaceOutputs.get_workspace_revision_brief,annotations,
+  },args=>response('get_workspace_revision_brief',()=>revision(args)));
   return server;
 }

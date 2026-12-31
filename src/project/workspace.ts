@@ -126,7 +126,7 @@ function impactFor(resources:readonly ProjectResource[],resource:ProjectResource
 }
 
 type Budgets=WorkspaceInput<'get_workspace_summary'>;
-function projectRows<T>(eligible:readonly T[],options:Budgets){
+export function projectRows<T>(eligible:readonly T[],options:Budgets){
   const rows:T[]=[];
   for(const row of eligible){
     if(rows.length>=options.maxRows)break;
@@ -170,7 +170,7 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
   const modules=new Set(moduleRows.map(m=>m.id));
   const {lookups,bindings}=validatedWorkspaceNavigation(modules,selections,navigation);
   const indexedResources=new Set(lookups.flatMap(n=>n.coverage.resourceIds.map(id=>n.moduleId+'/'+id)));
-  const capabilities:readonly WorkspaceToolName[]=lookups.length?Object.freeze([...WORKSPACE_TOOL_NAMES,...OPTIONAL_WORKSPACE_TOOL_NAMES]):WORKSPACE_TOOL_NAMES;
+  const capabilities:readonly WorkspaceToolName[]=lookups.length?Object.freeze([...WORKSPACE_TOOL_NAMES,OPTIONAL_WORKSPACE_TOOL_NAMES[0]]):WORKSPACE_TOOL_NAMES;
   function summary(input:unknown={}):WorkspaceOutput<'get_workspace_summary'>{
     const options=WorkspaceInputs.get_workspace_summary.parse(input);
     return WorkspaceOutputs.get_workspace_summary.parse({...provenance(),health:health(),...projectRows(moduleRows,options)});
