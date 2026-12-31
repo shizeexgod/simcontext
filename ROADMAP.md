@@ -14,7 +14,7 @@
 
 - 0.11–0.12 — Resource impact helper and read-only MCP impact/briefing; Obsidian export
 - 0.13–0.15 — Obsidian graph, impact maps, agent briefing
-- Unreleased — Explicit export destinations, multilingual context with byte budget, native Godot static exporter example, same-project snapshot diff, local MCP host configuration preview, Unity reviewed GUID metadata importer, scoped reviewed handoff freshness and opt-in bounded MCP handoff briefing, reviewed context-quality CI gate and paired revision comparison, explicit reviewed local source fingerprints and opt-in source-aware scoped handoff freshness, local reviewed TS/JS declaration navigation and optional bounded MCP static-index search, local reviewed modular workspace graph (128 resources across up to 8 modules) and separate bounded workspace MCP session with optional globally ranked reviewed declaration federation, interactive local workspace inspector preview
+- Unreleased — Explicit export destinations, multilingual context with byte budget, native Godot static exporter example, same-project snapshot diff, local MCP host configuration preview, Unity reviewed GUID metadata importer, scoped reviewed handoff freshness and opt-in bounded MCP handoff briefing, reviewed context-quality CI gate and paired revision comparison, explicit reviewed local source fingerprints and opt-in source-aware scoped handoff freshness, local reviewed TS/JS declaration navigation and optional bounded MCP static-index search, local reviewed modular workspace graph (128 resources across up to 8 modules) and separate bounded workspace MCP session with optional globally ranked reviewed declaration federation, interactive local workspace inspector preview with optional reviewed declaration navigation
 
 ## Near-term
 

@@ -16,16 +16,17 @@ FIXTURE = ROOT / "examples" / "workspace-map"
 CLI = ROOT / "dist" / "cli" / "index.js"
 
 
-def generate(plan: Path, destination: Path) -> None:
+def generate(plan: Path, destination: Path, navigation: list[str] | None = None) -> None:
     pairs = [str(x) for module in ("core", "services", "client")
              for x in (module, FIXTURE / f"{module}.json")]
-    subprocess.run(["node", str(CLI), "--inspect-workspace", str(plan), str(destination), *pairs],
+    subprocess.run(["node", str(CLI), "--inspect-workspace", str(plan), str(destination), *pairs, *(navigation or [])],
                    check=True, capture_output=True, text=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots", type=Path, help="Optional new local screenshot directory")
+    parser.add_argument("--declarations", action="store_true", help="Also exercise reviewed declaration indexes (requires TypeScript for local capture)")
     options = parser.parse_args()
     if options.screenshots:
         options.screenshots.mkdir(parents=True, exist_ok=False)
@@ -39,6 +40,22 @@ def main() -> None:
         plan_path = scratch / "invalid-plan.json"
         plan_path.write_text(json.dumps(bad_plan), encoding="utf-8")
         generate(plan_path, invalid)
+        indexed = scratch / "indexed.html"
+        if options.declarations:
+            navigation = []
+            for module in ("services", "client"):
+                module_root = (FIXTURE / "navigation" / module).resolve()
+                manifest = FIXTURE / f"{module}.json"
+                inventory = scratch / f"{module}-inventory.json"
+                index = scratch / f"{module}-index.json"
+                captured = subprocess.run(["node", str(CLI), "--capture-source", str(manifest), str(module_root), str(module_root / "source-files.json")],
+                                          check=True, capture_output=True)
+                inventory.write_bytes(captured.stdout)
+                captured_index = subprocess.run(["node", str(CLI), "--index-source", str(manifest), str(module_root), str(inventory)],
+                                                check=True, capture_output=True)
+                index.write_bytes(captured_index.stdout)
+                navigation.extend(["--module-source", module, str(inventory), str(index)])
+            generate(FIXTURE / "workspace.json", indexed, navigation)
         with sync_playwright() as playwright:
             launch = {"headless": True}
             if os.environ.get("SIMCONTEXT_CHROMIUM_EXECUTABLE"):
@@ -58,6 +75,7 @@ def main() -> None:
                 assert page.locator("#module-list button").count() == 4
                 assert page.locator("#resource-list button").count() == 46
                 assert page.locator("#health-label").inner_text() == "Graph valid"
+                assert not page.locator("#declaration-panel").is_visible()
 
                 page.locator("#search").fill("inventory")
                 assert page.locator("#resource-list button").count() == 2
@@ -103,9 +121,45 @@ def main() -> None:
                 assert page.locator("#details").get_by_text("Transitive impact unavailable").is_visible()
                 assert page.locator("#details").get_by_text("Transitive dependents", exact=False).count() == 0
                 assert "1 cycles" in page.locator("#diag-count").inner_text()
+                expected_requests = [valid.as_uri(), invalid.as_uri()]
+                if options.declarations:
+                    page.goto(indexed.as_uri())
+                    expected_requests.append(indexed.as_uri())
+                    assert page.locator("#declaration-panel").is_visible()
+                    page.locator("#jump-declarations").click()
+                    assert page.locator("#declaration-query").evaluate("el => document.activeElement === el")
+                    assert page.locator("#declaration-coverage").inner_text() == "2 of 3 modules · 2 of 46 resources · 2 reviewed files · 6 declarations"
+                    page.locator("#search").fill("core/storage")
+                    assert "No reviewed source index" in page.locator("#declaration-selection").inner_text()
+                    assert page.locator("#declaration-list button").count() == 0
+                    page.locator("#search").fill("client/inventory")
+                    assert page.locator("#declaration-list button").count() == 3
+                    page.locator("#declaration-scope").select_option("all")
+                    page.locator("#declaration-query").fill("DockInventory.reserveItem")
+                    assert page.locator("#declaration-count").inner_text() == "1–2 of 2 matching declarations"
+                    rows = page.locator("#declaration-list button")
+                    assert "client/inventory" in rows.nth(0).inner_text()
+                    assert "src/inventory.ts:6–8" in rows.nth(0).inner_text()
+                    assert "services/inventory" in rows.nth(1).inner_text()
+                    assert "src/inventory.ts:4–8" in rows.nth(1).inner_text()
+                    rows.nth(1).focus()
+                    page.keyboard.press("Enter")
+                    assert page.locator("#selected-title").inner_text() == "services/inventory"
+                    assert "outside current filter" in page.locator("#selected-meta").inner_text()
+                    page.locator("#declaration-query").fill("no matching symbol")
+                    assert page.locator("#declaration-list button").count() == 0
+                    assert page.locator("#declaration-count").inner_text() == "0 matching declarations"
+                    page.locator("#declaration-query").fill("reserveItem")
+                    page.set_viewport_size({"width": 1440, "height": 1000})
+                    if options.screenshots:
+                        page.locator("#declaration-panel").scroll_into_view_if_needed()
+                        page.screenshot(path=str(options.screenshots / "declarations-desktop.png"), full_page=True)
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    assert page.evaluate("document.documentElement.scrollWidth === innerWidth")
+                    if options.screenshots:
+                        page.screenshot(path=str(options.screenshots / "declarations-mobile.png"), full_page=True)
                 assert not errors, errors
-                assert all(url in {valid.as_uri(), invalid.as_uri()} for url in requests), requests
-                assert requests == [valid.as_uri(), invalid.as_uri()], requests
+                assert requests == expected_requests, requests
                 print("Browser smoke passed: desktop 1440×1000, mobile 390×844, keyboard, filters, impact, invalid graph, no network or page errors.")
             finally:
                 browser.close()

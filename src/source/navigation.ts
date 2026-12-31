@@ -157,8 +157,13 @@ export function createSourceNavigationLookup(snapshot:Snapshot,inventory:unknown
       parserVersion:index.parserVersion,fileCount:index.files.length,declarationCount:index.files.reduce((n,f)=>n+f.symbols.length,0),
       resourceIds:[...resourceIds]};
   }
+  // Clone only validated symbol metadata for local inspector; no source bodies or absolute paths.
+  function reviewedFiles(){
+    return index.files.map(file=>({id:file.id,resourceId:file.resourceId,path:paths.get(file.id)!,language:file.language,
+      symbols:file.symbols.map(symbol=>({...symbol}))}));
+  }
   // Internal bounded lookup; federation projects the complete reviewed candidate set globally.
-  return {inventoryId:index.inventoryId,search,collectCandidates,coverage};
+  return {inventoryId:index.inventoryId,search,collectCandidates,coverage,reviewedFiles};
 }
 /** Search a selected static index; no source files, compiler or filesystem access required. */
 export function searchSourceNavigation(snapshot:Snapshot,inventory:unknown,indexArtifact:unknown,query:string){

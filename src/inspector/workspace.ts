@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createWorkspaceInspectorModel, type WorkspaceSelection } from '../project/workspace.js';
+import { createWorkspaceInspectorModel, type WorkspaceSelection, type WorkspaceNavigationSelection } from '../project/workspace.js';
 
 const STYLES=String.raw`
 :root{color-scheme:dark;--bg:#0b1018;--panel:#131b27;--panel2:#192334;--border:#2b374b;--text:#edf3fb;--muted:#a9b9ce;--accent:#72e9ca;--accent-bg:#163b36;--warn:#ffc486;--warn-bg:#403121;--danger:#ffb6ae;--danger-bg:#452d32;--focus:#fff2a6;--line:#7293a9}
@@ -18,8 +18,9 @@ button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:focu
 .selection{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}.selection h2{font-size:22px;overflow-wrap:anywhere}.selection-meta{margin:4px 0 0;color:var(--muted)}.section-label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:0 0 4px}
 .graph-scroller{overflow:auto;border:1px solid var(--border);border-radius:10px;background:var(--bg);scrollbar-color:var(--border) var(--bg)}.graph{display:block;min-width:620px;width:100%;height:auto}.graph .graph-label{fill:var(--muted);font-size:14px;font-weight:600}.graph .node-label{fill:var(--text);font-size:14px;font-weight:650}.graph .node-sub{fill:var(--muted);font-size:12px}.graph .node-rect{fill:var(--panel2);stroke:var(--border);stroke-width:1.5}.graph .node-main{fill:var(--accent-bg);stroke:var(--accent)}.graph .node-blocked{stroke:var(--danger)}.graph .node-select{cursor:pointer}.graph .node-select:hover .node-rect,.graph .node-select:focus .node-rect{stroke:var(--accent);stroke-width:3}.graph .edge{fill:none;stroke:var(--line);stroke-width:2}.graph .arrow{fill:var(--line)}
 .legend{display:flex;gap:12px;flex-wrap:wrap;margin-top:8px;color:var(--muted);font-size:12px}.legend strong{color:var(--text)}.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}.detail-card{border:1px solid var(--border);border-radius:9px;padding:12px;background:var(--panel2);min-width:0}.detail-card h3{margin-bottom:5px}.detail-card ul{list-style:none;padding:0;margin:0;max-height:250px;overflow:auto;scrollbar-color:var(--border) var(--panel2)}.detail-card li{margin:0}.link{border:1px solid transparent;background:transparent;color:var(--accent);border-radius:6px;text-align:left;padding:5px 6px;width:100%;display:block}.count{color:var(--muted);font-size:12px;font-weight:500}.section-note{margin:10px 0 0;color:var(--muted)}.diagnostics{padding:0;margin:10px 0 0;list-style:none}.diagnostics li{border-bottom:1px solid var(--border);padding:7px 0;overflow-wrap:anywhere}.diagnostics li:last-child{border-bottom:0}.provenance{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:18px;color:var(--muted);font-size:12px}.provenance code{overflow-wrap:anywhere}
+.declaration-panel[hidden],#jump-declarations[hidden]{display:none}.selection-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}button:disabled{opacity:.55;cursor:not-allowed}.decl-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,auto);gap:10px;margin:12px 0}.decl-controls label{display:block;font-size:12px;color:var(--muted);margin:0 0 4px}.decl-controls input,.decl-controls select{width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;background:var(--bg);padding:9px 10px}.decl-list{display:grid;gap:6px;max-height:380px;overflow:auto;scrollbar-color:var(--border) var(--panel)}.decl-row{width:100%;text-align:left;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:9px 11px;display:block}.decl-row:hover{border-color:var(--accent)}.decl-row strong,.decl-row small{display:block;overflow-wrap:anywhere}.decl-row small{font-size:12px;color:var(--muted)}.decl-row .location{font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--accent);overflow-wrap:anywhere}.decl-pins{margin-top:12px}.decl-pins summary{cursor:pointer;color:var(--muted);font-size:12px}.decl-pins ul{list-style:none;margin:8px 0 0;padding:0}.decl-pins li{overflow-wrap:anywhere;padding:6px 0;border-bottom:1px solid var(--border)}.decl-pins code{display:block;font-size:11px;color:var(--muted);overflow-wrap:anywhere}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.resource-list{max-height:260px}.module-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.header{align-items:flex-start}.section{padding:14px}}
-@media(max-width:470px){.shell{padding:18px 12px 32px}.header{gap:10px}.header h1{font-size:24px}.theme{font-size:12px;padding:7px 9px}.stats{gap:8px}.stat{padding:12px}.stat b{font-size:20px}.details{grid-template-columns:1fr}.module-list{grid-template-columns:repeat(2,minmax(0,1fr))}.selection h2{font-size:19px}}
+@media(max-width:470px){.shell{padding:18px 12px 32px}.header{gap:10px}.header h1{font-size:24px}.theme{font-size:12px;padding:7px 9px}.stats{gap:8px}.stat{padding:12px}.stat b{font-size:20px}.details{grid-template-columns:1fr}.module-list{grid-template-columns:repeat(2,minmax(0,1fr))}.selection h2{font-size:19px}.decl-controls{grid-template-columns:1fr}}
 `;
 
 const SCRIPT=String.raw`
@@ -38,6 +39,8 @@ function replace(node,...children){node.replaceChildren(...children);}
 function set(id,text){$(id).textContent=String(text);}
 const initial=[...nodes].sort((a,b)=>reverse.get(b.id).length-reverse.get(a.id).length||(a.id<b.id?-1:a.id>b.id?1:0))[0];
 let selected=initial?initial.id:null,moduleFilter=null,query='';
+const sourceNavigation=model.sourceNavigation;
+let declarationScope='selected',declarationQuery='',declarationOffset=0;
 set('workspace-title',report.workspace.id);
 set('scope-label',report.workspace.example?'Illustrative fixture · reviewed static snapshot':'Reviewed static workspace snapshot');
 set('modules-count',report.modules.length);set('resources-count',nodes.length);set('links-count',report.declaredInterModuleLinks);set('blocked-count',report.graph.blocked.length);
@@ -69,8 +72,8 @@ function renderList(){
   replace($('resource-list'),...(items.length?items:[el('p','No matching resources. Try another module or clear the search.','empty')]));
 }
 function focusSelection(){const button=[...$('resource-list').querySelectorAll('button')].find(b=>b.dataset.resource===selected);if(button)button.focus();else $('selected-title').focus();}
-function choose(id,focus){if(!byId.has(id))return;selected=id;renderList();renderDetail();if(focus)focusSelection();}
-function refreshFilter(){const rows=visible();if(!rows.some(n=>n.id===selected))selected=rows.length?rows[0].id:null;renderModules();renderList();renderDetail();}
+function choose(id,focus){if(!byId.has(id))return;selected=id;declarationOffset=0;renderList();renderDetail();if(focus)focusSelection();}
+function refreshFilter(){const rows=visible();if(!rows.some(n=>n.id===selected))selected=rows.length?rows[0].id:null;declarationOffset=0;renderModules();renderList();renderDetail();}
 $('search').addEventListener('input',e=>{query=e.target.value;refreshFilter();});
 $('clear').addEventListener('click',()=>{query='';moduleFilter=null;$('search').value='';refreshFilter();$('search').focus();});
 function closure(root,neighbors){const visited=new Set([root]),queue=[root];for(let i=0;i<queue.length;i++)for(const next of neighbors(queue[i]))if(byId.has(next)&&!visited.has(next)){visited.add(next);queue.push(next);}visited.delete(root);return [...visited].sort();}
@@ -104,7 +107,7 @@ function renderGraph(node,left,right){
 }
 function renderDetail(){
   const node=byId.get(selected);
-  if(!node){set('selected-title','No resource selected');set('selected-meta','Filter or select a reviewed resource.');set('selected-status','No selection');$('selected-status').classList.remove('healthy','invalid');replace($('graph'));replace($('details'));set('graph-extra','');return;}
+  if(!node){set('selected-title','No resource selected');set('selected-meta','Filter or select a reviewed resource.');set('selected-status','No selection');$('selected-status').classList.remove('healthy','invalid');replace($('graph'));replace($('details'));set('graph-extra','');renderDeclarations();return;}
   set('selected-title',node.id);set('selected-meta',node.kind+' · '+(node.loadPosition===null?'Blocked in selected graph':'Load order '+node.loadPosition)+(visible().some(n=>n.id===selected)?'':' · outside current filter'));
   set('selected-status',node.blocked?'Blocked':'Loadable');$('selected-status').classList.toggle('invalid',node.blocked);$('selected-status').classList.toggle('healthy',!node.blocked);
   const left=uniqueSorted(node.dependencies),right=reverse.get(node.id);
@@ -116,7 +119,51 @@ function renderDetail(){
     const dependents=closure(node.id,id=>reverse.get(id)).filter(id=>!r.has(id));
     cards.push(detailCard('Transitive prerequisites',prerequisites),detailCard('Transitive dependents',dependents));
   }else{const box=el('section',undefined,'detail-card');box.append(el('h3','Transitive impact unavailable'),el('p','Review the invalid selected graph before relying on impact analysis.','blocked'));cards.push(box);}
-  replace($('details'),...cards);
+  replace($('details'),...cards);renderDeclarations();
+}
+function renderDeclarations(){
+  if(!sourceNavigation)return;
+  const files=sourceNavigation.files,bindings=sourceNavigation.bindings;
+  const indexed=new Set(files.map(f=>f.moduleId+'/'+f.resourceId));
+  const allDeclarations=files.reduce((n,f)=>n+f.symbols.length,0);
+  set('declaration-coverage',bindings.length+' of '+report.modules.length+' modules · '+indexed.size+' of '+nodes.length+' resources · '+files.length+' reviewed files · '+allDeclarations+' declarations');
+  let eligible=files;
+  if(declarationScope==='selected')eligible=selected?files.filter(f=>f.moduleId+'/'+f.resourceId===selected):[];
+  const covered=declarationScope==='all'||(selected&&indexed.has(selected));
+  set('declaration-selection',declarationScope==='all'?'All explicitly indexed resources':!selected?'No resource selected':covered?'Reviewed index coverage: '+selected:'No reviewed source index for '+selected);
+  const norm=v=>v.normalize('NFC').toLowerCase(),needle=norm(declarationQuery.trim());
+  const ranked=[];
+  for(const file of eligible)for(const symbol of file.symbols){
+    const name=norm(symbol.name),qualified=norm(symbol.container?symbol.container+'.'+symbol.name:symbol.name);
+    const score=!needle?1:name===needle||qualified===needle?3:name.startsWith(needle)||qualified.startsWith(needle)?2:name.includes(needle)||qualified.includes(needle)?1:0;
+    if(score)ranked.push({file,symbol,score});
+  }
+  const compare=(a,b)=>a<b?-1:a>b?1:0;
+  ranked.sort((a,b)=>b.score-a.score||compare(a.file.moduleId,b.file.moduleId)||compare(a.file.id,b.file.id)||a.symbol.startLine-b.symbol.startLine||a.symbol.endLine-b.symbol.endLine);
+  const limit=24,page=ranked.slice(declarationOffset,declarationOffset+limit);
+  set('declaration-count',ranked.length?(declarationOffset+1)+'–'+(declarationOffset+page.length)+' of '+ranked.length+' matching declarations':covered?'0 matching declarations':'No declarations available in this unindexed scope');
+  const rows=page.map(({file,symbol})=>{
+    const id=file.moduleId+'/'+file.resourceId,button=el('button',undefined,'decl-row');button.type='button';
+    const name=symbol.container?symbol.container+'.'+symbol.name:symbol.name;
+    button.append(el('strong',name),el('small',id+' · '+symbol.kind+(symbol.exported?' · exported':'')),el('span',file.path+':'+symbol.startLine+'–'+symbol.endLine,'location'));
+    button.setAttribute('aria-label','Inspect '+id+' for '+name+' at '+file.path+' lines '+symbol.startLine+' to '+symbol.endLine);
+    button.addEventListener('click',()=>choose(id,true));return button;
+  });
+  replace($('declaration-list'),...(rows.length?rows:[el('p',covered?'No named declarations match the search.':'Select an indexed resource or search all indexed modules.','empty')]));
+  $('decl-prev').disabled=declarationOffset===0;$('decl-next').disabled=declarationOffset+page.length>=ranked.length;
+}
+function initDeclarations(){
+  if(!sourceNavigation)return;
+  $('declaration-panel').hidden=false;$('jump-declarations').hidden=false;
+  $('jump-declarations').addEventListener('click',()=>{$('declaration-panel').scrollIntoView({block:'start'});$('declaration-query').focus();});
+  const pins=sourceNavigation.bindings.map(binding=>{
+    const li=el('li');li.append(el('strong',binding.moduleId+' · '+binding.declarationCount+' declarations'),el('div',binding.fileCount+' files · '+binding.resourceCount+' resources','muted'),el('code','Snapshot: '+binding.snapshotId),el('code','Inventory: '+binding.inventoryId),el('code','Index: '+binding.indexId));return li;
+  });
+  replace($('declaration-bindings'),...pins);
+  $('declaration-scope').addEventListener('change',e=>{declarationScope=e.target.value==='all'?'all':'selected';declarationOffset=0;renderDeclarations();});
+  $('declaration-query').addEventListener('input',e=>{declarationQuery=e.target.value;declarationOffset=0;renderDeclarations();});
+  $('decl-prev').addEventListener('click',()=>{declarationOffset=Math.max(0,declarationOffset-24);renderDeclarations();});
+  $('decl-next').addEventListener('click',()=>{declarationOffset+=24;renderDeclarations();});
 }
 function diagnostics(){
   const g=report.graph;
@@ -129,15 +176,15 @@ function diagnostics(){
   replace($('diagnostics'),...(entries.length?entries.map(t=>el('li',t)):[el('li','No declared graph issues in selected scope.','muted')]));
   set('diag-note',g.diagnosticsTruncated?'Diagnostic samples limited to '+g.diagnosticsSampleLimit+' per category; counts remain exact.':'All diagnostic records shown.');
 }
-renderModules();renderList();renderDetail();diagnostics();
+initDeclarations();renderModules();renderList();renderDetail();diagnostics();
 `;
 
 const sha=(value:string)=>createHash('sha256').update(value).digest('base64');
 const embeddedJson=(value:unknown)=>JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>('\u005c'+'u'+c.charCodeAt(0).toString(16).padStart(4,'0')));
 
 /** Self-contained local visual report of explicitly selected module graphs; no dynamic data execution. */
-export function generateWorkspaceInspectorHtml(plan:unknown,selections:readonly WorkspaceSelection[]):string{
-  const data=embeddedJson(createWorkspaceInspectorModel(plan,selections));
+export function generateWorkspaceInspectorHtml(plan:unknown,selections:readonly WorkspaceSelection[],navigation:readonly WorkspaceNavigationSelection[]=[]):string{
+  const data=embeddedJson(createWorkspaceInspectorModel(plan,selections,navigation));
   const html=`<!doctype html>
 <html lang="en" data-theme="dark">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -156,10 +203,15 @@ export function generateWorkspaceInspectorHtml(plan:unknown,selections:readonly 
 <section class="section"><div class="section-head"><h2>Modules</h2><span class="muted">Pinned</span></div><div id="module-list" class="module-list"></div></section>
 <section class="section"><div class="section-head"><h2>Resources</h2></div><div class="controls"><label for="search" class="section-label">Find</label><input id="search" type="search" placeholder="Module / resource" autocomplete="off"><button id="clear" class="small-btn" type="button">Clear</button></div><p id="result-count" class="result-count" aria-live="polite"></p><div id="resource-list" class="resource-list" aria-label="Matching resources"></div></section>
 </aside><article class="panel" aria-label="Selected resource details">
-<section class="section"><div class="selection"><div><p class="section-label">Selected resource</p><h2 id="selected-title" tabindex="-1"></h2><p class="selection-meta" id="selected-meta"></p></div><span class="pill" id="selected-status"></span></div></section>
+<section class="section"><div class="selection"><div><p class="section-label">Selected resource</p><h2 id="selected-title" tabindex="-1"></h2><p class="selection-meta" id="selected-meta"></p></div><div class="selection-actions"><button id="jump-declarations" class="small-btn" type="button" hidden>View declarations</button><span class="pill" id="selected-status"></span></div></div></section>
 <section class="section"><div class="section-head"><h2>Dependency map</h2><span class="muted">Direct declared neighbors</span></div><p class="section-help">Select a node to inspect its own links. Scroll the diagram horizontally on smaller screens.</p>
 <div class="graph-scroller" tabindex="0" aria-label="Scrollable dependency diagram"><svg id="graph" class="graph" width="850" height="260" aria-label="Selected resource and its direct dependency neighborhood"></svg></div>
 <div class="legend"><span><strong>Arrow:</strong> consumer → prerequisite</span><span id="graph-extra"></span></div><div id="details" class="details"></div></section>
+<section class="section declaration-panel" id="declaration-panel" hidden><div class="section-head"><h2>Reviewed declarations</h2><span class="pill">Static index</span></div>
+<p id="declaration-coverage" class="muted"></p><p class="section-help">Search names and class-qualified names. Relative locations are reviewed metadata, not current file verification; selecting a declaration inspects its graph resource.</p>
+<div class="decl-controls"><div><label for="declaration-query">Find declarations</label><input id="declaration-query" type="search" placeholder="Function, class or method" maxlength="120" autocomplete="off"></div><div><label for="declaration-scope">Indexed scope</label><select id="declaration-scope"><option value="selected">Selected resource</option><option value="all">All indexed resources</option></select></div></div>
+<p id="declaration-selection" class="muted"></p><div class="section-head"><span id="declaration-count" class="result-count" aria-live="polite"></span><div class="controls"><button id="decl-prev" class="small-btn" type="button">Previous</button><button id="decl-next" class="small-btn" type="button">Next</button></div></div><div id="declaration-list" class="decl-list" aria-label="Reviewed declarations"></div>
+<details class="decl-pins"><summary>Reviewed source artifact pins and coverage</summary><ul id="declaration-bindings"></ul></details></section>
 <section class="section"><div class="section-head"><h2>Graph diagnostics</h2></div><p id="diag-count" class="muted"></p><ul id="diagnostics" class="diagnostics"></ul><p id="diag-note" class="section-note"></p></section>
 </article></div>
 <footer class="provenance"><span>Static reviewed graph only · No live server or source reads · No network.</span><span>Plan: <code id="plan-id"></code></span></footer>
