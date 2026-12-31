@@ -1,6 +1,20 @@
 # Changelog
 
+## 0.13.0 — 2026-12-31
+
+### Obsidian vault (full)
+
+- Resource Graph.canvas with file nodes and dependency edges.
+- Mermaid graphs on the index, kind indexes, and each resource note.
+- Dataview-friendly frontmatter: depends_on, affects, kind, version.
+- Kind indexes under kinds/.
+- Queries.md with Dataview starters.
+- .obsidian/graph.json color groups by kind and arrows enabled.
+- CSS snippet for resource notes.
+- 36 tests green.
+
 ## 0.12.0 — 2026-12-31
+
 
 - New read-only MCP tools: `analyze_impact` and `get_agent_briefing`.
 - Agent briefing returns graph health, load order, risks, and optional query-focused resources with exact token count.

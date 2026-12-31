@@ -1,20 +1,43 @@
 # Obsidian
 
-SimContext can export a snapshot as an Obsidian vault.
+SimContext exports a snapshot as a ready-to-open Obsidian vault: notes, graph, canvas, and optional Dataview queries.
 
 ```sh
 node dist/cli/index.js --obsidian examples/harbor-project.json ./vault
 ```
 
-Then in Obsidian: **Open folder as vault** and select `./vault`.
+In Obsidian: **Open folder as vault** → select `./vault`.
 
-What you get:
+## What you get
 
-- `SimContext.md` — project index, load order, resource list
-- `resources/<id>.md` — one note per resource
-- Wikilinks for dependencies and impact (`[[core]]`)
-- Tags: `simcontext`, `resource`, and the resource kind
+| Path | Purpose |
+|------|---------|
+| `SimContext.md` | Index, load order, embedded Mermaid graph, Dataview examples |
+| `Resource Graph.canvas` | Visual canvas: one node per resource, edges for dependencies |
+| `resources/<id>.md` | Note per resource: deps, impact, local Mermaid, docs |
+| `kinds/<kind>.md` | Index grouped by kind (server-script, client-ui, …) |
+| `Queries.md` | Dataview starters (roots, most connected) |
+| `.obsidian/graph.json` | Graph view color groups by kind, arrows on |
+| `.obsidian/snippets/simcontext.css` | Light styling for resource notes |
 
-Graph view in Obsidian shows the dependency network. This is a static export. It does not sync live and does not require an Obsidian plugin.
+## Graph view
 
-You can also drop the generated folder into an existing vault.
+Every resource note is linked from the index and to its dependencies via wikilinks. Open **Graph view** (Ctrl/Cmd+G). Color groups:
+
+- server-script, client-ui, shared, service, configuration, asset
+
+Arrows show link direction.
+
+## Canvas
+
+Open `Resource Graph.canvas`. Nodes are the resource notes. Edges are labeled `depends` and point from prerequisite to consumer.
+
+## Dataview (optional)
+
+Install the Dataview community plugin to use the query blocks in `SimContext.md` and `Queries.md`. Frontmatter on each resource includes `kind`, `version`, `depends_on`, and `affects`.
+
+## Notes
+
+- Static export. No live sync, no required plugin.
+- Safe to copy into an existing vault; resource notes live under `resources/`.
+- Regenerating overwrites the SimContext files in the target folder.

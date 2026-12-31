@@ -69,7 +69,14 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 node dist/cli/index.js --obsidian examples/harbor-project.json ./vault
 ```
 
-Opens as a normal Obsidian vault: one note per resource, wikilinks for dependencies. See [docs/obsidian.md](docs/obsidian.md).
+Open `./vault` as an Obsidian vault. You get:
+
+- Graph view (wikilinks + color groups by kind)
+- `Resource Graph.canvas` with dependency edges
+- Mermaid diagrams on the index and each resource
+- Dataview-ready frontmatter and query notes
+
+See [docs/obsidian.md](docs/obsidian.md).
 
 ## Agent briefing
 
