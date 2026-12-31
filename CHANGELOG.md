@@ -1,6 +1,15 @@
 # Changelog
 
+## 0.11.0 — 2026-12-31
+
+- Impact analysis: `analyzeImpact(resources, changedId)` returns direct and transitive dependents.
+- Exported from the package. Documented in `docs/impact.md`.
+- Tests on Harbor and Unity-style examples.
+- Not yet an MCP tool (read-only helper for now).
+- 33 tests green.
+
 ## 0.10.0 — 2026-12-31
+
 
 - Unity-style explicit exporter: `examples/unity-style/` (ScriptableObject / prefab list).
 - Integration test for asset load order and adaptive selection.

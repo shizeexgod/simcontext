@@ -12,3 +12,5 @@ export type { AdaptiveRequest, AdaptiveResult } from './context/adaptive.js';
 export { countTokens, measureText } from './context/tokens.js';
 export { scoreKeyword, scoreTfidf, buildIdf, rankResources } from './context/ranking.js';
 export type { RankingMethod } from './context/ranking.js';
+export { analyzeImpact } from './project/impact.js';
+export type { ImpactResult } from './project/impact.js';
