@@ -2,7 +2,7 @@ import type { ProjectManifest, ProjectResource } from '../contracts/index.js';
 import { Documentation } from '../contracts/index.js';
 import type { z } from 'zod';
 import { countTokens, estimateTokensFromBytes } from './tokens.js';
-import { buildIdf, rankResources, type RankingMethod } from './ranking.js';
+import { buildIdf, rankResources, scoreKeyword, scoreTfidf, tokenizeContextText, type RankingMethod } from './ranking.js';
 
 type DocType = z.infer<typeof Documentation>;
 
@@ -32,20 +32,11 @@ export interface AdaptiveResult {
   provenance: { method: string; queryTokens: string[] };
 }
 
-function tokenize(s: string): Set<string> {
-  return new Set(
-    s.toLowerCase()
-      .normalize('NFC')
-      .split(/[^a-z0-9а-яё]+/i)
-      .filter(t => t.length > 2)
-  );
-}
-
-function score(text: string, queryTokens: Set<string>): number {
-  const tokens = tokenize(text);
-  let hits = 0;
-  for (const t of queryTokens) if (tokens.has(t)) hits++;
-  return hits;
+function payload(resources: readonly ProjectResource[], documentation: readonly DocType[]): string {
+  return JSON.stringify({
+    resources: resources.map(r => ({ id: r.id, kind: r.kind, description: r.description, dependencies: r.dependencies })),
+    documentation: documentation.map(d => ({ id: d.id, language: d.language, title: d.title, excerpt: d.excerpt })),
+  });
 }
 
 export function selectAdaptiveContext(
@@ -54,66 +45,65 @@ export function selectAdaptiveContext(
 ): AdaptiveResult {
   const maxResources = Math.min(req.maxResources ?? 8, 16);
   const maxDocs = Math.min(req.maxDocs ?? 6, 12);
-  const maxBytes = Math.min(req.maxBytes ?? 12_000, 32_000);
-  const queryTokens = tokenize(req.query);
+  const maxBytes = req.maxBytes ?? 12_000;
+  if (!Number.isInteger(maxBytes) || maxBytes < 64 || maxBytes > 32_000) throw new RangeError('maxBytes must be an integer between 64 and 32000.');
+  // Keep the provenance bounded by the public MCP output contract.
+  const queryTokens = new Set([...new Set(tokenizeContextText(req.query))].slice(0, 64));
 
   const method: RankingMethod = req.method ?? 'keyword-overlap';
   const configured = new Set(manifest.config.resources ?? []);
   const idf = method === 'tfidf-lite' ? buildIdf(manifest) : new Map<string, number>();
   const ranked = rankResources(manifest.resources, queryTokens, method, idf, configured);
-  const resourceScores = ranked.map(r => ({ id: r.id, score: r.score, resource: r.item }));
-
   const selectedRes: ProjectResource[] = [];
   const selectedDocs: DocType[] = [];
-  let bytes = 0;
+  const selectedIds = new Set<string>();
+  const resourcesById = new Map(manifest.resources.map(r => [r.id, r]));
+  const fits = (resources: readonly ProjectResource[], docs: readonly DocType[]) =>
+    Buffer.byteLength(payload(resources, docs), 'utf8') <= maxBytes;
 
-  for (const item of resourceScores) {
-    if (selectedRes.length >= maxResources) break;
-    const add = JSON.stringify({ id: item.id, kind: item.resource.kind, description: item.resource.description }).length;
-    if (bytes + add > maxBytes) continue;
-    selectedRes.push(item.resource);
-    bytes += add;
+  function include(r: ProjectResource): boolean {
+    if (selectedIds.has(r.id)) return true;
+    if (selectedRes.length >= maxResources || !fits([...selectedRes, r], selectedDocs)) return false;
+    selectedRes.push(r);
+    selectedIds.add(r.id);
+    return true;
   }
 
-  // Always include direct dependencies of selected resources if space allows
-  const selectedIds = new Set(selectedRes.map(r => r.id));
-  for (const r of selectedRes) {
-    for (const dep of r.dependencies) {
-      if (selectedIds.has(dep)) continue;
-      const depRes = manifest.resources.find(x => x.id === dep);
-      if (!depRes || selectedRes.length >= maxResources) continue;
-      const add = JSON.stringify({ id: dep, description: depRes.description }).length;
-      if (bytes + add > maxBytes) continue;
-      selectedRes.push(depRes);
-      selectedIds.add(dep);
-      bytes += add;
+  for (const item of ranked) {
+    if (selectedRes.length >= maxResources) break;
+    if (!include(item.item)) continue;
+    // Reserve room for known prerequisites of a relevant resource before
+    // unrelated lower-ranked resources. Breadth first, bounded by the same byte
+    // and count limits. Missing dependencies and cycles remain graph diagnostics.
+    const queue = [...item.item.dependencies];
+    const visited = new Set<string>([item.id]);
+    for (let i = 0; i < queue.length && selectedRes.length < maxResources; i++) {
+      const depId = queue[i]!;
+      if (visited.has(depId)) continue;
+      visited.add(depId);
+      const dep = resourcesById.get(depId);
+      if (dep && include(dep)) queue.push(...dep.dependencies);
     }
   }
 
   const docCandidates = manifest.documentation
     .filter(d => !req.language || d.language === req.language)
-    .map(d => ({
-      doc: d,
-      score: score(`${d.title} ${d.excerpt}`, queryTokens) + (selectedIds.has(d.id) ? 2 : 0),
-    }))
-    .sort((a, b) => b.score - a.score || a.doc.id.localeCompare(b.doc.id));
+    .map(d => {
+      const text = `${d.title} ${d.excerpt}`;
+      const lexical = method === 'tfidf-lite' ? scoreTfidf(text, queryTokens, idf) : scoreKeyword(text, queryTokens);
+      return { doc: d, matched: lexical > 0, score: lexical + (selectedIds.has(d.id) ? 2 : 0) };
+    })
+    .sort((a, b) => Number(b.matched) - Number(a.matched) || b.score - a.score ||
+      a.doc.id.localeCompare(b.doc.id) || a.doc.language.localeCompare(b.doc.language));
 
   for (const item of docCandidates) {
     if (selectedDocs.length >= maxDocs) break;
-    const add = item.doc.excerpt.length + item.doc.title.length + 32;
-    if (bytes + add > maxBytes) continue;
+    if (!fits(selectedRes, [...selectedDocs, item.doc])) continue;
     selectedDocs.push(item.doc);
-    bytes += add;
   }
 
-  const selectedPayload = JSON.stringify({
-    resources: selectedRes.map(r => ({ id: r.id, kind: r.kind, description: r.description, dependencies: r.dependencies })),
-    documentation: selectedDocs.map(d => ({ id: d.id, language: d.language, title: d.title, excerpt: d.excerpt })),
-  });
-  const fullPayload = JSON.stringify({
-    resources: manifest.resources.map(r => ({ id: r.id, kind: r.kind, description: r.description, dependencies: r.dependencies })),
-    documentation: manifest.documentation.map(d => ({ id: d.id, language: d.language, title: d.title, excerpt: d.excerpt })),
-  });
+  const selectedPayload = payload(selectedRes, selectedDocs);
+  const fullPayload = payload(manifest.resources, manifest.documentation);
 
   const estimatedBytes = Buffer.byteLength(selectedPayload, 'utf8');
   const fullEstimatedBytes = Buffer.byteLength(fullPayload, 'utf8');

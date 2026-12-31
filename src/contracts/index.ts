@@ -63,6 +63,7 @@ export const Inputs = {
     language:Language.optional(),
     maxResources:z.number().int().min(1).max(16).default(8),
     maxDocs:z.number().int().min(1).max(12).default(6),
+    maxBytes:z.number().int().min(64).max(32_000).default(12_000),
     method:z.enum(['keyword-overlap','tfidf-lite']).default('keyword-overlap'),
   }),
   analyze_impact:z.strictObject({ resourceId: ResourceId }),

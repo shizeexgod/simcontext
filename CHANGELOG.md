@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Adaptive context prioritizes lexical matches and their prerequisites, supports NFC words and Han bigrams, and enforces a UTF-8 projection budget exposed through MCP. Added known-answer multilingual and budget checks.
+
 - CLI accepts the documented explicit output arguments for Inspector and Obsidian while rejecting unexpected extra arguments.
 - Obsidian export refuses nonempty or symbolic-link destinations; generated files are created exclusively. Inspector refuses to overwrite an existing HTML file.
 - Source and installed CLI regression tests cover export paths and preservation of existing vault files.

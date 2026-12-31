@@ -32,6 +32,13 @@ for (const mode of ['auto','legacy']) {
         assert.equal(parsed.contractVersion,'0.4.0');
         assert.deepEqual(JSON.parse(result.content[0].text),parsed);
       }
+      const budget = await client.callTool({name:'get_adaptive_context',arguments:{query:'world',method:'tfidf-lite',maxBytes:120}});
+      assert.equal(budget.isError??false,false);
+      const bounded=Outputs.get_adaptive_context.parse(budget.structuredContent);
+      assert.ok(bounded.data.estimatedBytes<=120);
+      assert.equal(bounded.data.provenance.method,'tfidf-lite+priority');
+      const badBudget=await client.callTool({name:'get_adaptive_context',arguments:{query:'world',maxBytes:63}});
+      assert.equal(badBudget.isError,true);
       const invalid = await client.callTool({name:'inspect_resource',arguments:{resourceId:'does-not-exist'}});
       assert.equal(invalid.isError,true);
       assert.match(invalid.content[0].text,/not_available/);

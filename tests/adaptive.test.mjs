@@ -52,3 +52,60 @@ test('tfidf-lite method is accepted and returns provenance', () => {
   assert.equal(tf.tokenMethod, 'cl100k_base');
   assert.ok(tf.exactTokens > 0);
 });
+
+function multilingualFixture() {
+  const m = structuredClone(harbor.manifest);
+  const resource = (id, description, dependencies = []) => ({id, description, kind:'shared', version:'1', dependencies});
+  m.resources = [
+    resource('a-decoy','Weather forecast'),
+    resource('b-noise','Voice settings'),
+    resource('z-core','Storage service'),
+    resource('z-warehouse','Warehouse 仓库 Tiếng Việt',['z-core']),
+  ];
+  // Configured but irrelevant entries should not beat a lexical match.
+  m.config.resources = ['a-decoy','b-noise'];
+  m.documentation = [
+    {id:'a-decoy', language:'en', title:'Weather', excerpt:'Forecast'},
+    {id:'z-warehouse', language:'en', title:'Warehouse', excerpt:'Storage rules'},
+    {id:'z-warehouse', language:'vi', title:'Tiếng Việt', excerpt:'Kho hàng'},
+    {id:'z-warehouse', language:'zh-Hans', title:'仓库配置', excerpt:'仓库规则'},
+  ];
+  return parseManifest(Buffer.from(JSON.stringify(m))).manifest;
+}
+
+test('known-answer multilingual queries keep the matching resource and its prerequisite', () => {
+  const m = multilingualFixture();
+  for (const method of ['keyword-overlap','tfidf-lite']) {
+    for (const [query,language] of [['warehouse','en'],['Tiếng Việt','vi'],['Tiếng Việt'.normalize('NFD'),'vi'],['仓库','zh-Hans']]) {
+      const result=selectAdaptiveContext(m,{query,language,maxResources:2,maxDocs:1,method});
+      assert.deepEqual(result.selectedResources,['z-warehouse','z-core'],method+' '+query);
+      assert.equal(result.selectedDocs[0]?.id,'z-warehouse');
+      assert.equal(result.selectedDocs[0]?.language,language);
+      assert.ok(result.provenance.queryTokens.length>0);
+    }
+  }
+});
+
+test('strict UTF-8 projection budget: multilingual bytes, JSON overhead, and dependency IDs all count', () => {
+  const m = multilingualFixture();
+  m.documentation = [{id:'z-warehouse',language:'zh-Hans',title:'仓库',excerpt:'汉'.repeat(800)}];
+  for(const maxBytes of [64, 200, 400, 1000, 4000]) {
+    const r=selectAdaptiveContext(m,{query:'仓库',maxResources:2,maxDocs:1,maxBytes});
+    const projection=JSON.stringify({
+      resources:r.selectedResources.map(id=>m.resources.find(x=>x.id===id))
+        .map(x=>({id:x.id,kind:x.kind,description:x.description,dependencies:x.dependencies})),
+      documentation:r.selectedDocs,
+    });
+    assert.equal(r.estimatedBytes,Buffer.byteLength(projection,'utf8'));
+    assert.ok(r.estimatedBytes<=maxBytes);
+    if(maxBytes===1000) assert.equal(r.selectedDocs.length,0);
+    if(maxBytes===4000) assert.equal(r.selectedDocs.length,1);
+  }
+  assert.throws(()=>selectAdaptiveContext(m,{query:'仓库',maxBytes:63}),/maxBytes/);
+});
+
+test('query provenance stays within its contract for long Han queries', () => {
+  const query=Array.from({length:100},(_,i)=>String.fromCodePoint(0x4e00+i)).join('');
+  const r=selectAdaptiveContext(multilingualFixture(),{query});
+  assert.equal(r.provenance.queryTokens.length,64);
+});
