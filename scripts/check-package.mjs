@@ -304,6 +304,20 @@ test('installed optional revision brief finds actual source-only change without 
 });
 `);
   execFileSync(process.execPath,['--test','parser-free-revision-brief.test.mjs'],{cwd:installed,stdio:'inherit',timeout:30000});
+  // Same true method-only revision, rendered offline from the installed parser-free CLI.
+  const compareHtml=join(installed,'revision-inspector.html');
+  const compareRender=spawnSync(process.execPath,[installedCli,'--inspect-workspace-bundle',editedBundle,compareHtml,'--baseline',portable],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(compareRender.status,0,compareRender.stderr);
+  const visualRevision=JSON.parse(readFileSync(compareHtml,'utf8').match(/<script type="application\/json" id="workspace-data">([\s\S]*?)<\/script>/)[1]).revision;
+  assert.deepEqual(visualRevision.impact.roots.rows,['services/inventory']);
+  assert.ok(visualRevision.impact.after.direct.rows.includes('client/inventory'));
+  assert.equal(visualRevision.source.knownChangedResources,1);assert.equal(visualRevision.beforePlanId,visualRevision.afterPlanId);
+  const inspectorRevisionTest=readFileSync(join(root,'tests','workspace-revision-inspector.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
+  writeFileSync(join(installed,'workspace-revision-inspector.test.mjs'),inspectorRevisionTest);
+  execFileSync(process.execPath,['--test','workspace-revision-inspector.test.mjs'],{cwd:installed,stdio:'inherit',timeout:30000});
   const revisionTest=readFileSync(join(root,'tests','workspace-revision-brief.test.mjs'),'utf8')
     .replace("from '../dist/index.js'","from 'simcontext'")
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")

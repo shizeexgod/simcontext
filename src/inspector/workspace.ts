@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { parseWorkspaceBundle } from '../project/workspace-bundle.js';
+import { compareWorkspaceBundles,type WorkspaceBundleDiff } from '../project/workspace-diff.js';
 import { createWorkspaceInspectorModel, type WorkspaceSelection, type WorkspaceNavigationSelection } from '../project/workspace.js';
 
 const STYLES=String.raw`
@@ -179,18 +181,88 @@ function diagnostics(){
 initDeclarations();renderModules();renderList();renderDetail();diagnostics();
 `;
 
+const REVISION_STYLES=String.raw`
+.revision-panel{margin-bottom:16px}.revision-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.revision-metric{border:1px solid var(--border);background:var(--panel2);border-radius:9px;padding:10px;min-width:0}.revision-metric strong{font-size:19px;display:block;line-height:1.3}.revision-metric small,.revision-row small{display:block;color:var(--muted);overflow-wrap:anywhere}.revision-status{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0}.revision-coverage{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.revision-coverage span{background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:4px 8px;font-size:12px;overflow-wrap:anywhere}.revision-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 6px}.revision-controls select{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;min-width:0;max-width:100%}.revision-list{display:flex;flex-direction:column;gap:5px;max-height:258px;overflow:auto;scrollbar-color:var(--border) var(--panel)}.revision-row{display:block;width:100%;min-width:0;border:1px solid var(--border);border-radius:8px;background:var(--panel2);padding:7px 10px;text-align:left}.revision-row strong{display:block;overflow-wrap:anywhere}.revision-row button{color:var(--accent)}button.revision-row:hover{border-color:var(--accent)}.revision-row[data-unavailable=true]{color:var(--muted)}.revision-pins{margin-top:12px}.revision-pins summary{cursor:pointer;color:var(--muted)}.revision-pins code{display:block;font-size:11px;color:var(--muted);overflow-wrap:anywhere}.revision-pins ul{list-style:none;padding:0;margin:6px 0 0}.revision-pins li{padding:5px 0}.revision-pins li+li{border-top:1px solid var(--border)}
+@media(max-width:600px){.revision-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.revision-metric strong{font-size:18px}.revision-list{max-height:228px}}
+`;
+const REVISION_MARKUP=`<section id="revision-panel" class="panel revision-panel section" aria-label="Reviewed revision comparison">
+<div class="section-head"><h2>Review changes</h2><span class="pill">Static comparison</span></div>
+<p class="section-help">Baseline → current. Known changes from reviewed graph and selected file evidence only, not live source verification.</p>
+<div id="revision-metrics" class="revision-metrics"></div><div id="revision-status" class="revision-status"></div>
+<p id="revision-warning" class="warning" role="status" hidden></p>
+<p id="revision-edges" class="section-help"></p>
+<h3>Selected source evidence</h3><p id="revision-source-note" class="section-help"></p><div id="revision-coverage" class="revision-coverage"></div>
+<div class="revision-controls"><label for="revision-category" class="section-label">Review category</label><select id="revision-category">
+<option value="roots">Known changed roots</option><option value="added">Added resources</option><option value="removed">Removed resources</option><option value="modified">Modified metadata</option><option value="edges">Changed graph edges</option><option value="after-impact">Current dependents</option><option value="before-impact">Baseline dependents</option><option value="source">Selected source evidence</option>
+</select></div><p id="revision-count" class="result-count" aria-live="polite"></p><div id="revision-list" class="revision-list" aria-label="Revision comparison rows"></div>
+<details class="revision-pins"><summary>Exact baseline and current bundle / plan pins</summary><ul id="revision-pins"></ul></details></section>`;
+const REVISION_SCRIPT=String.raw`
+const revision=model.revision;
+const revisionLabel={'changed':'Changed selected files','coverage-changed':'Coverage changed','matching-selected':'Matching selected files','uncovered-before':'Uncovered baseline','uncovered-after':'Uncovered current','uncovered-both':'Uncovered both'};
+const metric=(label,value,detail)=>{const n=el('div',undefined,'revision-metric');n.append(el('small',label),el('strong',String(value)),el('small',detail));return n;};
+const statusPill=(label,valid)=>el('span',label+': '+(valid?'valid':'invalid'),'pill '+(valid?'healthy':'invalid'));
+replace($('revision-metrics'),
+ metric('Known changed roots',revision.impact.roots.count,'Review scope'),
+ metric('Resources',revision.resources.before+' → '+revision.resources.after,'+'+revision.resources.added.count+' / −'+revision.resources.removed.count+' · '+revision.resources.modified.count+' metadata changed'),
+ metric('Current dependents',revision.impact.after?revision.impact.after.totalAffected:'Withheld',revision.impact.after?revision.impact.after.direct.count+' direct · '+revision.impact.after.transitiveOnly.count+' transitive-only':'Invalid graph'),
+ metric('Known source changes',revision.source.knownChangedResources,revision.source.contentChangedFiles+' content · '+revision.source.locationChangedFiles+' location changes'));
+replace($('revision-status'),statusPill('Baseline graph',revision.graph.beforeValid),statusPill('Current graph',revision.graph.afterValid));
+set('revision-edges','Graph edge instances: +'+revision.graphEdges.addedInstances+' / −'+revision.graphEdges.removedInstances+
+ ' · reviewed cross-links: +'+revision.declaredCrossLinks.addedInstances+' / −'+revision.declaredCrossLinks.removedInstances+' (separate, overlapping counts).');
+if(!revision.graph.beforeValid||!revision.graph.afterValid){$('revision-warning').hidden=false;set('revision-warning','Impact is withheld for each invalid graph side. Changes are reviewed metadata, not a verified impact prediction.');}
+set('revision-source-note',revision.source.commonResources+' common resources · missing coverage does not establish freshness or a source edit.');
+replace($('revision-coverage'),...revision.source.groups.map(g=>el('span',revisionLabel[g.status]+': '+g.count)));
+replace($('revision-pins'),...[['Baseline bundle',revision.beforeBundleId],['Current bundle',revision.afterBundleId],['Baseline plan',revision.beforePlanId],['Current plan',revision.afterPlanId]].map(([label,id])=>{const n=el('li',label);n.append(el('code',id));return n;}));
+const revisionSelect=$('revision-category');
+function reviewRow(id,detail){
+ const exists=byId.has(id),n=el(exists?'button':'div',undefined,'revision-row');
+ if(exists){n.type='button';n.addEventListener('click',()=>{choose(id,false);$('selected-title').focus();});}
+ else n.dataset.unavailable='true';
+ n.append(el('strong',id),el('small',detail+(exists?' · inspect current graph':' · not present in current graph')));
+ return n;
+}
+function renderRevision(){
+ const category=revisionSelect.value;
+ let total=0,rows=[];
+ if(category==='roots'){total=revision.impact.roots.count;rows=revision.impact.roots.rows.map(id=>[id,'Known changed resource']);}
+ else if(category==='added'||category==='removed'){const v=revision.resources[category];total=v.count;rows=v.rows.map(id=>[id,category==='added'?'Added resource':'Removed resource']);}
+ else if(category==='modified'){const v=revision.resources.modified;total=v.count;rows=v.rows.map(r=>[r.id,'Reviewed metadata: '+r.fields.join(', ')]);}
+ else if(category==='edges'){const v=revision.graphEdges;total=v.count;rows=v.rows.map(e=>[e.consumer,'Prerequisite '+e.prerequisite+' · instances '+e.beforeCount+' → '+e.afterCount]);}
+ else if(category==='before-impact'||category==='after-impact'){
+   const side=category==='before-impact'?revision.impact.before:revision.impact.after;
+   if(!side){set('revision-count','Impact withheld: this graph side is invalid.');replace($('revision-list'),el('p','No impact prediction available.','empty'));return;}
+   total=side.totalAffected;rows=[...side.direct.rows.map(id=>[id,'Direct dependent']),...side.transitiveOnly.rows.map(id=>[id,'Transitive-only dependent'])];
+ }else{
+   total=revision.source.commonResources;
+   rows=revision.source.groups.flatMap(g=>g.rows.map(r=>[r.id,revisionLabel[r.status]+' · '+r.matchedFiles+' matched · '+r.contentChanged+' content changes · '+r.locationChanged+' location changes']));
+ }
+ set('revision-count',rows.length+' of '+total+' reviewed rows'+(rows.length<total?' · sampled (up to '+revision.sampleLimit+' per group); exact total retained':' · all rows shown'));
+ replace($('revision-list'),...(rows.length?rows.map(r=>reviewRow(r[0],r[1])):[el('p','No known rows in this category.','empty')]));
+}
+revisionSelect.addEventListener('change',renderRevision);renderRevision();
+`;
+
 const sha=(value:string)=>createHash('sha256').update(value).digest('base64');
 const embeddedJson=(value:unknown)=>JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>('\u005c'+'u'+c.charCodeAt(0).toString(16).padStart(4,'0')));
 
 /** Self-contained local visual report of explicitly selected module graphs; no dynamic data execution. */
 export function generateWorkspaceInspectorHtml(plan:unknown,selections:readonly WorkspaceSelection[],navigation:readonly WorkspaceNavigationSelection[]=[]):string{
-  const data=embeddedJson(createWorkspaceInspectorModel(plan,selections,navigation));
+  return renderWorkspaceInspectorHtml(createWorkspaceInspectorModel(plan,selections,navigation));
+}
+/** Compare two explicitly supplied reviewed bundles before creating an offline local visual report. */
+export function generateWorkspaceRevisionInspectorHtml(before:Uint8Array,after:Uint8Array):string{
+  const revision=compareWorkspaceBundles(before,after),current=parseWorkspaceBundle(after);
+  return renderWorkspaceInspectorHtml({...createWorkspaceInspectorModel(current.plan,current.selections,current.navigation),revision});
+}
+function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceInspectorModel>&{revision?:WorkspaceBundleDiff}):string{
+  const revision=!!model.revision;
+  const data=embeddedJson(model),script=SCRIPT+(revision?REVISION_SCRIPT:''),styles=STYLES+(revision?REVISION_STYLES:'');
   const html=`<!doctype html>
 <html lang="en" data-theme="dark">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${sha(SCRIPT)}'; style-src 'sha256-${sha(STYLES)}'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${sha(script)}'; style-src 'sha256-${sha(styles)}'; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>SimContext Workspace Inspector</title>
-<style>${STYLES}</style></head>
+<style>${styles}</style></head>
 <body><main class="shell">
 <header class="header"><div><p class="eyebrow">SimContext · Workspace inspector</p><h1 id="workspace-title"></h1><p id="scope-label" class="muted"></p></div><button id="theme" class="theme" type="button" aria-pressed="false">Light mode</button></header>
 <section class="stats" aria-label="Reviewed workspace coverage">
@@ -199,7 +271,7 @@ export function generateWorkspaceInspectorHtml(plan:unknown,selections:readonly 
 <div class="stat"><span>Cross-module links</span><b id="links-count"></b><small>Reviewed declarations</small></div>
 <div class="stat"><span>Blocked resources</span><b id="blocked-count"></b><small><span id="health-label" class="pill"></span></small></div>
 </section><div id="warning" class="warning" role="status" hidden></div>
-<div class="layout"><aside class="panel" aria-label="Workspace navigation">
+${revision?REVISION_MARKUP+'\n':''}<div class="layout"><aside class="panel" aria-label="Workspace navigation">
 <section class="section"><div class="section-head"><h2>Modules</h2><span class="muted">Pinned</span></div><div id="module-list" class="module-list"></div></section>
 <section class="section"><div class="section-head"><h2>Resources</h2></div><div class="controls"><label for="search" class="section-label">Find</label><input id="search" type="search" placeholder="Module / resource" autocomplete="off"><button id="clear" class="small-btn" type="button">Clear</button></div><p id="result-count" class="result-count" aria-live="polite"></p><div id="resource-list" class="resource-list" aria-label="Matching resources"></div></section>
 </aside><article class="panel" aria-label="Selected resource details">
@@ -216,7 +288,7 @@ export function generateWorkspaceInspectorHtml(plan:unknown,selections:readonly 
 </article></div>
 <footer class="provenance"><span>Static reviewed graph only · No live server or source reads · No network.</span><span>Plan: <code id="plan-id"></code></span></footer>
 <noscript>This local inspector requires JavaScript for interactive navigation. Use the CLI workspace check for a text report.</noscript>
-</main><script type="application/json" id="workspace-data">${data}</script><script>${SCRIPT}</script></body></html>`;
+</main><script type="application/json" id="workspace-data">${data}</script><script>${script}</script></body></html>`;
   if(Buffer.byteLength(html,'utf8')>512*1024)throw new Error('Workspace inspector exceeds the local HTML size limit.');
   return html;
 }

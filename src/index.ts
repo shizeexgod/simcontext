@@ -39,7 +39,7 @@ export { WORKSPACE_CONTRACT_VERSION, WORKSPACE_TOOL_NAMES, OPTIONAL_WORKSPACE_TO
 export type { WorkspaceToolName, WorkspaceInput, WorkspaceOutput } from './contracts/workspace.js';
 export { createWorkspaceServer } from './mcp/workspace.js';
 
-export { generateWorkspaceInspectorHtml } from './inspector/workspace.js';
+export { generateWorkspaceInspectorHtml, generateWorkspaceRevisionInspectorHtml } from './inspector/workspace.js';
 
 export { serializeWorkspaceBundle, parseWorkspaceBundle, loadWorkspaceBundle, MAX_WORKSPACE_BUNDLE_BYTES } from './project/workspace-bundle.js';
 
