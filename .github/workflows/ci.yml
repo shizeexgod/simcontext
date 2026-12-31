@@ -38,3 +38,44 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run schema:check
       - run: npm run test:package
+
+  native-godot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      SIMCONTEXT_GODOT_EXPECTED_VERSION: 4.8.stable.official.6b1d9928d
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Download and verify pinned official Godot 4.8 Linux x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Asset digest from the official release record:
+          # https://api.github.com/repos/godotengine/godot-builds/releases/tags/4.8-stable
+          tmp="$(mktemp -d "$RUNNER_TEMP/simcontext-godot.XXXXXX")"
+          archive="$tmp/godot.zip"
+          binary="$tmp/Godot_v4.8-stable_linux.x86_64"
+          curl --fail --silent --show-error --location --retry 3 --connect-timeout 20 --max-time 180 \
+            --proto '=https' --proto-redir '=https' \
+            'https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip' \
+            --output "$archive"
+          printf '%s  %s\n' 'df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893' "$archive" | sha256sum --check --strict -
+          # Extract only the expected executable, after validating the archive digest.
+          unzip -p "$archive" 'Godot_v4.8-stable_linux.x86_64' > "$binary"
+          test -s "$binary"
+          chmod 0755 "$binary"
+          actual="$("$binary" --version)"
+          test "$actual" = "$SIMCONTEXT_GODOT_EXPECTED_VERSION"
+          printf 'GODOT_BIN=%s\n' "$binary" >> "$GITHUB_ENV"
+          printf 'Verified engine %s\n' "$actual"
+      - run: npm ci --ignore-scripts
+      - name: Required native source integration
+        run: npm run test:godot-native
+      - name: Required native installed package integration
+        run: npm run test:godot-native-package
