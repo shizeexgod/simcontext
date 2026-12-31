@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Resource" path="res://SpawnRules.tres" id="1_spawn"]
+
+[node name="Arena" type="Node3D"]
+metadata/spawn_rules = ExtResource("1_spawn")
