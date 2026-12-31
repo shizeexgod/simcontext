@@ -39,7 +39,7 @@ export function analyzeGraph(resources: readonly ProjectResource[]): ResourceGra
   for(const id of ids) if(!index.has(id)) visit(id);
   cycles.sort((a,b)=>a[0]!<b[0]!?-1:a[0]!>b[0]!?1:0);
   const loadOrder:string[]=[], settled=new Set<string>();
-  // Max 32 vertices; deterministic and simple topological walk.
+  // Deterministic topological walk; callers enforce bounded manifest/workspace limits.
   while(true) {
     const next=ids.find(id=>!settled.has(id)&&deps.get(id)!.every(dep=>settled.has(dep)));
     if(!next) break;

@@ -1,0 +1,96 @@
+{
+  "workspaceVersion": 1,
+  "workspace": {
+    "id": "harbor-workspace",
+    "example": true
+  },
+  "modules": [
+    {
+      "id": "core",
+      "projectId": "harbor-scale",
+      "snapshotId": "sha256:9b04563b26d8a0b21b484f28ee7e83eb999015b5618ca3b0c3564818023202ff"
+    },
+    {
+      "id": "services",
+      "projectId": "harbor-scale",
+      "snapshotId": "sha256:64cccbcdeb5a5130bb7c6a3218211f03ddbee2fdeca40f9e05b74a98e56c833a"
+    },
+    {
+      "id": "client",
+      "projectId": "harbor-interface",
+      "snapshotId": "sha256:e26380d3f7abbba2a24c8fc2ea5dacc5d0faf43ce69a4352ebe65f346b0f3b3f"
+    }
+  ],
+  "links": [
+    {
+      "consumer": {
+        "moduleId": "services",
+        "resourceId": "core"
+      },
+      "prerequisite": {
+        "moduleId": "core",
+        "resourceId": "core"
+      }
+    },
+    {
+      "consumer": {
+        "moduleId": "services",
+        "resourceId": "jobs"
+      },
+      "prerequisite": {
+        "moduleId": "core",
+        "resourceId": "events"
+      }
+    },
+    {
+      "consumer": {
+        "moduleId": "services",
+        "resourceId": "inventory"
+      },
+      "prerequisite": {
+        "moduleId": "core",
+        "resourceId": "storage"
+      }
+    },
+    {
+      "consumer": {
+        "moduleId": "client",
+        "resourceId": "core"
+      },
+      "prerequisite": {
+        "moduleId": "services",
+        "resourceId": "core"
+      }
+    },
+    {
+      "consumer": {
+        "moduleId": "client",
+        "resourceId": "jobs"
+      },
+      "prerequisite": {
+        "moduleId": "services",
+        "resourceId": "jobs"
+      }
+    },
+    {
+      "consumer": {
+        "moduleId": "client",
+        "resourceId": "inventory"
+      },
+      "prerequisite": {
+        "moduleId": "services",
+        "resourceId": "inventory"
+      }
+    },
+    {
+      "consumer": {
+        "moduleId": "client",
+        "resourceId": "launcher"
+      },
+      "prerequisite": {
+        "moduleId": "core",
+        "resourceId": "transport"
+      }
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "manifestVersion": 1,
+  "project": {
+    "id": "harbor-scale",
+    "name": "Illustrative Harbor Services",
+    "sdkVersion": "fixture-1.0",
+    "example": true
+  },
+  "resources": [
+    {
+      "id": "core",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [],
+      "description": "Authored example services core metadata."
+    },
+    {
+      "id": "profiles",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example services profiles metadata."
+    },
+    {
+      "id": "jobs",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "profiles"
+      ],
+      "description": "Authored example services jobs metadata."
+    },
+    {
+      "id": "inventory",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "profiles"
+      ],
+      "description": "Authored example services inventory metadata."
+    },
+    {
+      "id": "housing",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "profiles"
+      ],
+      "description": "Authored example services housing metadata."
+    },
+    {
+      "id": "economy",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "inventory"
+      ],
+      "description": "Authored example services economy metadata."
+    },
+    {
+      "id": "faction",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "profiles"
+      ],
+      "description": "Authored example services faction metadata."
+    },
+    {
+      "id": "chat",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "profiles"
+      ],
+      "description": "Authored example services chat metadata."
+    },
+    {
+      "id": "weather",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example services weather metadata."
+    },
+    {
+      "id": "vehicles",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "inventory"
+      ],
+      "description": "Authored example services vehicles metadata."
+    },
+    {
+      "id": "billing",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "economy"
+      ],
+      "description": "Authored example services billing metadata."
+    },
+    {
+      "id": "reports",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "billing"
+      ],
+      "description": "Authored example services reports metadata."
+    },
+    {
+      "id": "admin",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "profiles"
+      ],
+      "description": "Authored example services admin metadata."
+    },
+    {
+      "id": "moderation",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "admin"
+      ],
+      "description": "Authored example services moderation metadata."
+    },
+    {
+      "id": "tutorial",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "jobs"
+      ],
+      "description": "Authored example services tutorial metadata."
+    },
+    {
+      "id": "checkpoint",
+      "kind": "server-script",
+      "version": "1.0",
+      "dependencies": [
+        "housing",
+        "inventory"
+      ],
+      "description": "Authored example services checkpoint metadata."
+    }
+  ],
+  "documentation": [],
+  "config": {
+    "name": "fixture",
+    "tickRate": 20,
+    "maxPlayers": 48,
+    "resources": [
+      "core",
+      "profiles",
+      "jobs",
+      "inventory",
+      "housing",
+      "economy",
+      "faction",
+      "chat",
+      "weather",
+      "vehicles",
+      "billing",
+      "reports",
+      "admin",
+      "moderation",
+      "tutorial",
+      "checkpoint"
+    ]
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 64
+    }
+  }
+}

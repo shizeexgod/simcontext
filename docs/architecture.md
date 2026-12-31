@@ -28,3 +28,5 @@ SimContext is a local, provider-neutral development context toolkit.
 ## Security model
 
 No recursive filesystem scan, no shell, no live server connection by default. The MCP process only sees the reviewed snapshot it was started with. See [security-model.md](security-model.md).
+
+The [reviewed workspace map](workspace-map.md) is a separate local composition layer over pinned manifest v1 graphs. It uses qualified module/resource IDs and additive reviewed cross-module links; it does not expand MCP resource bounds or discover repositories.

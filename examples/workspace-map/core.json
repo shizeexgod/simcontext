@@ -1,0 +1,190 @@
+{
+  "manifestVersion": 1,
+  "project": {
+    "id": "harbor-scale",
+    "name": "Illustrative Harbor Core",
+    "sdkVersion": "fixture-1.0",
+    "example": true
+  },
+  "resources": [
+    {
+      "id": "core",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [],
+      "description": "Authored example core core metadata."
+    },
+    {
+      "id": "clock",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example core clock metadata."
+    },
+    {
+      "id": "sessions",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "core",
+        "clock"
+      ],
+      "description": "Authored example core sessions metadata."
+    },
+    {
+      "id": "transport",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "sessions"
+      ],
+      "description": "Authored example core transport metadata."
+    },
+    {
+      "id": "registry",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example core registry metadata."
+    },
+    {
+      "id": "identity",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "sessions"
+      ],
+      "description": "Authored example core identity metadata."
+    },
+    {
+      "id": "policy",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "identity"
+      ],
+      "description": "Authored example core policy metadata."
+    },
+    {
+      "id": "world",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "clock",
+        "registry"
+      ],
+      "description": "Authored example core world metadata."
+    },
+    {
+      "id": "entities",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "world"
+      ],
+      "description": "Authored example core entities metadata."
+    },
+    {
+      "id": "events",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "entities"
+      ],
+      "description": "Authored example core events metadata."
+    },
+    {
+      "id": "state",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "events"
+      ],
+      "description": "Authored example core state metadata."
+    },
+    {
+      "id": "logging",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example core logging metadata."
+    },
+    {
+      "id": "metrics",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "logging"
+      ],
+      "description": "Authored example core metrics metadata."
+    },
+    {
+      "id": "storage",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "state"
+      ],
+      "description": "Authored example core storage metadata."
+    },
+    {
+      "id": "config",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "core"
+      ],
+      "description": "Authored example core config metadata."
+    },
+    {
+      "id": "audit",
+      "kind": "shared",
+      "version": "1.0",
+      "dependencies": [
+        "identity",
+        "logging"
+      ],
+      "description": "Authored example core audit metadata."
+    }
+  ],
+  "documentation": [],
+  "config": {
+    "name": "fixture",
+    "tickRate": 20,
+    "maxPlayers": 48,
+    "resources": [
+      "core",
+      "clock",
+      "sessions",
+      "transport",
+      "registry",
+      "identity",
+      "policy",
+      "world",
+      "entities",
+      "events",
+      "state",
+      "logging",
+      "metrics",
+      "storage",
+      "config",
+      "audit"
+    ]
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 64
+    }
+  }
+}
