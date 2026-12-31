@@ -229,3 +229,16 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
   }
   return {capabilities,summary,search,impact,declarations};
 }
+
+/** Minimal selected graph model for the local HTML inspector; no manifest descriptions,
+ * configuration, source artifacts, notes or filesystem locations enter this model. */
+export function createWorkspaceInspectorModel(plan:unknown,selections:readonly WorkspaceSelection[]){
+  const {report,resources}=compose(plan,selections);
+  const blocked=new Set(report.graph.blocked),positions=new Map(report.graph.loadOrder.map((id,i)=>[id,i+1]));
+  const nodes=resources.map(r=>{
+    const [moduleId,resourceId]=r.id.split('/') as [string,string];
+    return {id:r.id,moduleId,resourceId,kind:r.kind,dependencies:[...r.dependencies].sort(),
+      blocked:blocked.has(r.id),loadPosition:positions.get(r.id)??null};
+  }).sort((a,b)=>compare(a.id,b.id));
+  return {report,nodes};
+}

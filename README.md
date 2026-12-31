@@ -85,7 +85,7 @@ Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for
 
 ## Reviewed modular workspace map
 
-Compose explicitly selected v1 module manifests into a bounded workspace graph (up to 8 modules and 128 resources) using reviewed cross-module links and stable module/resource IDs. Check and navigate cross-module impact via CLI/SDK or the explicit workspace MCP session with three default graph tools and optional reviewed cross-module declaration search without expanding the existing manifest-v1 limit. [Workspace guide](docs/workspace-map.md).
+Compose explicitly selected v1 module manifests into a bounded workspace graph (up to 8 modules and 128 resources) using reviewed cross-module links and stable module/resource IDs. Check and navigate cross-module impact via CLI/SDK or the explicit workspace MCP session with three default graph tools and optional reviewed cross-module declaration search without expanding the existing manifest-v1 limit. [Workspace guide](docs/workspace-map.md). Generate a self-contained visual overview with `--inspect-workspace`; see the [local Workspace Inspector](docs/workspace-inspector.md).
 
 ## Reviewed source navigation
 

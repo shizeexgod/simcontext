@@ -38,3 +38,5 @@ export type { ReviewedWorkspacePlan, WorkspaceSelection, WorkspaceNavigationSele
 export { WORKSPACE_CONTRACT_VERSION, WORKSPACE_TOOL_NAMES, OPTIONAL_WORKSPACE_TOOL_NAMES, ALL_WORKSPACE_TOOL_NAMES, WorkspaceInputs, WorkspaceOutputs } from './contracts/workspace.js';
 export type { WorkspaceToolName, WorkspaceInput, WorkspaceOutput } from './contracts/workspace.js';
 export { createWorkspaceServer } from './mcp/workspace.js';
+
+export { generateWorkspaceInspectorHtml } from './inspector/workspace.js';
