@@ -75,8 +75,8 @@ try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
   } else if(args[0]==='--export-godot'&&args[1]&&args[2]&&args[3]&&args.length===4){
-    await exportReviewedGodot(args[1],args[2],args[3]);
-    console.log('Wrote reviewed Godot resource manifest.');
+    const exported=await exportReviewedGodot(args[1],args[2],args[3]);
+    console.log(exported.report?JSON.stringify(exported.report,null,2):'Wrote reviewed Godot resource manifest.');
   } else if(args[0]==='--diff-workspace-bundles'&&args[1]&&args[2]&&args.length===3){
     const report=compareWorkspaceBundles(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),await readExplicitJson(args[2],MAX_WORKSPACE_BUNDLE_BYTES));
     console.log(JSON.stringify(report,null,2));

@@ -7,10 +7,13 @@ import {z} from 'zod';
 import {Manifest,Resource,ReviewedRelativePath,type ProjectManifest} from '../../contracts/index.js';
 import {parseManifest,readExplicitJson,MAX_MANIFEST_BYTES} from '../../project/manifest.js';
 
-const Selection=z.strictObject({project:Manifest.shape.project,documentation:Manifest.shape.documentation,config:Manifest.shape.config,policy:Manifest.shape.policy,
-  selectionVersion:z.literal(1),
-  resources:z.array(Resource.omit({dependencies:true}).extend({path:ReviewedRelativePath.refine(p=>/\.(?:tscn|tres)$/.test(p))})).min(1).max(32),
-});
+const Metadata={project:Manifest.shape.project,documentation:Manifest.shape.documentation,config:Manifest.shape.config,policy:Manifest.shape.policy};
+const TextResource=Resource.omit({dependencies:true}).extend({path:ReviewedRelativePath.refine(p=>/\.(?:tscn|tres)$/.test(p))});
+const ScriptResource=Resource.extend({path:ReviewedRelativePath.refine(p=>/\.gd$/.test(p))});
+const Selection=z.discriminatedUnion('selectionVersion',[
+  z.strictObject({...Metadata,selectionVersion:z.literal(1),resources:z.array(TextResource).min(1).max(32)}),
+  z.strictObject({...Metadata,selectionVersion:z.literal(2),resources:z.array(z.union([TextResource,ScriptResource])).min(1).max(32)}),
+]);
 const WorkerRows=z.array(z.strictObject({path:z.string().max(246),dependencies:z.array(z.string().max(246)).max(10)})).min(1).max(32);
 const worker=fileURLToPath(new URL('../../../examples/godot-native/export_reviewed_context.gd',import.meta.url));
 const RESULT='SIMCONTEXT_GODOT_RESULT:', FAILURE='SIMCONTEXT_GODOT_ERROR:';
@@ -30,14 +33,14 @@ function canonicalRoot(path:string){
 }
 function selectedFile(root:string,relativePath:string){
   const path=join(root,...relativePath.split('/'));
-  if(!underRoot(path,root)||!regular(path))refuse('A selected text resource is missing, aliased or not a regular project file.');
+  if(!underRoot(path,root)||!regular(path))refuse('A selected resource is missing, aliased or not a regular project file.');
   return path;
 }
-function resultFromWorker(project:string,paths:string[]){
+function resultFromWorker(project:string,approved:string[],inspect:string[]){
   const temp=mkdtempSync(join(tmpdir(),'simcontext-godot-selected-'));
   try{
     const input=join(temp,'paths.json');
-    writeFileSync(input,JSON.stringify(paths),{encoding:'utf8',flag:'wx'});
+    writeFileSync(input,JSON.stringify({approved,inspect}),{encoding:'utf8',flag:'wx'});
     const result=spawnSync(process.env.GODOT_BIN||'godot',['--headless','--path',project,'--script',worker,'--',input],{
       cwd:temp,encoding:'utf8',timeout:30000,maxBuffer:512*1024,windowsHide:true,
     });
@@ -54,15 +57,28 @@ function resultFromWorker(project:string,paths:string[]){
     return WorkerRows.parse(JSON.parse(results[0]!.slice(RESULT.length)));
   }finally{rmSync(temp,{recursive:true,force:true});}
 }
+export interface GodotReviewedReport {
+  schema:'simcontext-godot-export-report/v1';selectionVersion:2;snapshotId:string;projectId:string;verifiedLive:false;
+  engineEnumeratedResources:number;ownerDeclaredScriptResources:number;
+  rows:{resourceId:string;evidence:'owner-declared-script-dependencies'|'engine-external-dependency-metadata';dependencies:string[]}[];
+}
 /** Explicit native Godot metadata export. This launches a trusted local engine, never an MCP tool. */
-export async function exportReviewedGodot(projectPath:string,selectionFile:string,output:string):Promise<ProjectManifest>{
+export async function exportReviewedGodot(projectPath:string,selectionFile:string,output:string):Promise<{manifest:ProjectManifest;report?:GodotReviewedReport}>{
   try{
     const project=canonicalRoot(projectPath);
     const chosen=Selection.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readExplicitJson(selectionFile))));
     if(new Set(chosen.resources.map(r=>r.path.normalize('NFC').toLowerCase())).size!==chosen.resources.length)
       refuse('Select distinct reviewed resource paths.');
-    const {selectionVersion:_,resources,...metadata}=chosen;
-    const manifest=Manifest.parse({manifestVersion:1,...metadata,resources:resources.map(({path:_,...r})=>({...r,dependencies:[]}))});
+    const {selectionVersion,resources,...metadata}=chosen;
+    const manifest=Manifest.parse({manifestVersion:1,...metadata,resources:resources.map(({path:_,...r})=>({...r,dependencies:'dependencies' in r?[...r.dependencies].sort():[]}))});
+    const selectedIds=new Set(manifest.resources.map(r=>r.id));
+    const manual=new Map<string,string[]>();
+    for(const r of resources)if('dependencies' in r){
+      if(new Set(r.dependencies).size!==r.dependencies.length||r.dependencies.some(id=>!selectedIds.has(id)))
+        refuse('Each script dependency must be a distinct explicitly reviewed resource ID.');
+      manual.set(r.id,[...r.dependencies].sort());
+    }
+    if(manual.size===resources.length)refuse('Select at least one approved text scene or resource for native dependency enumeration.');
     const target=resolve(output);
     if(!target.toLowerCase().endsWith('.json')||target===project||underRoot(target,project)||
       realpathSync.native(dirname(target))!==dirname(target))refuse('Choose a new .json output outside the project in a canonical directory.');
@@ -73,18 +89,27 @@ export async function exportReviewedGodot(projectPath:string,selectionFile:strin
       selectedFile(project,r.path);
       ids.set('res://'+r.path,r.id);
     }
-    const rows=resultFromWorker(project,[...ids.keys()].sort());
-    if(rows.length!==ids.size||new Set(rows.map(r=>r.path)).size!==ids.size||rows.some(r=>!ids.has(r.path)||r.dependencies.some(d=>!ids.has(d))))
+    const inspected=[...ids.keys()].filter(path=>!manual.has(ids.get(path)!)).sort();
+    const inspectedSet=new Set(inspected);
+    const rows=resultFromWorker(project,[...ids.keys()].sort(),inspected);
+    if(rows.length!==inspected.length||new Set(rows.map(r=>r.path)).size!==inspected.length||rows.some(r=>!inspectedSet.has(r.path)||r.dependencies.some(d=>!ids.has(d))))
       refuse('Godot returned a dependency report outside the reviewed selection.');
     // Validate again after dependency enumeration; no read of unreviewed source files.
     for(const r of resources)selectedFile(project,r.path);
     const dependencies=new Map(rows.map(r=>[ids.get(r.path)!,[...new Set(r.dependencies.map(d=>ids.get(d)!))].sort()]));
-    manifest.resources=manifest.resources.map(r=>({...r,dependencies:dependencies.get(r.id)!})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+    manifest.resources=manifest.resources.map(r=>({...r,dependencies:manual.get(r.id)??dependencies.get(r.id)!})).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
     const json=JSON.stringify(manifest,null,2)+'\n',bytes=Buffer.from(json,'utf8');
     if(bytes.length>MAX_MANIFEST_BYTES)refuse('Reviewed manifest exceeds its byte limit.');
-    parseManifest(bytes);
+    const snapshot=parseManifest(bytes);
+    const report:GodotReviewedReport|undefined=selectionVersion===2?{
+      schema:'simcontext-godot-export-report/v1',selectionVersion:2,snapshotId:snapshot.snapshotId,
+      projectId:manifest.project.id,verifiedLive:false,
+      engineEnumeratedResources:inspected.length,ownerDeclaredScriptResources:manual.size,
+      rows:manifest.resources.map(r=>({resourceId:r.id,evidence:manual.has(r.id)?'owner-declared-script-dependencies':'engine-external-dependency-metadata',dependencies:r.dependencies})),
+    }:undefined;
+    if(report&&Buffer.byteLength(JSON.stringify(report,null,2),'utf8')>MAX_MANIFEST_BYTES)refuse('Reviewed export report exceeds its byte limit.');
     writeFileSync(target,json,{encoding:'utf8',flag:'wx'});
-    return manifest;
+    return {...(report?{report}:{}),manifest};
   }catch(error){
     if(error instanceof GodotExportError)throw error;
     throw new GodotExportError('Cannot export reviewed Godot metadata. Select a canonical trusted project, a valid bounded selection and a new writable JSON output.');

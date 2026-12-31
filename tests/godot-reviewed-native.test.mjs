@@ -24,6 +24,7 @@ test('same installed reviewed native exporter works on two independent projects 
     const arenaOut=join(dir,'arena.json');
     const arena=run('--export-godot',original,join(fixture,'reviewed-selection.json'),arenaOut);
     assert.equal(arena.status,0,arena.stderr);
+    assert.equal(arena.stdout.trim(),'Wrote reviewed Godot resource manifest.');
     const observed=parseManifest(readFileSync(arenaOut));
     assert.equal(observed.snapshotId,expected.snapshotId);
     // Independent tiny project, no copied or modified export script. Its main
@@ -93,5 +94,62 @@ test('same installed reviewed native exporter works on two independent projects 
     assert.equal(run('--export-godot',project,selected,changed).status,0);
     assert.deepEqual(parseManifest(readFileSync(changed)).manifest.resources.find(r=>r.id==='workshop').dependencies,[]);
     assert.equal(existsSync(join(project,'sentinel-ran.txt')),false);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('selection v2 approves script edges without loading script dependencies; provenance is separately pinned',{timeout:120000},()=>{
+  const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-godot-script-')));
+  try{
+    const project=join(dir,'Script Workshop');mkdirSync(project);mkdirSync(join(project,'Scripts'));
+    const env={...process.env,GODOT_BIN:engine,XDG_CACHE_HOME:join(dir,'cache'),XDG_CONFIG_HOME:join(dir,'config'),XDG_DATA_HOME:join(dir,'data')};
+    const run=(...args)=>spawnSync(process.execPath,[cli,...args],{cwd:dir,env,encoding:'utf8',timeout:35000,maxBuffer:2*1024*1024});
+    writeFileSync(join(project,'project.godot'),'config_version=5\n\n[application]\nconfig/name="Script Workshop"\nrun/main_scene="res://Workshop.tscn"\n');
+    writeFileSync(join(project,'Workshop.tscn'),'[gd_scene load_steps=2 format=3]\n\n[ext_resource type="Script" path="res://Scripts/Tool.gd" id="1_tool"]\n\n[node name="Workshop" type="Node3D"]\nscript = ExtResource("1_tool")\n');
+    writeFileSync(join(project,'Scripts','Tool.gd'),'@tool\nextends Node3D\nconst Helper = preload("res://Scripts/Helper.gd")\nfunc _init():\n\tvar f = FileAccess.open("res://tool-ran.txt", FileAccess.WRITE)\n\tf.store_string("tool executed")\n\tf.close()\n');
+    writeFileSync(join(project,'Scripts','Helper.gd'),'@tool\nextends RefCounted\nfunc _init():\n\tvar f = FileAccess.open("res://helper-ran.txt", FileAccess.WRITE)\n\tf.store_string("helper executed")\n\tf.close()\n');
+    const selection={selectionVersion:2,project:{id:'script-workshop',name:'Script Workshop',sdkVersion:'reviewed',example:true},
+      resources:[{path:'Workshop.tscn',id:'workshop',kind:'asset',description:'Owner reviewed scene',version:'1'},
+        {path:'Scripts/Tool.gd',id:'tool-script',kind:'shared',description:'Owner reviewed script',version:'1',dependencies:['helper-script']},
+        {path:'Scripts/Helper.gd',id:'helper-script',kind:'shared',description:'Owner reviewed helper',version:'1',dependencies:[]}],
+      documentation:[],config:{name:'reviewed',tickRate:20,maxPlayers:4,resources:['workshop','tool-script','helper-script']},policy:{tickRate:{min:10,max:60},maxPlayers:{min:1,max:20}}};
+    const selected=join(dir,'selection.json'),out=join(dir,'context.json');write(selected,selection);
+    const exported=run('--export-godot',project,selected,out);assert.equal(exported.status,0,exported.stderr);
+    const snapshot=parseManifest(readFileSync(out)),report=JSON.parse(exported.stdout);
+    assert.deepEqual(snapshot.manifest.resources.map(r=>[r.id,r.dependencies]),[['helper-script',[]],['tool-script',['helper-script']],['workshop',['tool-script']]]);
+    assert.deepEqual(report,{schema:'simcontext-godot-export-report/v1',selectionVersion:2,snapshotId:snapshot.snapshotId,projectId:'script-workshop',
+      verifiedLive:false,engineEnumeratedResources:1,ownerDeclaredScriptResources:2,
+      rows:[{resourceId:'helper-script',evidence:'owner-declared-script-dependencies',dependencies:[]},
+        {resourceId:'tool-script',evidence:'owner-declared-script-dependencies',dependencies:['helper-script']},
+        {resourceId:'workshop',evidence:'engine-external-dependency-metadata',dependencies:['tool-script']}]});
+    assert.ok(!exported.stdout.includes('res://'));assert.ok(!exported.stdout.includes(project));assert.ok(!exported.stdout.includes('Tool.gd'));
+    assert.equal(existsSync(join(project,'tool-ran.txt')),false);assert.equal(existsSync(join(project,'helper-ran.txt')),false);
+    assert.equal(run('--check-manifest',out).status,0);
+    const checked=JSON.parse(run('--check-manifest',out).stdout);
+    assert.deepEqual(checked.graph.loadOrder,['helper-script','tool-script','workshop']);
+    const saved=readFileSync(out);assert.equal(run('--export-godot',project,selected,out).status,1);assert.deepEqual(readFileSync(out),saved);
+
+    const missing=join(dir,'missing.json');
+    const omitted=structuredClone(selection);omitted.resources=omitted.resources.filter(r=>r.id!=='tool-script');write(selected,omitted);
+    const refusal=run('--export-godot',project,selected,missing);assert.equal(refusal.status,1,refusal.stderr);
+    assert.match(refusal.stderr,/dependency outside the reviewed resource selection/);
+    const invalid=[
+      { ...selection,selectionVersion:1 },
+      { ...selection,resources:selection.resources.map(r=>r.id==='helper-script'?{...r,dependencies:undefined}:r) },
+      { ...selection,resources:selection.resources.map(r=>r.id==='tool-script'?{...r,dependencies:['unknown-id']}:r) },
+      { ...selection,resources:selection.resources.map(r=>r.id==='tool-script'?{...r,dependencies:['helper-script','helper-script']}:r) },
+      { ...selection,resources:selection.resources.map(r=>r.id==='workshop'?{...r,dependencies:['helper-script']}:r) },
+      { ...selection,resources:selection.resources.filter(r=>r.id!=='workshop') },
+      { ...selection,resources:selection.resources.map(r=>r.id==='helper-script'?{...r,path:'../Helper.gd'}:r) },
+      { ...selection,resources:selection.resources.map(r=>r.id==='helper-script'?{...r,path:'Scripts/Missing.gd'}:r) },
+      { ...selection,resources:[...selection.resources,...Array.from({length:30},(_,n)=>({...selection.resources[2],id:'helper-'+n,path:'Scripts/Extra'+n+'.gd'}))]},
+    ];
+    for(const bad of invalid){write(selected,bad);const result=run('--export-godot',project,selected,missing);assert.equal(result.status,1,result.stderr);assert.equal(result.stdout,'');assert.equal(existsSync(missing),false);}
+    // Remove the script's actual preload from disk without changing the reviewed manual declaration.
+    // The metadata result must remain identical: the script declarations are not inferred from bodies.
+    writeFileSync(join(project,'Scripts','Tool.gd'),'@tool\nextends Node3D\n');
+    write(selected,selection);const changed=join(dir,'changed.json');const retained=run('--export-godot',project,selected,changed);
+    assert.equal(retained.status,0,retained.stderr);assert.deepEqual(JSON.parse(retained.stdout),report);
+    assert.equal(parseManifest(readFileSync(changed)).snapshotId,snapshot.snapshotId);
+    assert.equal(existsSync(join(project,'tool-ran.txt')),false);assert.equal(existsSync(join(project,'helper-ran.txt')),false);
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
