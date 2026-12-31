@@ -13,7 +13,8 @@ In Obsidian: **Open folder as vault** → select `./vault`.
 | Path | Purpose |
 |------|---------|
 | `SimContext.md` | Index, load order, embedded Mermaid graph, Dataview examples |
-| `Resource Graph.canvas` | Visual canvas: one node per resource, edges for dependencies |
+| `Resource Graph.canvas` | Load-order layers (groups) and dependency edges |
+| `Impact Map.canvas` | Top resources by downstream count, edges labeled affects |
 | `resources/<id>.md` | Note per resource: deps, impact, local Mermaid, docs |
 | `kinds/<kind>.md` | Index grouped by kind (server-script, client-ui, …) |
 | `Queries.md` | Dataview starters (roots, most connected) |
@@ -30,7 +31,9 @@ Arrows show link direction.
 
 ## Canvas
 
-Open `Resource Graph.canvas`. Nodes are the resource notes. Edges are labeled `depends` and point from prerequisite to consumer.
+Open `Resource Graph.canvas`. Resources are grouped into load-order layers (Layer 0 = roots). Edges point from prerequisite to consumer.
+
+Open `Impact Map.canvas` to see which resources have the largest blast radius. Each column is one resource and the notes it affects.
 
 ## Dataview (optional)
 

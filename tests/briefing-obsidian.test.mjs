@@ -27,6 +27,7 @@ test('obsidian vault has notes, canvas, mermaid, dataview, graph settings', () =
   assert.ok(result.files >= 10);
   assert.ok(existsSync(join(dir, 'SimContext.md')));
   assert.ok(existsSync(join(dir, 'Resource Graph.canvas')));
+  assert.ok(existsSync(join(dir, 'Impact Map.canvas')));
   assert.ok(existsSync(join(dir, 'Queries.md')));
   assert.ok(existsSync(join(dir, 'resources', 'core.md')));
   assert.ok(existsSync(join(dir, 'kinds', 'shared.md')));
@@ -48,7 +49,12 @@ test('obsidian vault has notes, canvas, mermaid, dataview, graph settings', () =
   assert.ok(Array.isArray(canvas.nodes) && canvas.nodes.length >= 4);
   assert.ok(Array.isArray(canvas.edges) && canvas.edges.length >= 3);
   assert.ok(canvas.nodes.some(n => n.type === 'file' && n.file === 'resources/core.md'));
+  assert.ok(canvas.nodes.some(n => n.type === 'group' && String(n.label).includes('Layer')));
   assert.ok(canvas.edges.some(e => e.fromNode && e.toNode));
+
+  const impact = JSON.parse(readFileSync(join(dir, 'Impact Map.canvas'), 'utf8'));
+  assert.ok(impact.nodes.some(n => n.type === 'group' && String(n.label).includes('affected')));
+  assert.ok(impact.edges.some(e => e.label === 'affects'));
 
   const graph = JSON.parse(readFileSync(join(dir, '.obsidian', 'graph.json'), 'utf8'));
   assert.equal(graph.showArrow, true);

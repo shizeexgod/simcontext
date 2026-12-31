@@ -89,52 +89,142 @@ ${related.length ? related.map(x => `- [[resources/${noteName(x.id)}|${x.id}]]`)
 `;
 }
 
+function layersOf(manifest: ProjectManifest): { layers: string[][]; blocked: string[] } {
+  const graph = analyzeGraph(manifest.resources);
+  const remaining = new Set(graph.loadOrder);
+  const deps = new Map(manifest.resources.map(r => [r.id, r.dependencies.filter(d => remaining.has(d) || graph.loadOrder.includes(d))]));
+  const layers: string[][] = [];
+  const placed = new Set<string>();
+  while (placed.size < graph.loadOrder.length) {
+    const layer = graph.loadOrder.filter(id => !placed.has(id) && deps.get(id)!.every(d => placed.has(d) || !graph.loadOrder.includes(d)));
+    if (!layer.length) break;
+    layers.push(layer);
+    for (const id of layer) placed.add(id);
+  }
+  return { layers, blocked: graph.blocked };
+}
+
+function fileNode(id: string, x: number, y: number, kind: string): object {
+  return {
+    id: `n-${id}`,
+    type: 'file',
+    file: `resources/${noteName(id)}.md`,
+    x, y, width: 240, height: 120,
+    color: KIND_COLORS[kind] ?? '0',
+  };
+}
+
 function canvas(manifest: ProjectManifest): string {
-  const resources = manifest.resources;
+  const byId = new Map(manifest.resources.map(r => [r.id, r]));
+  const { layers, blocked } = layersOf(manifest);
   const nodes: object[] = [];
   const edges: object[] = [];
   const pos = new Map<string, { x: number; y: number }>();
-  resources.forEach((r, i) => {
-    const col = i % 4;
-    const row = Math.floor(i / 4);
-    pos.set(r.id, { x: col * 320, y: row * 200 });
+
+  nodes.push({
+    id: 'title',
+    type: 'text',
+    text: `# ${manifest.project.name}\n\nLoad-order layers. Edge = depends on (top → bottom).`,
+    x: 0, y: -140, width: 520, height: 90, color: '0',
   });
-  for (const r of resources) {
-    const p = pos.get(r.id)!;
+
+  layers.forEach((layer, li) => {
+    const y = li * 220;
+    const width = Math.max(280, layer.length * 270);
     nodes.push({
-      id: `n-${r.id}`,
-      type: 'file',
-      file: `resources/${noteName(r.id)}.md`,
-      x: p.x,
-      y: p.y,
-      width: 260,
-      height: 140,
-      color: KIND_COLORS[r.kind] ?? '0',
+      id: `layer-${li}`,
+      type: 'group',
+      x: -20,
+      y: y - 30,
+      width,
+      height: 180,
+      label: `Layer ${li}${li === 0 ? ' · roots' : ''}`,
+    });
+    layer.forEach((id, i) => {
+      const x = i * 270;
+      pos.set(id, { x, y });
+      nodes.push(fileNode(id, x, y, byId.get(id)?.kind ?? 'shared'));
+    });
+  });
+
+  if (blocked.length) {
+    const y = layers.length * 220;
+    nodes.push({
+      id: 'blocked-group',
+      type: 'group',
+      x: -20, y: y - 30,
+      width: Math.max(280, blocked.length * 270),
+      height: 180,
+      label: 'Blocked (cycle or missing dep)',
+      color: '1',
+    });
+    blocked.forEach((id, i) => {
+      const x = i * 270;
+      pos.set(id, { x, y });
+      nodes.push(fileNode(id, x, y, byId.get(id)?.kind ?? 'shared'));
     });
   }
+
   let ei = 0;
-  for (const r of resources) {
+  for (const r of manifest.resources) {
     for (const dep of r.dependencies) {
-      if (!pos.has(dep)) continue;
+      if (!pos.has(dep) || !pos.has(r.id)) continue;
       edges.push({
         id: `e-${ei++}`,
         fromNode: `n-${dep}`,
         fromSide: 'bottom',
         toNode: `n-${r.id}`,
         toSide: 'top',
-        label: 'depends',
       });
     }
   }
-  nodes.unshift({
+  return JSON.stringify({ nodes, edges }, null, 2);
+}
+
+function impactCanvas(manifest: ProjectManifest): string {
+  const byId = new Map(manifest.resources.map(r => [r.id, r]));
+  const ranked = manifest.resources
+    .map(r => ({ id: r.id, n: analyzeImpact(manifest.resources, r.id).allAffected.length }))
+    .sort((a, b) => b.n - a.n || a.id.localeCompare(b.id))
+    .slice(0, 6);
+
+  const nodes: object[] = [{
     id: 'title',
     type: 'text',
-    text: `# ${manifest.project.name}\n\nSimContext resource graph. Edges mean "depends on".`,
-    x: -40,
-    y: -160,
-    width: 480,
-    height: 100,
-    color: '0',
+    text: '# Impact map\n\nTop resources by downstream count. Edges = affects.',
+    x: 0, y: -140, width: 480, height: 90, color: '0',
+  }];
+  const edges: object[] = [];
+  let ei = 0;
+
+  ranked.forEach((item, col) => {
+    const x = col * 300;
+    const impact = analyzeImpact(manifest.resources, item.id);
+    nodes.push({
+      id: `g-${item.id}`,
+      type: 'group',
+      x: x - 20,
+      y: -20,
+      width: 260,
+      height: 160 + impact.allAffected.length * 140,
+      label: `${item.id} · ${item.n} affected`,
+    });
+    nodes.push(fileNode(item.id, x, 0, byId.get(item.id)?.kind ?? 'shared'));
+    impact.allAffected.forEach((id, i) => {
+      const y = 160 + i * 140;
+      nodes.push({
+        ...fileNode(id, x, y, byId.get(id)?.kind ?? 'shared'),
+        id: `n-${item.id}-${id}`,
+      });
+      edges.push({
+        id: `e-${ei++}`,
+        fromNode: `n-${item.id}`,
+        fromSide: 'bottom',
+        toNode: `n-${item.id}-${id}`,
+        toSide: 'top',
+        label: 'affects',
+      });
+    });
   });
   return JSON.stringify({ nodes, edges }, null, 2);
 }
@@ -174,6 +264,7 @@ export interface ObsidianExportResult {
   files: number;
   index: string;
   canvas: string;
+  impactCanvas: string;
   vaultDir: string;
 }
 
@@ -239,7 +330,7 @@ Static SimContext snapshot for Obsidian. Not a live server.
 ## Open the graph
 
 - **Graph view:** \`[[SimContext]]\` is linked to every resource. Open Graph view (Ctrl/Cmd+G).
-- **Canvas:** [[Resource Graph.canvas]] — laid-out nodes and dependency edges.
+- **Canvas:** [[Resource Graph.canvas]] — load-order layers.\n- **Impact:** [[Impact Map.canvas]] — top resources by downstream count.
 - **By kind:** ${kinds.map(k => `[[kinds/${k}|${k}]]`).join(' · ')}
 
 ## Load order
@@ -275,6 +366,9 @@ WHERE length(affects) > 0
 
   const canvasPath = join(outDir, 'Resource Graph.canvas');
   writeFileSync(canvasPath, canvas(manifest), 'utf8');
+  files++;
+  const impactPath = join(outDir, 'Impact Map.canvas');
+  writeFileSync(impactPath, impactCanvas(manifest), 'utf8');
   files++;
 
   writeFileSync(join(outDir, '.obsidian', 'graph.json'), graphSettings(), 'utf8');
@@ -325,5 +419,5 @@ LIMIT 10
   writeFileSync(join(outDir, 'Queries.md'), queries, 'utf8');
   files++;
 
-  return { files, index: join(outDir, 'SimContext.md'), canvas: canvasPath, vaultDir: outDir };
+  return { files, index: join(outDir, 'SimContext.md'), canvas: canvasPath, impactCanvas: impactPath, vaultDir: outDir };
 }

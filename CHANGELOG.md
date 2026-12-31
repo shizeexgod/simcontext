@@ -1,6 +1,14 @@
 # Changelog
 
+## 0.14.0 — 2026-12-31
+
+- Resource Graph.canvas is now layered by load order (Layer 0 = roots, then dependents).
+- Impact Map.canvas shows the top resources by downstream count and who they affect.
+- Harbor example layers: core → inventory → jobs → hud.
+- 36 tests green.
+
 ## 0.13.0 — 2026-12-31
+
 
 ### Obsidian vault (full)
 
