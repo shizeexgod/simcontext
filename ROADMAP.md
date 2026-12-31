@@ -29,3 +29,8 @@
 - Optional write operations after security review (see docs/write-path-design.md)
 - Community adapters
 - SimContext Studio as a local-first desktop visual map built on the proven SDK; reviewed handoff memory, source/version freshness, adaptive context budgets, cross-asset impact and CI reports are planned differentiators
+
+
+## Product direction
+
+See [Product vision and roadmap toward 1.0](docs/product-vision.md) for independent SDK, Studio, integrations, and measurable developer outcomes.
