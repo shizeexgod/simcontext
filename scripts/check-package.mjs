@@ -26,7 +26,7 @@ const required = [
   'dist/mcp/server.js',
   'dist/context/adaptive.js',
   'dist/context/ranking.js',
-  'dist/inspector/generate.js', 'dist/inspector/workspace.js', 'dist/inspector/workspace.d.ts', 'docs/workspace-inspector.md', 'docs/workspace-bundle.md', 'dist/project/workspace-bundle.js', 'dist/project/workspace-bundle.d.ts',
+  'dist/inspector/generate.js', 'dist/inspector/workspace.js', 'dist/inspector/workspace.d.ts', 'docs/workspace-inspector.md', 'docs/workspace-bundle.md', 'dist/project/workspace-bundle.js', 'dist/project/workspace-bundle.d.ts', 'dist/project/workspace-diff.js', 'dist/project/workspace-diff.d.ts', 'docs/workspace-diff.md',
   'dist/project/diff.js', 'dist/project/diff.d.ts', 'docs/snapshot-diff.md', 'dist/project/workspace.js', 'dist/project/workspace.d.ts', 'dist/contracts/workspace.js', 'dist/contracts/workspace.d.ts', 'dist/mcp/workspace.js', 'dist/mcp/workspace.d.ts', 'docs/workspace-map.md', 'examples/workspace-map/workspace.json', 'examples/workspace-map/core.json', 'examples/workspace-map/services.json', 'examples/workspace-map/client.json', 'examples/workspace-map/navigation/client/source-files.json', 'examples/workspace-map/navigation/client/src/inventory.ts', 'examples/workspace-map/navigation/services/source-files.json', 'examples/workspace-map/navigation/services/src/inventory.ts',
 ];
 
@@ -251,7 +251,17 @@ test('installed workspace MCP declaration federation needs no optional parser',a
   writeFileSync(join(installed,'parser-free-workspace-bundle.test.mjs'),readFileSync(join(installed,'parser-free-workspace-navigation.test.mjs'),'utf8')
     .replace(JSON.stringify([installedCli,...workspaceArgs]),JSON.stringify([installedCli,'--workspace-bundle',portable])));
   execFileSync(process.execPath,['--test','parser-free-workspace-bundle.test.mjs'],{cwd:installed,stdio:'inherit',timeout:30000});
+  const portableDiff=spawnSync(process.execPath,[installedCli,'--diff-workspace-bundles',portable,portable],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(portableDiff.status,0,portableDiff.stderr);
+  const diffReport=JSON.parse(portableDiff.stdout);
+  assert.equal(diffReport.impact.roots.count,0);
+  assert.equal(diffReport.source.groups.find(g=>g.status==='matching-selected').count,2);
+  const diffTest=readFileSync(join(root,'tests','workspace-diff.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
+  writeFileSync(join(installed,'workspace-diff.test.mjs'),diffTest);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3'],installed);
-  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }

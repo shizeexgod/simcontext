@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added `--diff-workspace-bundles` for bounded cross-module revision comparison across two validated portable bundles, with qualified graph/metadata changes, selected-file evidence and valid-graph-only impact.
+
 - Added a bounded portable reviewed workspace bundle for one-file validation, MCP startup/host preview, and local HTML inspection; optional static declaration artifacts retain existing binding and coverage checks. Existing files are never overwritten.
 
 - Added `--capture-source` / `--check-source` local source inventory using an explicit reviewed canonical root and file-to-resource map. Exact bounded SHA-256 byte fingerprints detect source-only edits, explicit moves and missing files without scanning, raw source output or MCP filesystem access. Separate from metadata handoff freshness; no Git attestation.

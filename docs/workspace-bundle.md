@@ -28,3 +28,5 @@ To include reviewed declarations, append one `--module-source <module-id> <inven
 - A binding-valid plan with graph errors may be bundled for diagnosis; check reports exit 2 and impact is withheld as usual. Input failure exits 1. An export or HTML destination must be a new file; existing files are not overwritten.
 
 The SDK exposes `serializeWorkspaceBundle(plan, selections, navigation?)`, `parseWorkspaceBundle(bytes)` and `loadWorkspaceBundle(path)`. Parsing returns the existing plan/selections, optional navigation, validated in-memory workspace view, bundle ID and `verifiedLive:false`. This is not a new manifest or MCP contract and has no agent-controlled filesystem operations.
+
+Keep successive reviewed bundles under separate filenames and use [workspace revision comparison](workspace-diff.md) to identify changed resources, edges and reviewed source evidence.

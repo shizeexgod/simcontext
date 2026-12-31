@@ -1,0 +1,21 @@
+# Compare reviewed workspace revisions
+
+Save two separate [reviewed workspace bundles](workspace-bundle.md) after reviewing each revision:
+
+```sh
+simcontext --diff-workspace-bundles before.bundle.json after.bundle.json
+```
+
+The command reads only those two bounded JSON files. It outputs a deterministic JSON report that helps narrow a developer's review:
+
+- Added/removed module IDs and qualified resources; common resource metadata field names that changed. Same named resources in separate modules remain distinct.
+- Changed composed graph edges (including dependency instance multiplicity), plus separately counted declared cross-module links. Cross-links from a missing consumer can exist in a faulty plan without a composed edge, hence the separate counts.
+- Changed snapshot pins and per-module documentation change counts, project/config/policy field names. No description, documentation excerpt, config value, source text, hash of an individual source file or machine path is included.
+- Scope-specific source evidence for common qualified resources: `changed` / `matching-selected` if the same selected file IDs exist on both sides; `coverage-changed` if selections differ; `uncovered-before`, `uncovered-after` or `uncovered-both` if a side lacks evidence. Matching selected file IDs are compared by captured digest, size and reviewed relative location; file paths are not output. This is evidence only for those reviewed files, not an assertion that all code or the repository is unchanged. Coverage change alone is not proof of a source edit. Known changes to overlapping selected file IDs are counted even if coverage also changed.
+- Exact root and aggregate dependent counts per valid graph side. Roots are existing qualified resources added/removed, changed metadata, consumers of modified dependency edges/links, or resources with a known selected-file content/location change. Nonexistent consumers remain graph diagnostics, not impact roots. Each side reports its present roots and affected resources excluding roots; direct dependents of any root take precedence over transitively-only affected resources. If a graph is invalid, impact for that side is `null`, not guessed. Documentation/config/policy changes have no resource-level dependency binding and are reported at module level rather than inventing impact.
+
+Both bundles must share the same workspace identity and example status. A shared module ID must retain the same project ID; explicitly add/remove module IDs instead of reusing an ID for another project. Existing pins, limits and consistency IDs must validate. New snapshot pins can differ even if graph metadata did not change, and a method-body edit can change source evidence while both graph plans are identical.
+
+Each bounded list includes an exact count, up to 24 complete rows and an explicit truncation flag; the report has a 128 KiB encoded cap. The graph summary, module rows and source status groups are exact for the selected artifacts. Exit 0 means both reviewed graphs are valid, **not** that there were no changes; 2 means a structurally accepted graph is invalid (report emitted), 1 means invalid input/identity/size (no report). Nothing is written.
+
+SDK: `compareWorkspaceBundles(beforeBytes, afterBytes)` validates both bundles and returns the same report. No MCP runtime source reads, Git/authenticity verification, dependency discovery, automatic refresh, source access or model-backed token-savings claims. Compare newly reviewed snapshots when files change.
