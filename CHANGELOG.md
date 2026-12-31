@@ -1,23 +1,29 @@
 # Changelog
 
+## 0.10.0 — 2026-12-31
+
+- Unity-style explicit exporter: `examples/unity-style/` (ScriptableObject / prefab list).
+- Integration test for asset load order and adaptive selection.
+- Package verification no longer uses a hand-maintained full file list.
+  It checks that dry-run, pack, and tarball agree, and that a small required set is present.
+  New modules and examples no longer break CI by omission.
+- 30 tests green. Archive verified (54 files).
+
 ## 0.9.0 — 2026-12-31
 
-- Colyseus-style explicit exporter: `examples/colyseus-style/`.
-- Integration test covers room load order and tfidf-lite adaptive selection.
-- Package verification includes the new example (50 files).
-- 29 tests green.
+- Colyseus-style exporter.
 
 ## 0.8.1 — 2026-12-31
 
-- Package verification includes ranking module.
+- Package list included ranking module.
 
 ## 0.8.0 — 2026-12-30
 
-- Dual ranking methods (keyword-overlap / tfidf-lite).
+- Dual ranking methods.
 
 ## 0.7.1 — 2026-12-30
 
-- CI fixes for Windows and package install.
+- CI fixes.
 
 ## 0.7.0 — 2026-12-30
 

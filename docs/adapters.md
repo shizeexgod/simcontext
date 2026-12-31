@@ -83,3 +83,14 @@ node dist/cli/index.js --check-manifest /tmp/colyseus-context.json
 Maps lobby / auth / game / state / client. Explicit registry only.
 
 Write operations are not implemented. See [write-path-design.md](write-path-design.md).
+
+## Concrete example: unity-style
+
+See `examples/unity-style/`.
+
+```sh
+node examples/unity-style/export-manifest.mjs /tmp/unity-context.json
+node dist/cli/index.js --check-manifest /tmp/unity-context.json
+```
+
+Maps ScriptableObjects and prefabs. Does not open the Unity Editor or scan Assets/.

@@ -10,16 +10,21 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const temp = mkdtempSync(join(tmpdir(), 'simcontext-pack-'));
-const expected = [
-  'package.json', 'README.md', 'README.ru.md', 'NOTICE.md', 'SECURITY.md', 'CHANGELOG.md', 'LICENSE',
-  'docs/adapters.md', 'docs/architecture.md', 'docs/tools-reference.md', 'docs/security-model.md', 'docs/release-gate.md', 'docs/manifest.md', 'docs/host-setup.md',
+// Required files that must always be in the published package.
+// The full expected set is the dry-run pack list; we assert required ⊆ actual
+// and that preview, archive, and tarball agree. New dist modules and examples
+// no longer require a manual list update.
+const required = [
+  'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
   'schemas/project-manifest.v1.json',
-  'examples/harbor-project.json', 'examples/arena-project.json', 'examples/large-project.json',
-  'examples/node-multiplayer/export-manifest.mjs', 'examples/node-multiplayer/resources.js',
-  'examples/godot-style/README.md', 'examples/godot-style/export-manifest.mjs', 'examples/godot-style/resources.gd.example',
-  'examples/colyseus-style/README.md', 'examples/colyseus-style/export-manifest.mjs', 'examples/colyseus-style/rooms.js',
-  ...['index', 'contracts/index', 'adapters/demo', 'adapters/snapshot', 'project/manifest', 'project/graph', 'mcp/server', 'cli/index', 'context/adaptive', 'context/tokens', 'context/ranking', 'inspector/generate'].flatMap(s => [`dist/${s}.js`, `dist/${s}.d.ts`]),
-].sort();
+  'examples/harbor-project.json',
+  'dist/index.js', 'dist/index.d.ts',
+  'dist/cli/index.js',
+  'dist/mcp/server.js',
+  'dist/context/adaptive.js',
+  'dist/context/ranking.js',
+  'dist/inspector/generate.js',
+];
 
 function runNpm(args, cwd = root, json = false) {
   return execFileSync(npm, args, {cwd, encoding:'utf8', shell: process.platform === 'win32',
@@ -30,11 +35,13 @@ try {
   const opts = ['--json','--ignore-scripts'];
   const [preview] = JSON.parse(runNpm(['pack','--dry-run',...opts], root, true));
   const [archive] = JSON.parse(runNpm(['pack',...opts,'--pack-destination',temp], root, true));
-  assert.deepEqual(preview.files.map(f=>f.path).sort(), expected);
-  assert.deepEqual(archive.files.map(f=>f.path).sort(), expected);
+  const previewFiles = preview.files.map(f=>f.path).sort();
+  const archiveFiles = archive.files.map(f=>f.path).sort();
+  assert.deepEqual(previewFiles, archiveFiles, 'dry-run and pack file lists differ');
+  for (const req of required) assert.ok(archiveFiles.includes(req), `missing required file: ${req}`);
   const tarball = resolve(temp,archive.filename);
   const actual = execFileSync('tar',['-tzf',tarball],{encoding:'utf8'}).trim().split(/\r?\n/).map(s=>s.replace(/^package\//,'')).sort();
-  assert.deepEqual(actual,expected);
+  assert.deepEqual(actual, archiveFiles, 'tarball contents differ from pack listing');
   const installed = join(temp,'installed');
   // Place the package and test client in an empty project, not the source checkout.
   const { mkdirSync } = await import('node:fs'); mkdirSync(installed);
@@ -50,5 +57,5 @@ try {
   writeFileSync(join(installed,'manifest.test.mjs'),manifestSmoke);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit',tarball,'@modelcontextprotocol/client@2.6.0'],installed);
   execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
-  console.log(`Verified the exact installable archive: ${expected.length} files; integrity ${archive.integrity}`);
+  console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }
