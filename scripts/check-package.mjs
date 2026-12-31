@@ -18,7 +18,7 @@ const required = [
   'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
   'schemas/project-manifest.v1.json',
   'examples/harbor-project.json', 'examples/harbor-handoff-notes.json', 'examples/context-evaluation/godot-native-context.json', 'examples/context-evaluation/godot-cases.json', 'examples/context-evaluation/unity-cases.json', 'docs/context-evaluation.md', 'dist/context/evaluation.js', 'dist/context/evaluation.d.ts', 'dist/handoff/reviewed.js', 'dist/handoff/reviewed.d.ts', 'dist/handoff/projection.js', 'dist/handoff/projection.d.ts', 'docs/handoff.md', 'examples/unity-reviewed/reviewed-export.json', 'examples/unity-reviewed/Assets/Scenes/Arena.unity', 'examples/unity-reviewed/Assets/Scenes/Arena.unity.meta', 'examples/unity-reviewed/Assets/Scenes/Training.unity', 'examples/unity-reviewed/Assets/Scenes/Training.unity.meta', 'examples/unity-reviewed/source-files.json', 'examples/unity-reviewed/source-handoff-notes.json', 'dist/source/inventory.js', 'dist/source/inventory.d.ts', 'dist/source/navigation.js', 'dist/source/navigation.d.ts', 'docs/source-navigation.md', 'examples/source-navigation/source-files.json', 'examples/source-navigation/src/inventory.ts', 'examples/source-navigation/src/jobs.js', 'docs/source-inventory.md', 'dist/adapters/unity/reviewed-export.js',
-  'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd',
+  'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd', 'examples/godot-native/export_reviewed_context.gd','examples/godot-native/reviewed-selection.json','dist/adapters/godot/native.js','dist/adapters/godot/native.d.ts',
   'examples/godot-native/Arena.tscn', 'examples/godot-native/SpawnRules.tres',
   'examples/godot-native/Decor.tres', 'examples/godot-native/README.md',
   'dist/index.js', 'dist/index.d.ts',
@@ -263,5 +263,19 @@ test('installed workspace MCP declaration federation needs no optional parser',a
   writeFileSync(join(installed,'workspace-diff.test.mjs'),diffTest);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3'],installed);
   execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  // Native execution is optional; exercise the installed worker from an empty
+  // consumer where a trusted local Godot binary is actually available.
+  const godot=process.env.GODOT_BIN||'godot';
+  const nativeVersion=spawnSync(godot,['--version'],{encoding:'utf8',timeout:10000});
+  if(nativeVersion.status===0&&/^4\./.test(nativeVersion.stdout.trim())){
+    const nativeTest=readFileSync(join(root,'tests','godot-reviewed-native.test.mjs'),'utf8')
+      .replace("from '../dist/index.js'","from 'simcontext'")
+      .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+      .replace("new URL('../examples/godot-native/',import.meta.url)","new URL('./node_modules/simcontext/examples/godot-native/',import.meta.url)")
+      .replace("new URL('../examples/context-evaluation/godot-native-context.json',import.meta.url)","new URL('./node_modules/simcontext/examples/context-evaluation/godot-native-context.json',import.meta.url)");
+    writeFileSync(join(installed,'godot-reviewed-native.test.mjs'),nativeTest);
+    execFileSync(process.execPath,['--test','godot-reviewed-native.test.mjs'],{cwd:installed,stdio:'inherit',timeout:120000,env:process.env});
+    console.log('Verified installed native Godot reviewed exporter on two trusted fixtures.');
+  }else console.log('Optional native Godot package verification skipped: no working local Godot 4 binary.');
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }

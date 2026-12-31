@@ -1,0 +1,12 @@
+{
+  "selectionVersion": 1,
+  "project": {"id": "godot-arena", "name": "Native Godot Arena", "sdkVersion": "example-1.0", "example": true},
+  "resources": [
+    {"path": "Arena.tscn", "id": "arena", "kind": "asset", "description": "Arena scene", "version": "1.0"},
+    {"path": "SpawnRules.tres", "id": "spawn-rules", "kind": "configuration", "description": "Arena spawn rules", "version": "1.0"},
+    {"path": "Decor.tres", "id": "decor", "kind": "asset", "description": "Unrelated decorative palette", "version": "1.0"}
+  ],
+  "documentation": [{"id": "arena", "language": "en", "title": "Arena scene", "excerpt": "Only approved resource metadata and engine-reported external dependency edges are exported."}],
+  "config": {"name": "example", "tickRate": 20, "maxPlayers": 8, "resources": ["spawn-rules", "arena", "decor"]},
+  "policy": {"tickRate": {"min": 10, "max": 60}, "maxPlayers": {"min": 1, "max": 32}}
+}

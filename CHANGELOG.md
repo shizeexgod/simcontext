@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added explicit native Godot reviewed-selection export with a fixed packaged MainLoop metadata worker and exclusive output; legacy example preserved. Verified actual dependency edges and non-execution of authored autoload/tool-script sentinels on two trusted test projects.
+
 - Added `--diff-workspace-bundles` for bounded cross-module revision comparison across two validated portable bundles, with qualified graph/metadata changes, selected-file evidence and valid-graph-only impact.
 
 - Added a bounded portable reviewed workspace bundle for one-file validation, MCP startup/host preview, and local HTML inspection; optional static declaration artifacts retain existing binding and coverage checks. Existing files are never overwritten.
