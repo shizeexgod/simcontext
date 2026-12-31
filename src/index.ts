@@ -22,3 +22,6 @@ export type { SnapshotDiff } from './project/diff.js';
 export { parseUnityExport, loadUnityExport } from './adapters/unity/reviewed-export.js';
 export { captureHandoff, checkHandoff, parseHandoffJson } from './handoff/reviewed.js';
 export type { ReviewedHandoff, HandoffStatus, HandoffRevisionStatus, HandoffReport } from './handoff/reviewed.js';
+
+export { evaluateContext, formatContextEvaluation, parseContextEvaluationJson } from './context/evaluation.js';
+export type { ContextEvaluationReport } from './context/evaluation.js';

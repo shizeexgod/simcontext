@@ -1,0 +1,68 @@
+{
+  "evaluationVersion": 1,
+  "suiteId": "unity-arena-known-answers",
+  "project": {
+    "id": "unity-referenced-arena",
+    "example": true
+  },
+  "cases": [
+    {
+      "id": "movement-navigation",
+      "request": {
+        "query": "Movement.cs",
+        "language": "en",
+        "method": "keyword-overlap",
+        "maxResources": 1,
+        "maxDocs": 1,
+        "maxBytes": 1200
+      },
+      "maxProjectionTokens": 240,
+      "expected": {
+        "resources": [
+          "unity-4a000000000000000000000000000004"
+        ],
+        "prerequisites": [],
+        "documentation": [
+          {
+            "id": "unity-4a000000000000000000000000000004",
+            "language": "en"
+          }
+        ],
+        "excludedResources": [
+          "unity-1a000000000000000000000000000001",
+          "unity-2a000000000000000000000000000002",
+          "unity-3a000000000000000000000000000003"
+        ]
+      }
+    },
+    {
+      "id": "arena-prerequisites",
+      "request": {
+        "query": "Arena.unity",
+        "language": "en",
+        "method": "tfidf-lite",
+        "maxResources": 4,
+        "maxDocs": 1,
+        "maxBytes": 2500
+      },
+      "maxProjectionTokens": 550,
+      "expected": {
+        "resources": [
+          "unity-1a000000000000000000000000000001"
+        ],
+        "prerequisites": [
+          "unity-2a000000000000000000000000000002",
+          "unity-3a000000000000000000000000000003",
+          "unity-4a000000000000000000000000000004"
+        ],
+        "documentation": [
+          {
+            "id": "unity-4a000000000000000000000000000004",
+            "language": "en"
+          }
+        ],
+        "excludedResources": []
+      }
+    }
+  ]
+}

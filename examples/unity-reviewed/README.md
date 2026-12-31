@@ -41,4 +41,6 @@ A real Unity Editor run, compilation, manual selection/preview, serialized impor
 
 ## Context efficiency acceptance
 
+The [reviewed context evaluation](../../docs/context-evaluation.md) includes fixture cases for Movement navigation and all of Arena's prerequisites. It tests the portable importer and existing adaptive selector, not a Unity Editor process.
+
 Use the same task and reviewed snapshot for a full-context baseline versus bounded context. Known answers: where Movement lives, which scene/prefab depends on it, and direct versus transitive dependencies. Score exact navigation/edge recall and false positives; measure equivalent projection bytes and tokens with the same tokenizer. Host evaluation separately records actual host/model version/settings, tool call count, input/output tokens if available and answer correctness for both paths. A smaller projection is not proof of better answers or lower host costs. Keep tests local and avoid credentials/private source.

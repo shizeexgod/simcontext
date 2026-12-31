@@ -75,6 +75,10 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 
 Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimContext manifest using `--import-unity`. The [original Unity-format fixture and contract](examples/unity-reviewed/README.md) show how scenes, prefabs and linked scripts can be navigated without exposing source files. This is a tested portable ingestion route, **not** a verified Unity Editor integration; an editor collector and actual Unity import tests are pending.
 
+## Known-answer context evaluation
+
+Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for resource, prerequisite and documentation recall, excluded decoys and exact projection byte/token budgets. The included [Godot and Unity reviewed cases](docs/context-evaluation.md) use the same adaptive selector as MCP, not an LLM or simulated host. Failed cases emit a report and exit 2.
+
 ## Reviewed handoffs
 
 Bind reviewed decisions/handoffs to a selected project snapshot and its resource prerequisites, or explicitly pin a declared commit marker. `--capture-handoff` emits a local artifact; `--check-handoff` reports changed/missing resources and suppresses stale summaries. With an explicitly selected startup artifact, `get_agent_briefing` can opt into a relevant fresh-only note projection under strict byte/token limits. It does not read Git, inspect code bodies, or edit settings. See [reviewed handoff freshness](docs/handoff.md).
