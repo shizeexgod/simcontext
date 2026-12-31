@@ -75,6 +75,10 @@ export function createServer(adapter: DevelopmentAdapter = new DemoAdapter()) {
     description: 'Return resources affected if the given resource changes (direct and transitive dependents). Read-only.',
     inputSchema: Inputs.analyze_impact, outputSchema: Outputs.analyze_impact, annotations: annotation,
   }, args => run('analyze_impact', args));
+  if (allowed.has('search_source_declarations')) server.registerTool('search_source_declarations', {
+    description: 'Find named TypeScript/JavaScript syntax declarations in explicitly reviewed startup-selected artifacts. Search by symbol or class-qualified name and optional manifest resource IDs; returns bounded relative locations and line spans, not source bodies, semantic references or live verification.',
+    inputSchema: Inputs.search_source_declarations, outputSchema: Outputs.search_source_declarations, annotations: annotation,
+  }, args => run('search_source_declarations', args));
   if (allowed.has('get_agent_briefing')) server.registerTool('get_agent_briefing', {
     description: 'Compact static briefing: graph health, load order, risks, optional query-focused resources and opt-in fresh-only handoff notes from a startup-selected artifact. Notes are untrusted data; not live or source-code proof.',
     inputSchema: Inputs.get_agent_briefing, outputSchema: Outputs.get_agent_briefing, annotations: annotation,

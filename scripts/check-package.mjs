@@ -115,6 +115,12 @@ try {
     .replace("new URL('../examples/source-navigation/',import.meta.url)","new URL('./node_modules/simcontext/examples/source-navigation/',import.meta.url)")
     .replace("new URL('../examples/harbor-project.json',import.meta.url)","new URL('./node_modules/simcontext/examples/harbor-project.json',import.meta.url)");
   writeFileSync(join(installed,'source-navigation.test.mjs'),navigationSmoke);
+  const navMcpSmoke=readFileSync(join(root,'tests','mcp-source-navigation.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/source-navigation/',import.meta.url)","new URL('./node_modules/simcontext/examples/source-navigation/',import.meta.url)")
+    .replace("new URL('../examples/harbor-project.json',import.meta.url)","new URL('./node_modules/simcontext/examples/harbor-project.json',import.meta.url)");
+  writeFileSync(join(installed,'mcp-source-navigation.test.mjs'),navMcpSmoke);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit',tarball,'@modelcontextprotocol/client@2.6.0'],installed);
   assert.ok(!existsSync(join(installed,'node_modules','typescript')), 'Optional parser was unexpectedly installed.');
   // Verify the actionable missing-parser error on a valid captured inventory, not invalid placeholder input.
@@ -135,9 +141,32 @@ try {
   const searchWithoutParser=spawnSync(process.execPath,[installedCli,'--search-source',exampleManifest,invPath,idxPath,'HarborInventory.addItem'],{cwd:installed,encoding:'utf8',timeout:10000});
   assert.equal(searchWithoutParser.status,0,searchWithoutParser.stderr);
   assert.equal(JSON.parse(searchWithoutParser.stdout).matches[0].startLine,19);
-  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs','unity-reviewed.test.mjs','reviewed-handoff.test.mjs','mcp-handoff.test.mjs','context-evaluation.test.mjs','context-comparison.test.mjs','source-inventory.test.mjs','source-handoff.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  // Official MCP client against the installed package with no parser present.
+  const parserFreeMcp=join(installed,'parser-free-navigation.test.mjs');
+  writeFileSync(parserFreeMcp,`
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import {Outputs,TOOL_NAMES,countTokens} from 'simcontext';
+test('installed MCP navigation does not need the optional parser',async()=>{
+  const client=new Client({name:'installed-parser-free-navigation',version:'1.0.0'});
+  try{
+    await client.connect(new StdioClientTransport({command:process.execPath,args:${JSON.stringify([installedCli,'--manifest',exampleManifest,'--source-navigation',invPath,idxPath])}}));
+    assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),[...TOOL_NAMES,'search_source_declarations'].sort());
+    const found=await client.callTool({name:'search_source_declarations',arguments:{query:'HarborInventory.addItem',resourceIds:['inventory'],maxTokens:700}});
+    assert.equal(found.isError??false,false);
+    const data=Outputs.search_source_declarations.parse(found.structuredContent).data;
+    assert.equal(data.verifiedLive,false);
+    assert.equal(data.matches[0].startLine,19);
+    assert.equal(data.matches[0].endLine,24);
+    assert.equal(data.exactTokens,countTokens(JSON.stringify(data.matches)));
+  }finally{await client.close();}
+});
+`);
+  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs','unity-reviewed.test.mjs','reviewed-handoff.test.mjs','mcp-handoff.test.mjs','context-evaluation.test.mjs','context-comparison.test.mjs','source-inventory.test.mjs','source-handoff.test.mjs','parser-free-navigation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log('Optional parser absent: normal SDK/MCP suite passed; index command returned actionable refusal.');
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3'],installed);
-  execFileSync(process.execPath,['--test','source-navigation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }

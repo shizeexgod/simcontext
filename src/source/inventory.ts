@@ -3,19 +3,13 @@ import { constants, type BigIntStats } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
 import { join, resolve, parse as parsePath } from 'node:path';
 import { z } from 'zod';
-import { Manifest, ResourceId } from '../contracts/index.js';
+import { Manifest, ResourceId, ReviewedRelativePath } from '../contracts/index.js';
 import { manifestIdentity, MAX_MANIFEST_BYTES, type Snapshot } from '../project/manifest.js';
 
 const MAX_FILES=64, MAX_FILE_BYTES=1024*1024, MAX_TOTAL_BYTES=8*1024*1024;
 const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
 const Project=z.strictObject({id:ResourceId,example:z.boolean()});
-// Portable relative names only. Do not normalize aliases into another path.
-const RelativePath=z.string().min(1).max(240).refine(path=>
-  !/[\\:<>|"*?\u0000-\u001f\u007f]/.test(path) && !/\p{Cs}/u.test(path) &&
-  path.split('/').every(part=>part.length>0&&part.length<=128&&part!=='.'&&part!=='..'&&
-    !/[. ]$/.test(part)&&!/^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(?: *\.|$)/i.test(part)),
-  'Use a canonical reviewed relative path.');
-const FileChoice=z.strictObject({id:ResourceId,resourceId:ResourceId,path:RelativePath});
+const FileChoice=z.strictObject({id:ResourceId,resourceId:ResourceId,path:ReviewedRelativePath});
 const Reviewed=z.strictObject({
   sourceFilesVersion:z.literal(1),project:Project,snapshotId:hashId.optional(),
   files:z.array(FileChoice).min(1).max(MAX_FILES),

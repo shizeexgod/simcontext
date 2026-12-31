@@ -7,7 +7,7 @@ SimContext is a provider-neutral, local-first development context toolkit for si
 The current source provides:
 - A versioned **Project Context Manifest** (JSON Schema + Zod)
 - Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
-- A safe **read-only MCP gateway** with ten tools
+- A safe **read-only MCP gateway** with ten default tools and optional reviewed declaration search
 - CLI for validation, graph reports, and [snapshot comparisons](docs/snapshot-diff.md)
 - Two MCP adapter modes: synthetic demo and reviewed local-manifest snapshot, with explicit exporters and a [native Godot 4 example](examples/godot-native/README.md)
 - Adaptive Context Engine (`get_adaptive_context`) with token estimates and measurable savings
@@ -85,7 +85,7 @@ Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for
 
 ## Reviewed source navigation
 
-`--index-source` and `--search-source` locate named TypeScript/JavaScript declarations and line spans against explicitly reviewed source fingerprints. Install optional TypeScript 5.9.3 only for index capture; existing SDK/MCP operation does not require the parser. The static index is local-only, not a semantic call graph or live MCP filesystem tool. [Source navigation guide](docs/source-navigation.md).
+`--index-source` and `--search-source` locate named TypeScript/JavaScript declarations and line spans against explicitly reviewed source fingerprints. Install optional TypeScript 5.9.3 only for index capture; existing SDK/MCP operation does not require the parser. Select the complete inventory and index explicitly at startup to enable the optional `search_source_declarations` MCP tool. No live source reads or semantic call graph. [Source navigation guide](docs/source-navigation.md).
 
 ## Reviewed handoffs
 
