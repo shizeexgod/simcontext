@@ -13,7 +13,8 @@ function getEncoder() {
 /** Count tokens with the real cl100k_base tokenizer. */
 export function countTokens(text: string): number {
   if (!text) return 0;
-  return getEncoder().encode(text).length;
+  // Context and handoff notes are literal data, never special control tokens.
+  return getEncoder().encode(text, [], []).length;
 }
 
 /** Estimate tokens from byte length (fallback / comparison). ~4 chars per token. */

@@ -34,6 +34,19 @@ try {
     console.log(JSON.stringify(manifest, null, 2));
     // Missing/cyclic prerequisites remain visible.
     if (!analyzeGraph(manifest.resources).valid) process.exitCode = 2;
+  } else if ((args[0] === '--manifest' || args[0] === '--host-config') && args[1] &&
+    args[2] === '--handoff' && args[3] &&
+    (args.length === 4 || (args.length === 6 && args[4] === '--revision' && args[5]))) {
+    const manifestPath=resolve(args[1]), handoffPath=resolve(args[3]);
+    const snapshot=await loadManifest(manifestPath);
+    const handoff=parseHandoffJson(await readExplicitJson(handoffPath));
+    const adapter=new SnapshotAdapter(snapshot,'local-manifest',{handoff,...(args[5]?{sourceRevision:args[5]}:{})});
+    if(args[0]==='--manifest') {
+      serveStdio(()=>createServer(adapter));
+    } else {
+      const launchArgs=[fileURLToPath(import.meta.url),'--manifest',manifestPath,'--handoff',handoffPath,...(args[5]?['--revision',args[5]]:[])];
+      console.log(JSON.stringify({mcpServers:{simcontext:{command:process.execPath,args:launchArgs}}},null,2));
+    }
   } else if (args.length === 2 && args[0] === '--host-config' && args[1]) {
     // Validate exactly the selected startup manifest before emitting a local launch preview.
     // Do not read or write host settings; never construct a shell command.
@@ -73,7 +86,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --host-config <json> | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> | --check-handoff <manifest> <handoff.json> [sourceRevision] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>]] | --check-manifest <json> | --host-config <json> [--handoff <json> [--revision <sha>]] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> | --check-handoff <manifest> <handoff.json> [sourceRevision] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -81,7 +94,7 @@ try {
     console.error('SimContext: ' + error.message);
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
-  } else if (args[0] === '--capture-handoff' || args[0] === '--check-handoff') {
+  } else if (args[0] === '--capture-handoff' || args[0] === '--check-handoff' || ((args[0] === '--manifest' || args[0] === '--host-config') && args[2] === '--handoff')) {
     console.error('SimContext: cannot validate the selected handoff inputs. Use same-project snapshot metadata, valid reviewed note IDs/scopes, and an optional full hexadecimal commit marker.');
   } else if (args[0] === '--import-unity') {
     console.error('SimContext: cannot import the selected Unity metadata export. Use reviewed Unity export v1 (1–32 assets, at most ten direct dependencies each). No asset paths are opened.');

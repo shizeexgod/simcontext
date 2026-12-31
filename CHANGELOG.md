@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added opt-in fresh-only handoff note projection in `get_agent_briefing` when a local artifact is explicitly selected at startup; `--host-config` can preview the same launch. Resource/query relevance and exact UTF-8/`cl100k_base` budgets apply to complete notes. Existing briefing calls omit the new field; no tool can name a file, reload memory or act on note prose.
+
 - Added local reviewed handoff capture/check, with snapshot/project identity, resource prerequisite and documentation digests, optional declared exact source revision, and a fresh/stale/missing/unverified report. Summaries of non-fresh notes are withheld; no Git/filesystem discovery or MCP writes.
 
 - Added `--import-unity` reviewed metadata ingestion using stable GUID identities, navigation paths, direct dependency references and explicit limits. Verified with original Unity-format fixtures and installed MCP calls; Unity Editor collector remains pending. The graph output accepts all 320 possible missing edges of the existing bounded manifest.
