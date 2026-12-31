@@ -5,7 +5,7 @@ import { DemoAdapter } from '../adapters/demo.js';
 import { SnapshotAdapter } from '../adapters/snapshot.js';
 import { loadManifest, readExplicitJson } from '../project/manifest.js';
 import { captureHandoff, checkHandoff, parseHandoffJson } from '../handoff/reviewed.js';
-import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson } from '../context/evaluation.js';
+import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from '../context/evaluation.js';
 import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
 import { analyzeGraph } from '../project/graph.js';
@@ -19,6 +19,10 @@ const args = process.argv.slice(2);
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
+  } else if ((args.length===4 || (args.length===5 && args[4]==='--text')) && args[0]==='--compare-context' && args[1] && args[2] && args[3]) {
+    const report=compareContextEvaluations(await loadManifest(args[1]),await loadManifest(args[2]),parseContextEvaluationJson(await readExplicitJson(args[3])));
+    console.log(args[4]==='--text'?formatContextComparison(report):JSON.stringify(report,null,2));
+    if(!report.allPassed) process.exitCode=2;
   } else if ((args.length===3 || (args.length===4 && args[3]==='--text')) && args[0]==='--evaluate-context' && args[1] && args[2]) {
     const report=evaluateContext(await loadManifest(args[1]),parseContextEvaluationJson(await readExplicitJson(args[2])));
     console.log(args[3]==='--text'?formatContextEvaluation(report):JSON.stringify(report,null,2));
@@ -91,7 +95,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>]] | --check-manifest <json> | --evaluate-context <manifest> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>]] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> | --check-handoff <manifest> <handoff.json> [sourceRevision] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>]] | --check-manifest <json> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>]] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> | --check-handoff <manifest> <handoff.json> [sourceRevision] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -99,7 +103,7 @@ try {
     console.error('SimContext: ' + error.message);
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
-  } else if (args[0] === '--evaluate-context') {
+  } else if (args[0] === '--evaluate-context' || args[0] === '--compare-context') {
     console.error('SimContext: cannot validate the selected context evaluation inputs. Use a bounded same-project case suite with distinct reviewed expectations and valid budgets.');
   } else if (args[0] === '--capture-handoff' || args[0] === '--check-handoff' || ((args[0] === '--manifest' || args[0] === '--host-config') && args[2] === '--handoff')) {
     console.error('SimContext: cannot validate the selected handoff inputs. Use same-project snapshot metadata, valid reviewed note IDs/scopes, and an optional full hexadecimal commit marker.');

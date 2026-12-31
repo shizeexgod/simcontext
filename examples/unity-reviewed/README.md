@@ -14,7 +14,7 @@ node dist/cli/index.js --host-config reviewed-unity-context.json
 
 The import writes only to stdout. Shell redirection creates the chosen file; do not use an existing filename. Use a shell that writes UTF-8 (for example modern PowerShell, not legacy PowerShell 5.1 default UTF-16 redirection). Exit status: 0 means a schema-valid manifest and valid declared reference graph; 2 means missing/cyclic references (JSON is still emitted), 1 means unreadable or invalid input (no JSON output). The separate config check applies the operator-supplied policy. Use the normal [host setup](../../docs/host-setup.md) instructions.
 
-The Arena scene has direct references to the Player prefab and ArenaSpawner script; Player has a serialized reference to Movement. The MCP `inspect_resource` tool locates the reviewed relative asset path for each GUID, `analyze_impact` identifies downstream assets, and `get_adaptive_context` can select Movement for `Movement.cs`. These are asset references, **not** C# method-call edges, runtime object state or proof a build includes a resource.
+The original Arena and Training scene fixture excerpts have the same direct references to the Player prefab and ArenaSpawner script; Player has a serialized reference to Movement. The second scene deliberately competes at equal structural priority. The MCP `inspect_resource` tool locates the reviewed relative asset path for each GUID, `analyze_impact` identifies downstream assets, and `get_adaptive_context` can select Movement for `Movement.cs`. These are asset references, **not** C# method-call edges, runtime object state or proof a build includes a resource.
 
 ## Export contract
 
@@ -41,6 +41,6 @@ A real Unity Editor run, compilation, manual selection/preview, serialized impor
 
 ## Context efficiency acceptance
 
-The [reviewed context evaluation](../../docs/context-evaluation.md) includes fixture cases for Movement navigation and all of Arena's prerequisites. It tests the portable importer and existing adaptive selector, not a Unity Editor process.
+The [reviewed context evaluation](../../docs/context-evaluation.md) includes Movement navigation and an all-resources Arena completeness case. Four tighter paired cases (Arena versus Training in both lexical ranking modes) permit only one scene plus its three shared prerequisites and forbid the competing scene. Swapping the query without relabelling expected IDs fails those cases; this tests discrimination on the authored fixture, not semantic retrieval or a Unity Editor process.
 
 Use the same task and reviewed snapshot for a full-context baseline versus bounded context. Known answers: where Movement lives, which scene/prefab depends on it, and direct versus transitive dependencies. Score exact navigation/edge recall and false positives; measure equivalent projection bytes and tokens with the same tokenizer. Host evaluation separately records actual host/model version/settings, tool call count, input/output tokens if available and answer correctness for both paths. A smaller projection is not proof of better answers or lower host costs. Keep tests local and avoid credentials/private source.

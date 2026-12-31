@@ -40,3 +40,24 @@ JSON report includes:
 - Current whole-graph validity as information; each required root scope must be valid to pass. Use `--check-manifest` separately for whole-project graph and configuration validation.
 
 The existing `npm test` and installed-package smoke suite run the fixture acceptance and negative cases. For your own project, choose reviewed fixture(s), author independent case suites and call `--evaluate-context` from CI before approving context/index changes. Use the SDK `evaluateContext(snapshot, reviewedCases)` and `formatContextEvaluation(report)` for custom automation; they perform no I/O. This is an initial local known-answer gate, not a replacement for actual host/model comparisons and held-out developer-task correctness evaluation.
+
+## Compare two reviewed revisions
+
+`--compare-context` evaluates one baseline and one candidate manifest against **exactly the same reviewed suite**. Use it when an asset export or context manifest changes; it does not determine Git commits, read code or choose updated expectations automatically.
+
+```sh
+simcontext --compare-context baseline-context.json candidate-context.json reviewed-cases.json
+simcontext --compare-context baseline-context.json candidate-context.json reviewed-cases.json --text
+```
+
+Both manifests must match the suite project and example status. If the optional suite `snapshotId` is present, it must match **both**; omit the pin when comparing different snapshot identities. The report preserves each evaluated snapshot ID and the common suite digest.
+
+For every case the comparator retains baseline and candidate recall, issues, exclusions, required scope and exact projection metrics. Its transition is `passed`, `regressed` (previously passed, now failing), `recovered`, or `failing` (failed both times). Newly introduced issue codes, missing required IDs, selected forbidden IDs and new prerequisite-ground-truth drift are separately reported as new failure evidence even for an already-failing case. Exact signed byte/token deltas are candidate minus baseline for the same projection shape, including full-projection deltas. Size growth **within a passing budget** is not inherently a quality regression, and a smaller projection cannot excuse a failed answer.
+
+Exit 0 requires that every candidate case independently passes and no new failure evidence is present. An unchanged failing baseline/candidate pair still exits 2; a repaired passing candidate exits 0. Exit 1 means invalid/unreadable inputs or mismatch (no report); invalid CLI syntax exits 2 with usage. JSON stdout is suitable for CI; `--text` summarizes transitions and signed deltas. The API is `compareContextEvaluations(baseline, candidate, reviewedCases)` and `formatContextComparison(report)`.
+
+## Discriminative Unity fixture controls
+
+The original reviewed Unity fixture has five resources: two equally placed scene roots Arena and Training share three prerequisites (Player prefab, ArenaSpawner script, Movement script). The full-resource Arena case is intentionally a graph-completeness check, **not** proof of ranking relevance.
+
+For the paired checks, use `maxResources: 4` so only one scene and its full three-item closure can fit. For both keyword-overlap and TF-IDF-lite, an Arena query must retrieve Arena and the closure but exclude Training, while a Training query must retrieve Training and the same closure but exclude Arena. The reviewed labels come from the authored fixture paths and GUID references, not from observed ranking output. Tests swap only the query while keeping the original expectations, method and limits; each must fail root recall and the forbidden-selection check. An unrelated query also cannot pass both opposite expectations under this budget. These are deliberately small, reproducible lexical controls; they are not held-out real-project, interactive model, or host-token quality evidence.

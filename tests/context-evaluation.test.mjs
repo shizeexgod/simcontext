@@ -146,7 +146,7 @@ test('CLI JSON/text gates work on selected native Godot evidence and reviewed Un
     const text=run(['--evaluate-context',manifest,cases,'--text']);
     assert.equal(text.status,0,text.stderr);
     assert.equal(text.stdout.trim(),formatContextEvaluation(evaluateContext(unity,unityCases)));
-    assert.match(text.stdout,/2\/2 cases passed/);
+    assert.match(text.stdout,/6\/6 cases passed/);
     const native=run(['--evaluate-context',join(evaluations,'godot-native-context.json'),join(evaluations,'godot-cases.json')]);
     assert.equal(native.status,0,native.stderr);
     assert.deepEqual(JSON.parse(native.stdout),evaluateContext(godot,godotCases));

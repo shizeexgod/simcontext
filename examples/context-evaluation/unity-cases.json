@@ -31,12 +31,104 @@
         "excludedResources": [
           "unity-1a000000000000000000000000000001",
           "unity-2a000000000000000000000000000002",
-          "unity-3a000000000000000000000000000003"
+          "unity-3a000000000000000000000000000003",
+          "unity-5a000000000000000000000000000005"
         ]
       }
     },
     {
       "id": "arena-prerequisites",
+      "request": {
+        "query": "Arena.unity",
+        "language": "en",
+        "method": "tfidf-lite",
+        "maxResources": 5,
+        "maxDocs": 1,
+        "maxBytes": 2500
+      },
+      "maxProjectionTokens": 550,
+      "expected": {
+        "resources": [
+          "unity-1a000000000000000000000000000001"
+        ],
+        "prerequisites": [
+          "unity-2a000000000000000000000000000002",
+          "unity-3a000000000000000000000000000003",
+          "unity-4a000000000000000000000000000004"
+        ],
+        "documentation": [
+          {
+            "id": "unity-4a000000000000000000000000000004",
+            "language": "en"
+          }
+        ],
+        "excludedResources": []
+      }
+    },
+    {
+      "id": "arena-vs-competing-keywords",
+      "request": {
+        "query": "Arena.unity",
+        "language": "en",
+        "method": "keyword-overlap",
+        "maxResources": 4,
+        "maxDocs": 1,
+        "maxBytes": 2500
+      },
+      "maxProjectionTokens": 550,
+      "expected": {
+        "resources": [
+          "unity-1a000000000000000000000000000001"
+        ],
+        "prerequisites": [
+          "unity-2a000000000000000000000000000002",
+          "unity-3a000000000000000000000000000003",
+          "unity-4a000000000000000000000000000004"
+        ],
+        "documentation": [
+          {
+            "id": "unity-4a000000000000000000000000000004",
+            "language": "en"
+          }
+        ],
+        "excludedResources": [
+          "unity-5a000000000000000000000000000005"
+        ]
+      }
+    },
+    {
+      "id": "training-vs-competing-keywords",
+      "request": {
+        "query": "Training.unity",
+        "language": "en",
+        "method": "keyword-overlap",
+        "maxResources": 4,
+        "maxDocs": 1,
+        "maxBytes": 2500
+      },
+      "maxProjectionTokens": 550,
+      "expected": {
+        "resources": [
+          "unity-5a000000000000000000000000000005"
+        ],
+        "prerequisites": [
+          "unity-2a000000000000000000000000000002",
+          "unity-3a000000000000000000000000000003",
+          "unity-4a000000000000000000000000000004"
+        ],
+        "documentation": [
+          {
+            "id": "unity-4a000000000000000000000000000004",
+            "language": "en"
+          }
+        ],
+        "excludedResources": [
+          "unity-1a000000000000000000000000000001"
+        ]
+      }
+    },
+    {
+      "id": "arena-vs-competing-tfidf",
       "request": {
         "query": "Arena.unity",
         "language": "en",
@@ -61,7 +153,40 @@
             "language": "en"
           }
         ],
-        "excludedResources": []
+        "excludedResources": [
+          "unity-5a000000000000000000000000000005"
+        ]
+      }
+    },
+    {
+      "id": "training-vs-competing-tfidf",
+      "request": {
+        "query": "Training.unity",
+        "language": "en",
+        "method": "tfidf-lite",
+        "maxResources": 4,
+        "maxDocs": 1,
+        "maxBytes": 2500
+      },
+      "maxProjectionTokens": 550,
+      "expected": {
+        "resources": [
+          "unity-5a000000000000000000000000000005"
+        ],
+        "prerequisites": [
+          "unity-2a000000000000000000000000000002",
+          "unity-3a000000000000000000000000000003",
+          "unity-4a000000000000000000000000000004"
+        ],
+        "documentation": [
+          {
+            "id": "unity-4a000000000000000000000000000004",
+            "language": "en"
+          }
+        ],
+        "excludedResources": [
+          "unity-1a000000000000000000000000000001"
+        ]
       }
     }
   ]
