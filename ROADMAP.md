@@ -12,10 +12,15 @@
 - 0.9.0 — Colyseus-style exporter
 - 0.10.0 — Unity-style exporter; package check derived from pack listing
 
+- 0.11–0.12 — Resource impact helper and read-only MCP impact/briefing; Obsidian export
+- 0.13–0.15 — Obsidian graph, impact maps, agent briefing
+- Unreleased — Explicit export destinations, multilingual context with byte budget, native Godot static exporter example, same-project snapshot diff, local MCP host configuration preview
+
 ## Near-term
 
-- Impact analysis helper (which resources are affected by a change)
-- More measured ranking comparisons on varied queries
+- Verify the installed local launch in entitled interactive MCP hosts
+- Pilot reviewed exports on small, independent developer-owned projects
+- More measured ranking comparisons on varied, known-answer queries; distinguish project projection sizes from host tokens
 - Contribution examples and issue templates
 
 ## Later
