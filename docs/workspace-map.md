@@ -44,7 +44,7 @@ Start the reviewed workspace using exactly the same explicit plan and module/man
 node dist/cli/index.js --workspace examples/workspace-map/workspace.json core examples/workspace-map/core.json services examples/workspace-map/services.json client examples/workspace-map/client.json
 ```
 
-Replace `--workspace` with `--workspace-host-config` for the exact validated host launch command/argument preview, registered under `simcontext-workspace`. No host configuration is written. This is a distinct server/contract version `1.0.0`; the original demo and `--manifest` sessions, their 10 default tools and optional source declaration search remain unchanged. A workspace session advertises **only** these three read-only tools:
+Replace `--workspace` with `--workspace-host-config` for the exact validated host launch command/argument preview, registered under `simcontext-workspace`. No host configuration is written. This is a distinct server/contract version `1.0.0`; the original demo and `--manifest` sessions, their 10 default tools and optional source declaration search remain unchanged. A workspace session advertises these three read-only tools by default:
 
 | Tool | Required arguments | Result |
 |---|---|---|
@@ -68,4 +68,30 @@ Every successful result includes workspace ID/example status, exact canonical wo
 
 SDK users can call `createWorkspaceView(plan, selections)` and its `summary`, `search`, and `impact` methods with these exact request/response schemas; `createWorkspaceServer(view)` creates the separate MCP server. `WORKSPACE_TOOL_NAMES`, `WORKSPACE_CONTRACT_VERSION`, `WorkspaceInputs` and `WorkspaceOutputs` are distinct from the manifest-v1 contract.
 
-The initial map and separate MCP session support useful larger-than-v1 reviewed graph navigation. Studio visual graphs, source-index sharing across modules and richer workspace-level CI are separate future work; the default MCP manifest/tool bounds have not changed.
+## Optional reviewed declaration federation
+
+If selected modules also have complete reviewed [source inventory and TS/JS declaration index](source-navigation.md) artifacts, pass them explicitly after the module/manifest pairs. Repeat `--module-source <moduleId> <inventory.json> <index.json>` for each selected module that should permit declaration search (1–8 distinct known module IDs). Every pair must bind to that module's exact pinned manifest snapshot, project and resource IDs. Do not assume all modules have indexed source; only the selected subset is searchable.
+
+The authored workspace fixture includes separate local source selections under `examples/workspace-map/navigation/services` and `examples/workspace-map/navigation/client`. After building and explicitly installing the optional TypeScript parser for **capture only**, choose fresh local JSON output filenames and the canonical path of each reviewed source root:
+
+```sh
+node dist/cli/index.js --capture-source examples/workspace-map/services.json "$(cd examples/workspace-map/navigation/services && pwd -P)" examples/workspace-map/navigation/services/source-files.json > services-inventory.json
+node dist/cli/index.js --index-source examples/workspace-map/services.json "$(cd examples/workspace-map/navigation/services && pwd -P)" services-inventory.json > services-index.json
+node dist/cli/index.js --capture-source examples/workspace-map/client.json "$(cd examples/workspace-map/navigation/client && pwd -P)" examples/workspace-map/navigation/client/source-files.json > client-inventory.json
+node dist/cli/index.js --index-source examples/workspace-map/client.json "$(cd examples/workspace-map/navigation/client && pwd -P)" client-inventory.json > client-index.json
+node dist/cli/index.js --workspace examples/workspace-map/workspace.json core examples/workspace-map/core.json services examples/workspace-map/services.json client examples/workspace-map/client.json --module-source services services-inventory.json services-index.json --module-source client client-inventory.json client-index.json
+```
+
+On Windows supply the equivalent native canonical root (instead of POSIX shell substitution). Replace `--workspace` with `--workspace-host-config` to preview the exact validated launch including artifact selections. The server reads the precomputed inventory/index pairs locally once at startup, not their source files or parser. Wrong module, duplicate selection, mismatched project or snapshot, incomplete/invalid artifact refuses startup/preview. There is no auto-detection or live refresh.
+
+The fourth tool `search_workspace_declarations` is advertised only when at least one valid module pair is explicitly enabled. The three default workspace tools (and manifest-v1 capabilities) otherwise remain unchanged. Request example:
+
+```json
+{"query":"DockInventory.reserveItem","moduleIds":["client","services"],"maxRows":8,"maxBytes":4096,"maxTokens":700}
+```
+
+Optionally restrict to 1–8 distinct known module IDs and/or 1–8 distinct known **qualified** resource IDs (`resourceIds:["services/inventory"]`); both filters intersect. Unknown IDs refuse; a known unindexed module or resource is valid but has no searchable declarations. Result coverage includes the total selected workspace modules/resources, indexed modules/resources/files/declarations, a bounded binding record per indexed module (project, exact snapshot, inventory and index identities, parser version and counts), searched module IDs/indexed resource count, and explicitly requested unindexed qualified resource IDs. Thus zero matches in covered scope differs from zero covered resources. Each returned row contains module ID, qualified resource ID, local file/resource IDs, reviewed relative path within that module, symbol kind/name/class container/export modifier and inclusive 1-based line spans. The example returns client/inventory lines 6–8 and services/inventory lines 4–8, even though symbol and local identifiers are identical. Use your own reviewed module root/path mapping to locate a source file; no absolute source root or contents is provided by the tool.
+
+The same syntax ranking as local source search (Unicode NFC + lowercase, exact name/class-qualified name, prefix, substring) is used across **all** eligible declarations before applying the existing workspace row, byte and token budgets. Ties use module ID, local file ID and source line spans. There is no hidden per-module top-20 projection. Maximum complete reviewed set: 8 indexes × 256 declarations (2,048) and at most 512 selected files; exact matching count before global projection, no extrapolation to unindexed modules/files. Projection metrics cover the returned rows array, not fixed binding metadata, whole response, model input or cost. No path input, raw source bodies, imports or semantic references; `verifiedLive:false` remains explicit. A valid static pair may be old on disk; explicitly recapture and restart after reviewed changes.
+
+The SDK accepts a third `createWorkspaceView(plan, selections, [{moduleId,inventory,index},...])` argument and a `declarations(request)` method. `view.capabilities` identifies the actual workspace tool list. The installed package official stdio tests verify federated search with no TypeScript parser installed. Studio visuals, semantic navigation and richer workspace-level CI remain future work; the manifest-v1 MCP limits have not changed.

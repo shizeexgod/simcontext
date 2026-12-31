@@ -33,8 +33,8 @@ export { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJ
 export type { SourceNavigationIndex, SourceNavigationSearch } from './source/navigation.js';
 
 export { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView } from './project/workspace.js';
-export type { ReviewedWorkspacePlan, WorkspaceSelection, WorkspaceReport, WorkspaceImpactReport } from './project/workspace.js';
+export type { ReviewedWorkspacePlan, WorkspaceSelection, WorkspaceNavigationSelection, WorkspaceReport, WorkspaceImpactReport } from './project/workspace.js';
 
-export { WORKSPACE_CONTRACT_VERSION, WORKSPACE_TOOL_NAMES, WorkspaceInputs, WorkspaceOutputs } from './contracts/workspace.js';
+export { WORKSPACE_CONTRACT_VERSION, WORKSPACE_TOOL_NAMES, OPTIONAL_WORKSPACE_TOOL_NAMES, ALL_WORKSPACE_TOOL_NAMES, WorkspaceInputs, WorkspaceOutputs } from './contracts/workspace.js';
 export type { WorkspaceToolName, WorkspaceInput, WorkspaceOutput } from './contracts/workspace.js';
 export { createWorkspaceServer } from './mcp/workspace.js';

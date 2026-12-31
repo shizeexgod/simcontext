@@ -27,7 +27,7 @@ const required = [
   'dist/context/adaptive.js',
   'dist/context/ranking.js',
   'dist/inspector/generate.js',
-  'dist/project/diff.js', 'dist/project/diff.d.ts', 'docs/snapshot-diff.md', 'dist/project/workspace.js', 'dist/project/workspace.d.ts', 'dist/contracts/workspace.js', 'dist/contracts/workspace.d.ts', 'dist/mcp/workspace.js', 'dist/mcp/workspace.d.ts', 'docs/workspace-map.md', 'examples/workspace-map/workspace.json', 'examples/workspace-map/core.json', 'examples/workspace-map/services.json', 'examples/workspace-map/client.json',
+  'dist/project/diff.js', 'dist/project/diff.d.ts', 'docs/snapshot-diff.md', 'dist/project/workspace.js', 'dist/project/workspace.d.ts', 'dist/contracts/workspace.js', 'dist/contracts/workspace.d.ts', 'dist/mcp/workspace.js', 'dist/mcp/workspace.d.ts', 'docs/workspace-map.md', 'examples/workspace-map/workspace.json', 'examples/workspace-map/core.json', 'examples/workspace-map/services.json', 'examples/workspace-map/client.json', 'examples/workspace-map/navigation/client/source-files.json', 'examples/workspace-map/navigation/client/src/inventory.ts', 'examples/workspace-map/navigation/services/source-files.json', 'examples/workspace-map/navigation/services/src/inventory.ts',
 ];
 
 function runNpm(args, cwd = root, json = false) {
@@ -131,6 +131,11 @@ try {
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
   writeFileSync(join(installed,'mcp-workspace.test.mjs'),workspaceMcpSmoke);
+  const workspaceNavSmoke=readFileSync(join(root,'tests','mcp-workspace-navigation.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
+  writeFileSync(join(installed,'mcp-workspace-navigation.test.mjs'),workspaceNavSmoke);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit',tarball,'@modelcontextprotocol/client@2.6.0'],installed);
   assert.ok(!existsSync(join(installed,'node_modules','typescript')), 'Optional parser was unexpectedly installed.');
   // Verify the actionable missing-parser error on a valid captured inventory, not invalid placeholder input.
@@ -174,9 +179,42 @@ test('installed MCP navigation does not need the optional parser',async()=>{
   }finally{await client.close();}
 });
 `);
-  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs','unity-reviewed.test.mjs','reviewed-handoff.test.mjs','mcp-handoff.test.mjs','context-evaluation.test.mjs','context-comparison.test.mjs','source-inventory.test.mjs','source-handoff.test.mjs','parser-free-navigation.test.mjs','workspace-map.test.mjs','mcp-workspace.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  // Capture the two authored module indexes with the source checkout parser;
+  // the installed consumer gets only reviewed inventory/index JSON, with no TypeScript peer.
+  const workspaceRoot=join(installed,'node_modules','simcontext','examples','workspace-map');
+  const workspaceArgs=['--workspace',join(workspaceRoot,'workspace.json'),...['core','services','client'].flatMap(id=>[id,join(workspaceRoot,id+'.json')])];
+  for(const moduleId of ['services','client']){
+    const moduleRoot=realpathSync.native(join(workspaceRoot,'navigation',moduleId));
+    const manifest=join(workspaceRoot,moduleId+'.json'),invFile=join(installed,moduleId+'-source-inventory.json'),idxFile=join(installed,moduleId+'-source-index.json');
+    const captured=spawnSync(process.execPath,[installedCli,'--capture-source',manifest,moduleRoot,join(moduleRoot,'source-files.json')],{cwd:installed,encoding:'utf8',timeout:10000});
+    assert.equal(captured.status,0,captured.stderr);writeFileSync(invFile,captured.stdout);
+    const indexed=spawnSync(process.execPath,[join(root,'dist','cli','index.js'),'--index-source',manifest,moduleRoot,invFile],{cwd:installed,encoding:'utf8',timeout:10000});
+    assert.equal(indexed.status,0,indexed.stderr);writeFileSync(idxFile,indexed.stdout);
+    workspaceArgs.push('--module-source',moduleId,invFile,idxFile);
+  }
+  writeFileSync(join(installed,'parser-free-workspace-navigation.test.mjs'),`
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import {WorkspaceOutputs,WORKSPACE_TOOL_NAMES,countTokens} from 'simcontext';
+test('installed workspace MCP declaration federation needs no optional parser',async()=>{
+  const client=new Client({name:'installed-parser-free-workspace-navigation',version:'1.0.0'});
+  try{
+    await client.connect(new StdioClientTransport({command:process.execPath,args:${JSON.stringify([installedCli,...workspaceArgs])}}));
+    assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),[...WORKSPACE_TOOL_NAMES,'search_workspace_declarations'].sort());
+    const result=await client.callTool({name:'search_workspace_declarations',arguments:{query:'DockInventory.reserveItem'}});
+    assert.equal(result.isError??false,false);
+    const data=WorkspaceOutputs.search_workspace_declarations.parse(result.structuredContent);
+    assert.equal(data.verifiedLive,false);assert.equal(data.indexedModules,2);assert.equal(data.selectedModules,3);
+    assert.deepEqual(data.rows.map(r=>[r.qualifiedResourceId,r.startLine,r.endLine]),[['client/inventory',6,8],['services/inventory',4,8]]);
+    assert.equal(data.exactTokens,countTokens(JSON.stringify(data.rows)));
+  }finally{await client.close();}
+});
+`);
+  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs','unity-reviewed.test.mjs','reviewed-handoff.test.mjs','mcp-handoff.test.mjs','context-evaluation.test.mjs','context-comparison.test.mjs','source-inventory.test.mjs','source-handoff.test.mjs','parser-free-navigation.test.mjs','workspace-map.test.mjs','mcp-workspace.test.mjs','parser-free-workspace-navigation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log('Optional parser absent: normal SDK/MCP suite passed; index command returned actionable refusal.');
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3'],installed);
-  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }
