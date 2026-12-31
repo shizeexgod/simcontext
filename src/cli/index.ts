@@ -4,6 +4,7 @@ import { createServer } from '../mcp/server.js';
 import { DemoAdapter } from '../adapters/demo.js';
 import { SnapshotAdapter } from '../adapters/snapshot.js';
 import { loadManifest } from '../project/manifest.js';
+import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
 import { analyzeGraph } from '../project/graph.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
 import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
@@ -13,6 +14,10 @@ const args = process.argv.slice(2);
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
+  } else if (args.length === 3 && args[0] === '--diff' && args[1] && args[2]) {
+    const diff = compareSnapshots(await loadManifest(args[1]), await loadManifest(args[2]));
+    console.log(JSON.stringify(diff, null, 2));
+    if (!diff.graph.after.valid) process.exitCode = 2;
   } else if (args[1] && (
     (args.length === 2 && (args[0] === '--manifest' || args[0] === '--check-manifest')) ||
     ((args.length === 2 || (args.length === 3 && args[2])) && (args[0] === '--inspect' || args[0] === '--obsidian'))
@@ -46,11 +51,13 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
-  if (error instanceof ObsidianDestinationError) {
+  if (error instanceof SnapshotComparisonError) {
+    console.error('SimContext: ' + error.message);
+  } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
   } else if (args[0] === '--inspect' && (error as NodeJS.ErrnoException).code === 'EEXIST') {
     console.error('SimContext: inspector output already exists. Choose a new filename.');

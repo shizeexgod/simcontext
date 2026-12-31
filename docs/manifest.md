@@ -3,7 +3,7 @@ A manifest is a small UTF-8 JSON file chosen explicitly by the user at startup. 
 
 Fields:
 - `manifestVersion: 1`; `project` with stable lowercase ID, name, SDK version, and `example` (true for fixtures, false for a genuinely reviewed project export).
-- `resources`: up to 32 unique IDs, supported kinds, descriptions (200 chars), versions, and up to eight dependency IDs per resource. Missing/cyclic deps remain visible for diagnosis rather than being silently dropped. A duplicate *resource ID* is rejected as an ambiguous structure.
+- `resources`: up to 32 unique IDs, supported kinds, descriptions (200 chars), versions, and up to ten dependency IDs per resource. Missing/cyclic deps remain visible for diagnosis rather than being silently dropped. A duplicate *resource ID* is rejected as an ambiguous structure.
 - `documentation`: up to 64 intentionally approved excerpts; title, language, unique ID within each language, max 800 chars per excerpt. No path or URL is fetched. NFC search preserves meaningful accents. Language must be selected explicitly; no automatic translation or linear guessing.
 - `config`: optional-within-object project name, tickRate, maxPlayers and selected resource IDs. Validation checks the declared project policy and dependency selection, not runtime limits.
 - `policy`: operator-selected inclusive integer min/max per numeric config field. The sample ranges do not claim any actual game engine's limits.
