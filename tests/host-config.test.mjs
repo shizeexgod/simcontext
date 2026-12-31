@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
-import {mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
+import {mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {isAbsolute, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -14,7 +14,7 @@ const exporter = fileURLToPath(new URL('../examples/node-multiplayer/export-mani
 const run = (args, cwd) => spawnSync(process.execPath,args,{cwd,encoding:'utf8',timeout:10000});
 
 test('generated host configuration launches the reviewed Node example via actual MCP stdio', {timeout:30000}, async () => {
-  const dir = mkdtempSync(join(tmpdir(),'simcontext-host-'));
+  const dir = realpathSync(mkdtempSync(join(tmpdir(),'simcontext-host-')));
   const client = new Client({name:'simcontext-host-preview-test',version:'1.0.0'});
   try {
     const exampleDir = join(dir,'project with spaces Việt');
