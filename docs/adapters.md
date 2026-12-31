@@ -70,3 +70,14 @@ node dist/cli/index.js --inspect /tmp/godot-context.json
 ```
 
 The exporter emits an explicit list (core → inventory → quests, player → hud). It does not open Godot or scan `res://`.
+
+## Concrete example: colyseus-style
+
+See `examples/colyseus-style/`.
+
+```sh
+node examples/colyseus-style/export-manifest.mjs /tmp/colyseus-context.json
+node dist/cli/index.js --check-manifest /tmp/colyseus-context.json
+```
+
+Maps lobby / auth / game / state / client. Explicit registry only.
