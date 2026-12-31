@@ -1,6 +1,6 @@
 # Reviewed modular workspace map
 
-A project can be too large for one bounded manifest v1. SimContext's local workspace map composes independent reviewed module snapshots without flattening them into a bigger MCP manifest, discovering repositories or changing the existing 32-resource manifest contract. It is a **local CLI/SDK workflow**, not an expanded MCP capability.
+A project can be too large for one bounded manifest v1. SimContext's local workspace map composes independent reviewed module snapshots without flattening them into a bigger MCP manifest, discovering repositories or changing the existing 32-resource manifest contract. It is a local CLI/SDK workflow and a separate explicit read-only workspace MCP session, not an expanded manifest-v1 capability.
 
 ## Example: 46 resources across three modules
 
@@ -36,4 +36,36 @@ SDK calls: `parseWorkspacePlanJson(bytes)`, `checkWorkspacePlan(plan, [{moduleId
 - Deterministic ordering is independent of plan module/selection and link order; the plan identity hashes its canonical sorted metadata and exact declared snapshot pins, retaining duplicate edges for diagnosis. Snapshot identity and plan identity are consistency evidence, not signatures, repository ownership or Git verification. `verifiedLive:false` is explicit. Reports cover only selected exports plus explicitly approved cross-links.
 - CLI exits 0 on valid selected graph, 2 on invalid graph with diagnostics (impact null), 1 on invalid/unreadable inputs, mismatched pin, unsupported size or unknown queried qualified ID. No code/source changes, manifest writes or live calls.
 
-The initial map supports cross-module review for useful larger-than-v1 projects. Scoped workspace MCP routing, Studio visual graphs, source-index sharing across modules and richer workspace-level CI are separate future work; the default MCP manifest/tool bounds have not changed.
+## Separate workspace MCP session
+
+Start the reviewed workspace using exactly the same explicit plan and module/manifest pairs:
+
+```sh
+node dist/cli/index.js --workspace examples/workspace-map/workspace.json core examples/workspace-map/core.json services examples/workspace-map/services.json client examples/workspace-map/client.json
+```
+
+Replace `--workspace` with `--workspace-host-config` for the exact validated host launch command/argument preview, registered under `simcontext-workspace`. No host configuration is written. This is a distinct server/contract version `1.0.0`; the original demo and `--manifest` sessions, their 10 default tools and optional source declaration search remain unchanged. A workspace session advertises **only** these three read-only tools:
+
+| Tool | Required arguments | Result |
+|---|---|---|
+| `get_workspace_summary` | none | Exact selected coverage and graph health totals (including missing/duplicate/cycle/missing consumer counts, loadable/blocked resources), budgeted module snapshot pins. |
+| `search_workspace_resources` | `query` | Qualified/local resource ID matches, optional `moduleIds` (1–8 distinct known module IDs), ID/kind/blocked metadata only. |
+| `analyze_workspace_impact` | `resourceId` (exact qualified module/resource) | Exact direct/transitive prerequisite/dependent counts and budgeted relation rows, or `impact:null` with graph health when the selected graph is invalid. |
+
+All three accept `maxRows` (1–32, default 12), `maxBytes` (128–8192, default 4096), and `maxTokens` (32–2048, default 700). Search query is trimmed, 1–97 characters, restricted to ASCII letters/numbers/underscore/hyphen/slash, and case-insensitive; rank exact qualified/local ID, prefix, then substring, with qualified IDs as deterministic tie-breaker. Impact prioritizes direct prerequisite and direct dependent rows, then transitive prerequisite and dependent rows. Rows are sorted within each relation. Over-limit whole rows are skipped; no row is truncated. `matchedRows`, `returnedRows` and `truncated` describe the selected projection. `projectedBytes` and `exactTokens` measure the same compact JSON rows array, not the whole response or host/model tokens. If an invalid graph yields `impact:null`, no impact projection was computed; graph health totals remain available. For detailed diagnostics use the local check command.
+
+Example requests:
+
+```json
+{"query":"inventory","moduleIds":["services"],"maxRows":4,"maxBytes":2048,"maxTokens":250}
+```
+
+```json
+{"resourceId":"core/storage","maxRows":8,"maxBytes":2048,"maxTokens":300}
+```
+
+Every successful result includes workspace ID/example status, exact canonical workspace plan identity, selected module/resource counts, graph validity and `verifiedLive:false`. Summary rows give module project IDs and snapshot pins. The server loads and validates the explicitly chosen plan and manifests once before serving, and keeps only the composed static graph and module provenance. It does not re-read files, discover projects, expose source text/descriptions/paths, use any parser or run live operations. Changed artifacts require a reviewed restart. Malformed, missing, mismatched or over-limit plan/manifest selections fail before server or preview; structurally valid but invalid dependency graphs may be inspected and cannot produce impact results. The official stdio client and installed package (without optional TypeScript parser) have been tested.
+
+SDK users can call `createWorkspaceView(plan, selections)` and its `summary`, `search`, and `impact` methods with these exact request/response schemas; `createWorkspaceServer(view)` creates the separate MCP server. `WORKSPACE_TOOL_NAMES`, `WORKSPACE_CONTRACT_VERSION`, `WorkspaceInputs` and `WorkspaceOutputs` are distinct from the manifest-v1 contract.
+
+The initial map and separate MCP session support useful larger-than-v1 reviewed graph navigation. Studio visual graphs, source-index sharing across modules and richer workspace-level CI are separate future work; the default MCP manifest/tool bounds have not changed.

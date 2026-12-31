@@ -43,3 +43,5 @@ On failure the tool returns `isError: true` and a JSON object with `error.code` 
 ## Optional source declaration search
 
 Only advertised when the complete reviewed source inventory and matching static declaration index are explicitly selected at startup. The default ten-tool list is unchanged. Exact name/class-qualified name, prefix and substring ranking, optional 1–8 known resource IDs. Whole matches fit all requested caps (1–20 results, 128–8192 compact array bytes, 32–2048 tokens). The output measures the array only, includes static binding IDs, and records `verifiedLive:false`. No file path input, raw code, source reads, compiler or runtime connection. See [source navigation](source-navigation.md#optional-mcp-declaration-navigation).
+
+For the separate reviewed workspace server (not the manifest-v1 tool list), see [workspace MCP session](workspace-map.md#separate-workspace-mcp-session).

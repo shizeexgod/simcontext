@@ -32,5 +32,9 @@ export type { SourceInventory, SourceInventoryCheck } from './source/inventory.j
 export { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError } from './source/navigation.js';
 export type { SourceNavigationIndex, SourceNavigationSearch } from './source/navigation.js';
 
-export { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson } from './project/workspace.js';
+export { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView } from './project/workspace.js';
 export type { ReviewedWorkspacePlan, WorkspaceSelection, WorkspaceReport, WorkspaceImpactReport } from './project/workspace.js';
+
+export { WORKSPACE_CONTRACT_VERSION, WORKSPACE_TOOL_NAMES, WorkspaceInputs, WorkspaceOutputs } from './contracts/workspace.js';
+export type { WorkspaceToolName, WorkspaceInput, WorkspaceOutput } from './contracts/workspace.js';
+export { createWorkspaceServer } from './mcp/workspace.js';

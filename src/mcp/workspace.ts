@@ -1,0 +1,35 @@
+import { McpServer } from '@modelcontextprotocol/server';
+import { WORKSPACE_CONTRACT_VERSION, WorkspaceInputs, WorkspaceOutputs, type WorkspaceToolName, type WorkspaceOutput } from '../contracts/workspace.js';
+import type { createWorkspaceView } from '../project/workspace.js';
+
+const annotations={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false} as const;
+/** Separate reviewed workspace session, never a flattened manifest-v1 adapter. */
+export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView>){
+  const server=new McpServer({name:'simcontext-workspace',version:WORKSPACE_CONTRACT_VERSION},{
+    instructions:'Read-only reviewed modular graph. Use qualified module/resource IDs, never paths. Only startup-selected static snapshots are represented; no live or semantic code access. Impact is withheld on invalid selected graphs.',
+  });
+  function response<N extends WorkspaceToolName>(name:N,operation:()=>WorkspaceOutput<N>){
+    try{
+      const parsed=WorkspaceOutputs[name].parse(operation());
+      const serialized=JSON.stringify(parsed);
+      if(Buffer.byteLength(serialized,'utf8')>65_536)throw new Error('Workspace response limit.');
+      return {content:[{type:'text' as const,text:serialized}],structuredContent:parsed};
+    }catch{
+      return {content:[{type:'text' as const,text:JSON.stringify({source:'reviewed-workspace',contractVersion:WORKSPACE_CONTRACT_VERSION,
+        error:{code:'invalid_input',message:'Requested reviewed workspace data is unavailable. Use known module or qualified resource IDs.'}})}],isError:true as const};
+    }
+  }
+  server.registerTool('get_workspace_summary',{
+    description:'Report exact selected module and resource counts, graph health and bounded module snapshot pins from the reviewed workspace. Not live data.',
+    inputSchema:WorkspaceInputs.get_workspace_summary,outputSchema:WorkspaceOutputs.get_workspace_summary,annotations,
+  },args=>response('get_workspace_summary',()=>view.summary(args)));
+  server.registerTool('search_workspace_resources',{
+    description:'Search selected qualified or local resource IDs, optionally within known modules. Return static bounded ID metadata only; no code, paths or live access.',
+    inputSchema:WorkspaceInputs.search_workspace_resources,outputSchema:WorkspaceOutputs.search_workspace_resources,annotations,
+  },args=>response('search_workspace_resources',()=>view.search(args)));
+  server.registerTool('analyze_workspace_impact',{
+    description:'Find direct and transitive prerequisites and dependents for a known qualified module/resource ID in the reviewed workspace. Exact category totals and bounded rows; impact null when the selected graph is invalid.',
+    inputSchema:WorkspaceInputs.analyze_workspace_impact,outputSchema:WorkspaceOutputs.analyze_workspace_impact,annotations,
+  },args=>response('analyze_workspace_impact',()=>view.impact(args)));
+  return server;
+}

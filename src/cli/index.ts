@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { createWorkspaceServer } from '../mcp/workspace.js';
 import { createServer } from '../mcp/server.js';
 import { DemoAdapter } from '../adapters/demo.js';
 import { SnapshotAdapter } from '../adapters/snapshot.js';
@@ -10,7 +11,7 @@ import { captureHandoff, checkHandoff, parseHandoffJson } from '../handoff/revie
 import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from '../context/evaluation.js';
 import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
-import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, type WorkspaceSelection, type ReviewedWorkspacePlan } from '../project/workspace.js';
+import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView, type WorkspaceSelection, type ReviewedWorkspacePlan } from '../project/workspace.js';
 import { analyzeGraph } from '../project/graph.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
 import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
@@ -52,6 +53,16 @@ async function workspaceSelections(tail:string[],plan:ReviewedWorkspacePlan):Pro
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
+  } else if ((args[0]==='--workspace'||args[0]==='--workspace-host-config')&&args[1]&&args.length>=6) {
+    const planPath=resolve(args[1]),plan=parseWorkspacePlanJson(await readExplicitJson(planPath));
+    const tail=args.slice(2),selections=await workspaceSelections(tail,plan);
+    const view=createWorkspaceView(plan,selections);
+    if(args[0]==='--workspace')serveStdio(()=>createWorkspaceServer(view));
+    else {
+      const pairs=tail.map((value,i)=>i%2===0?value:resolve(value));
+      const launchArgs=[fileURLToPath(import.meta.url),'--workspace',planPath,...pairs];
+      console.log(JSON.stringify({mcpServers:{'simcontext-workspace':{command:process.execPath,args:launchArgs}}},null,2));
+    }
   } else if (args[0]==='--check-workspace' && args[1]) {
     const plan=parseWorkspacePlanJson(await readExplicitJson(args[1]));
     const report=checkWorkspacePlan(plan,await workspaceSelections(args.slice(2),plan));
@@ -165,7 +176,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --workspace <plan.json> <module-id> <manifest.json> ... | --workspace-host-config <plan.json> <module-id> <manifest.json> ... | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -173,7 +184,7 @@ try {
     console.error('SimContext: ' + error.message);
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
-  } else if(args[0]==='--check-workspace'||args[0]==='--workspace-impact'){
+  } else if(args[0]==='--check-workspace'||args[0]==='--workspace-impact'||args[0]==='--workspace'||args[0]==='--workspace-host-config'){
     console.error('SimContext: invalid reviewed workspace inputs. Select complete explicit pinned module/manifest pairs with matching project, snapshot and example status; use a present qualified module/resource ID for impact.');
   } else if(error instanceof SourceParserUnavailableError) {
     console.error('SimContext: '+error.message);
