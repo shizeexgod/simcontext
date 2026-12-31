@@ -1,6 +1,15 @@
 # Changelog
 
+## 0.12.0 — 2026-12-31
+
+- New read-only MCP tools: `analyze_impact` and `get_agent_briefing`.
+- Agent briefing returns graph health, load order, risks, and optional query-focused resources with exact token count.
+- Obsidian export: `simcontext --obsidian <manifest> [outDir]` writes a vault with wikilinked resource notes.
+- Contract version 0.4.0.
+- 35 tests green.
+
 ## 0.11.0 — 2026-12-31
+
 
 - Impact analysis: `analyzeImpact(resources, changedId)` returns direct and transitive dependents.
 - Exported from the package. Documented in `docs/impact.md`.

@@ -1,6 +1,7 @@
 import { AdapterError, CONTRACT_VERSION, Inputs, Outputs, TOOL_NAMES, Manifest } from '../contracts/index.js';
 import type {DevelopmentAdapter, ProjectConfig, ProjectManifest, SourceMode, Input, Output, ToolName} from '../contracts/index.js';
 import { analyzeGraph } from '../project/graph.js';
+import { analyzeImpact } from '../project/impact.js';
 import { selectAdaptiveContext } from '../context/adaptive.js';
 import {manifestIdentity} from '../project/manifest.js';
 import type { Snapshot } from '../project/manifest.js';
@@ -73,6 +74,42 @@ export class SnapshotAdapter implements DevelopmentAdapter {
           maxDocs: input.maxDocs,
           ...(input.method ? { method: input.method } : {}),
         });
+        break;
+      }
+      case 'analyze_impact': {
+        const input = parsed as Input<'analyze_impact'>;
+        const impact = analyzeImpact(m.resources, input.resourceId);
+        if (!m.resources.some(r => r.id === input.resourceId)) throw new AdapterError('not_available', 'Unknown resource ID.');
+        data = impact;
+        break;
+      }
+      case 'get_agent_briefing': {
+        const input = parsed as Input<'get_agent_briefing'>;
+        const graph = analyzeGraph(m.resources);
+        const risks: string[] = [];
+        if (graph.cycles.length) risks.push(`${graph.cycles.length} dependency cycle(s).`);
+        if (graph.missing.length) risks.push(`${graph.missing.length} missing dependency reference(s).`);
+        if (!graph.valid) risks.push('Resource graph is not valid.');
+        if (!risks.length) risks.push('No graph issues in this static snapshot.');
+        let suggested: string[] = graph.loadOrder.slice(0, 6);
+        let exactTokens: number | undefined;
+        if (input.query) {
+          const adaptive = selectAdaptiveContext(m, { query: input.query, maxResources: 6, maxDocs: 3, method: input.method });
+          suggested = adaptive.selectedResources;
+          exactTokens = adaptive.exactTokens;
+        }
+        data = {
+          projectName: m.project.name,
+          resourceCount: m.resources.length,
+          graphValid: graph.valid,
+          loadOrder: graph.loadOrder,
+          cycles: graph.cycles.length,
+          missing: graph.missing.length,
+          topRisks: risks.slice(0, 8),
+          suggestedResources: suggested,
+          ...(exactTokens !== undefined ? { exactTokens } : {}),
+          note: 'Static snapshot briefing. Not a live server. Use analyze_impact before changing a resource.',
+        };
         break;
       }
       case 'get_diagnostics': {

@@ -6,13 +6,14 @@ import { SnapshotAdapter } from '../adapters/snapshot.js';
 import { loadManifest } from '../project/manifest.js';
 import { analyzeGraph } from '../project/graph.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
+import { exportObsidianVault } from '../obsidian/export.js';
 import { writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
-  } else if (args.length === 2 && (args[0] === '--manifest' || args[0] === '--check-manifest' || args[0] === '--inspect') && args[1]) {
+  } else if (args.length === 2 && (args[0] === '--manifest' || args[0] === '--check-manifest' || args[0] === '--inspect' || args[0] === '--obsidian') && args[1]) {
     const snap = await loadManifest(args[1]);
     const adapter = new SnapshotAdapter(snap);
     if (args[0] === '--manifest') {
@@ -36,9 +37,13 @@ try {
       const out = args[2] ?? 'inspector.html';
       writeFileSync(out, html, 'utf8');
       console.log(`Wrote ${out} (${graph.resourceCount} resources, valid=${graph.valid})`);
+    } else if (args[0] === '--obsidian') {
+      const out = args[2] ?? 'obsidian-vault';
+      const result = exportObsidianVault(snap.manifest, out);
+      console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --inspect <json> [out.html]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch {

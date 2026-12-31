@@ -68,8 +68,16 @@ export function createServer(adapter: DevelopmentAdapter = new DemoAdapter()) {
     inputSchema:Inputs.analyze_resource_graph,outputSchema:Outputs.analyze_resource_graph,annotations:annotation,
   },args=>run('analyze_resource_graph',args));
   if (allowed.has('get_adaptive_context')) server.registerTool('get_adaptive_context', {
-    description: 'Return a size-bounded relevant subset of resources and documentation for a query. Keyword-overlap selection with measured savings. Not a live search.',
+    description: 'Return a size-bounded relevant subset of resources and documentation for a query. Supports keyword-overlap and tfidf-lite. Returns exact token counts.',
     inputSchema: Inputs.get_adaptive_context, outputSchema: Outputs.get_adaptive_context, annotations: annotation,
   }, args => run('get_adaptive_context', args));
+  if (allowed.has('analyze_impact')) server.registerTool('analyze_impact', {
+    description: 'Return resources affected if the given resource changes (direct and transitive dependents). Read-only.',
+    inputSchema: Inputs.analyze_impact, outputSchema: Outputs.analyze_impact, annotations: annotation,
+  }, args => run('analyze_impact', args));
+  if (allowed.has('get_agent_briefing')) server.registerTool('get_agent_briefing', {
+    description: 'Compact static briefing for an agent: graph health, load order, risks, and optional query-focused resources. Not live.',
+    inputSchema: Inputs.get_agent_briefing, outputSchema: Outputs.get_agent_briefing, annotations: annotation,
+  }, args => run('get_agent_briefing', args));
   return server;
 }

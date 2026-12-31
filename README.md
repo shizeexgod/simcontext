@@ -4,7 +4,7 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It works with Claude Code, Codex, Grok, Gemini, Cursor, or any MCP-compatible client. No proprietary engine, no paid cloud, no LLM of its own.
 
-The current release (0.6.0) provides:
+The current release (0.12.0) provides:
 - A versioned **Project Context Manifest** (JSON Schema + Zod)
 - Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
 - A safe **read-only MCP gateway** with seven tools
@@ -62,6 +62,18 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 ## Exporter example
 
 `examples/node-multiplayer/` contains a small explicit exporter. Run it, then point the CLI or MCP server at the generated JSON. See [docs/adapters.md](docs/adapters.md).
+
+## Obsidian
+
+```sh
+node dist/cli/index.js --obsidian examples/harbor-project.json ./vault
+```
+
+Opens as a normal Obsidian vault: one note per resource, wikilinks for dependencies. See [docs/obsidian.md](docs/obsidian.md).
+
+## Agent briefing
+
+MCP tool `get_agent_briefing` returns a compact static summary (graph health, risks, suggested resources). `analyze_impact` shows what a change would affect. Both are read-only.
 
 ## Status
 

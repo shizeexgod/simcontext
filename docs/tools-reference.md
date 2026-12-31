@@ -1,4 +1,4 @@
-# Tool reference (contract v0.3.0)
+# Tool reference (contract v0.4.0)
 
 All tools are read-only. Results include provenance: `source`, `example`, `contractVersion`, `snapshotId`.
 
@@ -11,6 +11,8 @@ All tools are read-only. Results include provenance: `source`, `example`, `contr
 | analyze_resource_graph | {} | Missing/duplicate deps, cycles, partial load order |
 | get_dev_status | {} | Always static; `live: false` |
 | get_diagnostics | { level?, limit? } | Derived static diagnostics |
+| analyze_impact | { resourceId } | Direct and transitive dependents if this resource changes |
+| get_agent_briefing | { query?, method? } | Compact static briefing: graph health, risks, suggested resources |
 | get_adaptive_context | { query, language?, maxResources?, maxDocs?, method? } | Size-bounded relevant subset. `method`: `keyword-overlap` (default) or `tfidf-lite`. Returns exact `cl100k_base` token counts. |
 
 ## get_adaptive_context details

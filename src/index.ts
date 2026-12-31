@@ -14,3 +14,4 @@ export { scoreKeyword, scoreTfidf, buildIdf, rankResources } from './context/ran
 export type { RankingMethod } from './context/ranking.js';
 export { analyzeImpact } from './project/impact.js';
 export type { ImpactResult } from './project/impact.js';
+export { exportObsidianVault } from './obsidian/export.js';

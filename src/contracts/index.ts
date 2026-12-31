@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
-export const CONTRACT_VERSION = '0.3.0' as const;
+export const CONTRACT_VERSION = '0.4.0' as const;
 export const MANIFEST_VERSION = 1 as const;
 export const TOOL_NAMES = [
   'get_project_info', 'search_sdk_docs', 'inspect_resource',
-  'validate_project_config', 'get_dev_status', 'get_diagnostics', 'analyze_resource_graph', 'get_adaptive_context',
+  'validate_project_config', 'get_dev_status', 'get_diagnostics', 'analyze_resource_graph', 'get_adaptive_context', 'analyze_impact', 'get_agent_briefing',
 ] as const;
 export type ToolName = typeof TOOL_NAMES[number];
 export const SOURCE_MODES = ['synthetic-demo','local-manifest'] as const;
@@ -22,7 +22,7 @@ export const Config = z.strictObject({
 });
 export const Resource = z.strictObject({
   id: ResourceId, kind: z.enum(['server-script','client-ui','shared','asset','configuration','service']),
-  version: safeText(32), dependencies: z.array(ResourceId).max(8), description: safeText(200),
+  version: safeText(32), dependencies: z.array(ResourceId).max(10), description: safeText(200),
 });
 export const Documentation = z.strictObject({
   id: ResourceId, language: Language, title: safeText(100), excerpt: safeText(800),
@@ -65,6 +65,11 @@ export const Inputs = {
     maxDocs:z.number().int().min(1).max(12).default(6),
     method:z.enum(['keyword-overlap','tfidf-lite']).default('keyword-overlap'),
   }),
+  analyze_impact:z.strictObject({ resourceId: ResourceId }),
+  get_agent_briefing:z.strictObject({
+    query:z.string().trim().min(1).max(256).optional(),
+    method:z.enum(['keyword-overlap','tfidf-lite']).default('keyword-overlap'),
+  }),
 } as const;
 
 export const GraphResult = z.strictObject({
@@ -82,7 +87,7 @@ function result<T extends z.ZodType>(data:T) {
     snapshotId:z.string().regex(/^sha256:[a-f0-9]{64}$/),data});
 }
 export const Outputs = {
-  get_project_info:result(z.strictObject({id:ResourceId,name:safeText(100),sdkVersion:safeText(32),capabilities:z.array(z.enum(TOOL_NAMES)).max(8),resources:z.array(Resource).max(32)})),
+  get_project_info:result(z.strictObject({id:ResourceId,name:safeText(100),sdkVersion:safeText(32),capabilities:z.array(z.enum(TOOL_NAMES)).max(10),resources:z.array(Resource).max(32)})),
   search_sdk_docs:result(z.strictObject({language:Language,matches:z.array(Documentation).max(10)})),
   inspect_resource:result(Resource),
   validate_project_config:result(z.strictObject({schema:z.literal('project-config/v1'),valid:z.boolean(),issues:z.array(issue).max(40)})),
@@ -106,6 +111,24 @@ export const Outputs = {
     savingsRatio:z.number(),
     tokenMethod:z.literal('cl100k_base'),
     provenance:z.strictObject({ method:z.string().max(64), queryTokens:z.array(z.string()).max(64) }),
+  })),
+  analyze_impact:result(z.strictObject({
+    changed:ResourceId,
+    directlyAffected:z.array(ResourceId).max(32),
+    transitivelyAffected:z.array(ResourceId).max(32),
+    allAffected:z.array(ResourceId).max(32),
+  })),
+  get_agent_briefing:result(z.strictObject({
+    projectName:safeText(100),
+    resourceCount:z.number().int(),
+    graphValid:z.boolean(),
+    loadOrder:z.array(ResourceId).max(32),
+    cycles:z.number().int(),
+    missing:z.number().int(),
+    topRisks:z.array(safeText(200)).max(8),
+    suggestedResources:z.array(ResourceId).max(16),
+    exactTokens:z.number().int().optional(),
+    note:safeText(300),
   })),
 } as const;
 export type Input<N extends ToolName> = z.output<typeof Inputs[N]>;
