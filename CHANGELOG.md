@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added local reviewed handoff capture/check, with snapshot/project identity, resource prerequisite and documentation digests, optional declared exact source revision, and a fresh/stale/missing/unverified report. Summaries of non-fresh notes are withheld; no Git/filesystem discovery or MCP writes.
+
 - Added `--import-unity` reviewed metadata ingestion using stable GUID identities, navigation paths, direct dependency references and explicit limits. Verified with original Unity-format fixtures and installed MCP calls; Unity Editor collector remains pending. The graph output accepts all 320 possible missing edges of the existing bounded manifest.
 
 - Added a non-mutating `--host-config <manifest>` preview with absolute stdio launch arguments and an official MCP client test of the actual exported Node example in a separate directory.

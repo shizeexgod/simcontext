@@ -14,7 +14,7 @@
 
 - 0.11–0.12 — Resource impact helper and read-only MCP impact/briefing; Obsidian export
 - 0.13–0.15 — Obsidian graph, impact maps, agent briefing
-- Unreleased — Explicit export destinations, multilingual context with byte budget, native Godot static exporter example, same-project snapshot diff, local MCP host configuration preview, Unity reviewed GUID metadata importer
+- Unreleased — Explicit export destinations, multilingual context with byte budget, native Godot static exporter example, same-project snapshot diff, local MCP host configuration preview, Unity reviewed GUID metadata importer, scoped reviewed handoff freshness
 
 ## Near-term
 
