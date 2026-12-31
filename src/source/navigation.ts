@@ -128,15 +128,18 @@ export function createSourceNavigationLookup(snapshot:Snapshot,inventory:unknown
   const expected=inventoryForSnapshot(snapshot,inventory), index=validatedIndex(expected,indexArtifact);
   const known=new Set(snapshot.manifest.resources.map(r=>r.id));
   const paths=new Map(expected.files.map(f=>[f.id,f.path]));
-  function search(query:string,options:LookupOptions={}){
+  function collectCandidates(query:string,options:Pick<LookupOptions,'resourceIds'>={}){
     const needle=normalized(SourceDeclarationQuery.parse(query));
     const resourceIds=options.resourceIds===undefined?undefined:new Set(options.resourceIds);
     if(resourceIds&&[...resourceIds].some(id=>!known.has(id)))throw new Error('Unknown manifest resource ID.');
-    const candidates=index.files.filter(file=>!resourceIds||resourceIds.has(file.resourceId)).flatMap(file=>file.symbols.flatMap(symbol=>{
+    return index.files.filter(file=>!resourceIds||resourceIds.has(file.resourceId)).flatMap(file=>file.symbols.flatMap(symbol=>{
       const name=normalized(symbol.name),qualified=normalized(symbol.container?symbol.container+'.'+symbol.name:symbol.name);
       const score=name===needle||qualified===needle?3:name.startsWith(needle)||qualified.startsWith(needle)?2:name.includes(needle)||qualified.includes(needle)?1:0;
       return score?[{score,fileId:file.id,resourceId:file.resourceId,path:paths.get(file.id)!,language:file.language,...symbol}]:[];
     })).sort((a,b)=>b.score-a.score||(a.fileId<b.fileId?-1:a.fileId>b.fileId?1:0)||a.startLine-b.startLine||a.endLine-b.endLine);
+  }
+  function search(query:string,options:LookupOptions={}){
+    const candidates=collectCandidates(query,options);
     const matches:Omit<(typeof candidates)[number],'score'>[]=[];
     for(const {score,...row} of candidates){
       if(matches.length>=(options.maxResults??MAX_RESULTS))break;
@@ -148,7 +151,14 @@ export function createSourceNavigationLookup(snapshot:Snapshot,inventory:unknown
       project:{...index.project},snapshotId:index.snapshotId,inventoryId:index.inventoryId,indexId:index.indexId,parserVersion:index.parserVersion,
       verifiedLive:false as const,matched:candidates.length,returned:matches.length,projectedBytes:Buffer.byteLength(JSON.stringify(matches),'utf8'),matches};
   }
-  return {inventoryId:index.inventoryId,search};
+  const resourceIds=[...new Set(index.files.map(f=>f.resourceId))].sort();
+  function coverage(){
+    return {project:{...index.project},snapshotId:index.snapshotId,inventoryId:index.inventoryId,indexId:index.indexId,
+      parserVersion:index.parserVersion,fileCount:index.files.length,declarationCount:index.files.reduce((n,f)=>n+f.symbols.length,0),
+      resourceIds:[...resourceIds]};
+  }
+  // Internal bounded lookup; federation projects the complete reviewed candidate set globally.
+  return {inventoryId:index.inventoryId,search,collectCandidates,coverage};
 }
 /** Search a selected static index; no source files, compiler or filesystem access required. */
 export function searchSourceNavigation(snapshot:Snapshot,inventory:unknown,indexArtifact:unknown,query:string){

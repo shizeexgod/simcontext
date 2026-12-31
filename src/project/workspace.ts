@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { Manifest, ResourceId, type ProjectResource } from '../contracts/index.js';
+import { createSourceNavigationLookup } from '../source/navigation.js';
 import { countTokens } from '../context/tokens.js';
-import { QualifiedWorkspaceId, WorkspaceInputs, WorkspaceOutputs, WORKSPACE_CONTRACT_VERSION, type WorkspaceInput, type WorkspaceOutput } from '../contracts/workspace.js';
+import { QualifiedWorkspaceId, WorkspaceInputs, WorkspaceOutputs, WORKSPACE_CONTRACT_VERSION, WORKSPACE_TOOL_NAMES, OPTIONAL_WORKSPACE_TOOL_NAMES, type WorkspaceToolName, type WorkspaceInput, type WorkspaceOutput } from '../contracts/workspace.js';
 import { analyzeGraph, prerequisiteScope } from './graph.js';
 import { analyzeImpact } from './impact.js';
 import { manifestIdentity, MAX_MANIFEST_BYTES, type Snapshot } from './manifest.js';
@@ -139,7 +140,8 @@ function projectRows<T>(eligible:readonly T[],options:Budgets){
 
 /** Compose and validate selected artifacts once, then expose only bounded in-memory graph projections.
  * No filesystem, parser, network or automatic refresh. The SDK receives cloned report rows. */
-export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSelection[]){
+export interface WorkspaceNavigationSelection {moduleId:string;inventory:unknown;index:unknown;}
+export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSelection[],navigation:readonly WorkspaceNavigationSelection[]=[]){
   const {report,resources,byId}=compose(plan,selections);
   const blocked=new Set(report.graph.blocked);
   const provenance=()=>({source:'reviewed-workspace' as const,contractVersion:WORKSPACE_CONTRACT_VERSION,
@@ -154,6 +156,17 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
     return {qualifiedId:r.id,moduleId,resourceId,kind:r.kind,blocked:blocked.has(r.id)};
   });
   const modules=new Set(moduleRows.map(m=>m.id));
+  if(navigation.length>MAX_MODULES||new Set(navigation.map(n=>n.moduleId)).size!==navigation.length||
+    navigation.some(n=>!modules.has(n.moduleId)))throw new Error('Choose distinct reviewed source-index modules.');
+  const lookups=[...navigation].sort((a,b)=>compare(a.moduleId,b.moduleId)).map(n=>{
+    const snapshot=selections.find(s=>s.moduleId===n.moduleId)!.snapshot;
+    const lookup=createSourceNavigationLookup(snapshot,n.inventory,n.index);
+    return {moduleId:n.moduleId,lookup,coverage:lookup.coverage()};
+  });
+  const bindings=lookups.map(({moduleId,coverage:c})=>({moduleId,projectId:c.project.id,snapshotId:c.snapshotId,inventoryId:c.inventoryId,
+    indexId:c.indexId,parserVersion:c.parserVersion,fileCount:c.fileCount,resourceCount:c.resourceIds.length,declarationCount:c.declarationCount}));
+  const indexedResources=new Set(lookups.flatMap(n=>n.coverage.resourceIds.map(id=>n.moduleId+'/'+id)));
+  const capabilities:readonly WorkspaceToolName[]=lookups.length?Object.freeze([...WORKSPACE_TOOL_NAMES,...OPTIONAL_WORKSPACE_TOOL_NAMES]):WORKSPACE_TOOL_NAMES;
   function summary(input:unknown={}):WorkspaceOutput<'get_workspace_summary'>{
     const options=WorkspaceInputs.get_workspace_summary.parse(input);
     return WorkspaceOutputs.get_workspace_summary.parse({...provenance(),health:health(),...projectRows(moduleRows,options)});
@@ -189,5 +202,30 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
     }
     return WorkspaceOutputs.analyze_workspace_impact.parse({...provenance(),resourceId:options.resourceId,health:health(),impact:projection});
   }
-  return {summary,search,impact};
+  function declarations(input:unknown):WorkspaceOutput<'search_workspace_declarations'>{
+    if(!lookups.length)throw new Error('Reviewed source indexes are not selected.');
+    const options=WorkspaceInputs.search_workspace_declarations.parse(input);
+    const scope=options.moduleIds?new Set(options.moduleIds):undefined;
+    const resourceScope=options.resourceIds?new Set(options.resourceIds):undefined;
+    if((scope&&[...scope].some(id=>!modules.has(id)))||(resourceScope&&[...resourceScope].some(id=>!byId.has(id))))
+      throw new Error('Unknown reviewed module or resource ID.');
+    const searchedModuleIds:string[]=[];
+    let searchedIndexedResources=0;
+    const candidates=lookups.flatMap(({moduleId,lookup,coverage})=>{
+      if(scope&&!scope.has(moduleId))return [];
+      const requested=resourceScope?[...resourceScope].filter(id=>id.startsWith(moduleId+'/')).map(id=>id.split('/')[1]!):undefined;
+      if(requested&&!requested.length)return [];
+      searchedModuleIds.push(moduleId);
+      searchedIndexedResources+=coverage.resourceIds.filter(id=>!requested||requested.includes(id)).length;
+      return lookup.collectCandidates(options.query,requested?{resourceIds:requested}:{}).map(({score,...row})=>({
+        score,row:{moduleId,qualifiedResourceId:moduleId+'/'+row.resourceId,...row}}));
+    }).sort((a,b)=>b.score-a.score||compare(a.row.moduleId,b.row.moduleId)||compare(a.row.fileId,b.row.fileId)||a.row.startLine-b.row.startLine||a.row.endLine-b.row.endLine)
+      .map(x=>x.row);
+    const unindexedRequestedResourceIds=(options.resourceIds??[]).filter(id=>!indexedResources.has(id)).sort();
+    return WorkspaceOutputs.search_workspace_declarations.parse({...provenance(),evidence:'reviewed-static-syntax-indexes',
+      indexedModules:bindings.length,indexedResources:indexedResources.size,indexedFiles:bindings.reduce((n,b)=>n+b.fileCount,0),
+      indexedDeclarations:bindings.reduce((n,b)=>n+b.declarationCount,0),bindings,searchedModuleIds,searchedIndexedResources,unindexedRequestedResourceIds,
+      ...projectRows(candidates,options)});
+  }
+  return {capabilities,summary,search,impact,declarations};
 }

@@ -31,5 +31,9 @@ export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView
     description:'Find direct and transitive prerequisites and dependents for a known qualified module/resource ID in the reviewed workspace. Exact category totals and bounded rows; impact null when the selected graph is invalid.',
     inputSchema:WorkspaceInputs.analyze_workspace_impact,outputSchema:WorkspaceOutputs.analyze_workspace_impact,annotations,
   },args=>response('analyze_workspace_impact',()=>view.impact(args)));
+  if(view.capabilities.includes('search_workspace_declarations'))server.registerTool('search_workspace_declarations',{
+    description:'Search named TypeScript/JavaScript declarations in the selected reviewed module indexes. Optional known module and qualified resource filters, global bounded ranked rows with reviewed relative paths and line spans; no body, semantic references, or live verification.',
+    inputSchema:WorkspaceInputs.search_workspace_declarations,outputSchema:WorkspaceOutputs.search_workspace_declarations,annotations,
+  },args=>response('search_workspace_declarations',()=>view.declarations(args)));
   return server;
 }

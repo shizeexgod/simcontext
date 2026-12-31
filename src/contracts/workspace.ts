@@ -1,9 +1,11 @@
 import { z } from 'zod';
-import { ResourceId, Resource } from './index.js';
+import { ResourceId, Resource, SourceDeclarationQuery, ReviewedRelativePath, SourceDeclarationSymbol } from './index.js';
 
 /** Separate workspace session contract; never expands manifest v1 or the normal tool list. */
 export const WORKSPACE_CONTRACT_VERSION='1.0.0' as const;
 export const WORKSPACE_TOOL_NAMES=['get_workspace_summary','search_workspace_resources','analyze_workspace_impact'] as const;
+export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations'] as const;
+export const ALL_WORKSPACE_TOOL_NAMES=[...WORKSPACE_TOOL_NAMES,...OPTIONAL_WORKSPACE_TOOL_NAMES] as const;
 export const QualifiedWorkspaceId=z.string().max(97).regex(/^[a-z0-9][a-z0-9_-]{0,47}\/[a-z0-9][a-z0-9_-]{0,47}$/);
 const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
 const count=z.number().int().min(0).max(128);
@@ -18,6 +20,12 @@ export const WorkspaceInputs={
   search_workspace_resources:z.strictObject({
     query:z.string().trim().min(1).max(97).regex(/^[a-zA-Z0-9_/-]+$/),
     moduleIds:z.array(ResourceId).min(1).max(8).refine(ids=>new Set(ids).size===ids.length,'Use distinct module IDs.').optional(),
+    ...budgets,
+  }),
+  search_workspace_declarations:z.strictObject({
+    query:SourceDeclarationQuery,
+    moduleIds:z.array(ResourceId).min(1).max(8).refine(ids=>new Set(ids).size===ids.length,'Use distinct module IDs.').optional(),
+    resourceIds:z.array(QualifiedWorkspaceId).min(1).max(8).refine(ids=>new Set(ids).size===ids.length,'Use distinct qualified resource IDs.').optional(),
     ...budgets,
   }),
   analyze_workspace_impact:z.strictObject({resourceId:QualifiedWorkspaceId,...budgets}),
@@ -39,9 +47,22 @@ const ModuleRow=z.strictObject({id:ResourceId,projectId:ResourceId,snapshotId:ha
 const ResourceRow=z.strictObject({qualifiedId:QualifiedWorkspaceId,moduleId:ResourceId,resourceId:ResourceId,kind:Resource.shape.kind,blocked:z.boolean()});
 const ImpactRelation=z.enum(['direct-prerequisite','direct-dependent','transitive-prerequisite','transitive-dependent']);
 const ImpactRow=z.strictObject({qualifiedId:QualifiedWorkspaceId,relation:ImpactRelation});
+const IndexBinding=z.strictObject({moduleId:ResourceId,projectId:ResourceId,snapshotId:hashId,inventoryId:hashId,indexId:hashId,
+  parserVersion:z.literal('5.9.3'),fileCount:z.number().int().min(1).max(64),resourceCount:z.number().int().min(1).max(32),
+  declarationCount:z.number().int().min(0).max(256)});
+const DeclarationRow=z.strictObject({moduleId:ResourceId,qualifiedResourceId:QualifiedWorkspaceId,fileId:ResourceId,resourceId:ResourceId,
+  path:ReviewedRelativePath,language:z.enum(['typescript','javascript']),...SourceDeclarationSymbol.shape})
+  .refine(s=>s.endLine>=s.startLine,'Invalid declaration span.');
 export const WorkspaceOutputs={
   get_workspace_summary:z.strictObject({...provenance,health:GraphHealth,...projection,rows:z.array(ModuleRow).max(8)}),
   search_workspace_resources:z.strictObject({...provenance,...projection,rows:z.array(ResourceRow).max(32)}),
+  search_workspace_declarations:z.strictObject({...provenance,evidence:z.literal('reviewed-static-syntax-indexes'),
+    indexedModules:z.number().int().min(1).max(8),indexedResources:count,indexedFiles:z.number().int().min(1).max(512),
+    indexedDeclarations:z.number().int().min(0).max(2048),bindings:z.array(IndexBinding).min(1).max(8),
+    searchedModuleIds:z.array(ResourceId).max(8),searchedIndexedResources:count,
+    unindexedRequestedResourceIds:z.array(QualifiedWorkspaceId).max(8),
+    ...projection,matchedRows:z.number().int().min(0).max(2048),rows:z.array(DeclarationRow).max(32),
+  }),
   analyze_workspace_impact:z.strictObject({...provenance,resourceId:QualifiedWorkspaceId,health:GraphHealth,
     impact:z.strictObject({
       totals:z.strictObject({directPrerequisites:count,transitivePrerequisites:count,directDependents:count,transitiveDependents:count}),
@@ -49,6 +70,6 @@ export const WorkspaceOutputs={
     }).nullable(),
   }),
 } as const;
-export type WorkspaceToolName=typeof WORKSPACE_TOOL_NAMES[number];
+export type WorkspaceToolName=typeof ALL_WORKSPACE_TOOL_NAMES[number];
 export type WorkspaceInput<N extends WorkspaceToolName>=z.output<typeof WorkspaceInputs[N]>;
 export type WorkspaceOutput<N extends WorkspaceToolName>=z.output<typeof WorkspaceOutputs[N]>;

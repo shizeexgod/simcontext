@@ -1,0 +1,5 @@
+{
+  "sourceFilesVersion": 1,
+  "project": {"id":"harbor-interface","example":true},
+  "files":[{"id":"inventory-code","resourceId":"inventory","path":"src/inventory.ts"}]
+}
