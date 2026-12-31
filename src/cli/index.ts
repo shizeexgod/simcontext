@@ -12,6 +12,7 @@ import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, c
 import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
 import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView, type WorkspaceSelection, type ReviewedWorkspacePlan, type WorkspaceNavigationSelection } from '../project/workspace.js';
+import { serializeWorkspaceBundle,loadWorkspaceBundle } from '../project/workspace-bundle.js';
 import { analyzeGraph } from '../project/graph.js';
 import { generateWorkspaceInspectorHtml } from '../inspector/workspace.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
@@ -71,6 +72,27 @@ async function workspaceArtifacts(tail:string[],plan:ReviewedWorkspacePlan){
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
+  } else if(args[0]==='--export-workspace-bundle'&&args[1]&&args[2]&&args.length>=7){
+    const plan=parseWorkspacePlanJson(await readExplicitJson(args[1]));
+    const {selections,navigation}=await workspaceArtifacts(args.slice(3),plan);
+    if(!args[2].toLowerCase().endsWith('.json'))throw new Error('Choose a new bundle JSON filename.');
+    writeFileSync(args[2],serializeWorkspaceBundle(plan,selections,navigation),{encoding:'utf8',flag:'wx'});
+    console.log('Wrote reviewed workspace bundle.');
+  } else if((args[0]==='--workspace-bundle'||args[0]==='--workspace-bundle-host-config'||args[0]==='--check-workspace-bundle')&&args[1]&&args.length===2){
+    const path=resolve(args[1]),bundle=await loadWorkspaceBundle(path);
+    if(args[0]==='--workspace-bundle')serveStdio(()=>createWorkspaceServer(bundle.view));
+    else if(args[0]==='--workspace-bundle-host-config'){
+      console.log(JSON.stringify({mcpServers:{'simcontext-workspace':{command:process.execPath,args:[fileURLToPath(import.meta.url),'--workspace-bundle',path]}}},null,2));
+    }else{
+      const report=checkWorkspacePlan(bundle.plan,bundle.selections);
+      console.log(JSON.stringify({bundleId:bundle.bundleId,verifiedLive:false,capabilities:bundle.view.capabilities,graph:report},null,2));
+      if(!report.valid)process.exitCode=2;
+    }
+  } else if(args[0]==='--inspect-workspace-bundle'&&args[1]&&args[2]&&args.length===3){
+    const bundle=await loadWorkspaceBundle(args[1]);
+    if(!args[2].toLowerCase().endsWith('.html'))throw new Error('Choose a new HTML filename.');
+    writeFileSync(args[2],generateWorkspaceInspectorHtml(bundle.plan,bundle.selections,bundle.navigation),{encoding:'utf8',flag:'wx'});
+    console.log('Wrote reviewed workspace inspector HTML.');
   } else if ((args[0]==='--workspace'||args[0]==='--workspace-host-config')&&args[1]&&args.length>=6) {
     const planPath=resolve(args[1]),plan=parseWorkspacePlanJson(await readExplicitJson(planPath));
     const {tail,selections,navigation,navigationPaths}=await workspaceArtifacts(args.slice(2),plan);
@@ -201,7 +223,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --export-workspace-bundle <plan.json> <new-bundle.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-bundle <bundle.json> | --workspace-bundle-host-config <bundle.json> | --check-workspace-bundle <bundle.json> | --inspect-workspace-bundle <bundle.json> <new-output.html> | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -209,6 +231,8 @@ try {
     console.error('SimContext: ' + error.message);
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
+  } else if(args[0]?.includes('workspace-bundle')){
+    console.error('SimContext: cannot validate reviewed workspace bundle or write new output. Select matching reviewed artifacts, a bounded bundle JSON and a new writable output filename; existing outputs are never overwritten.');
   } else if(args[0]==='--inspect-workspace'){
     console.error('SimContext: cannot create reviewed workspace inspector. Select matching explicit plan/module snapshots and a new writable .html filename; existing output is never overwritten.');
   } else if(args[0]==='--check-workspace'||args[0]==='--workspace-impact'||args[0]==='--workspace'||args[0]==='--workspace-host-config'){

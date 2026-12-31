@@ -40,3 +40,5 @@ export type { WorkspaceToolName, WorkspaceInput, WorkspaceOutput } from './contr
 export { createWorkspaceServer } from './mcp/workspace.js';
 
 export { generateWorkspaceInspectorHtml } from './inspector/workspace.js';
+
+export { serializeWorkspaceBundle, parseWorkspaceBundle, loadWorkspaceBundle, MAX_WORKSPACE_BUNDLE_BYTES } from './project/workspace-bundle.js';
