@@ -1,6 +1,7 @@
 // Local-only package verification. Does not publish or contact a live game server.
 // Verified on Linux; Windows/macOS execution is a separate release gate.
 import assert from 'node:assert/strict';
+import {probeGodot,runInstalledNativeTests} from './godot-native-gate.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -265,17 +266,7 @@ test('installed workspace MCP declaration federation needs no optional parser',a
   execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   // Native execution is optional; exercise the installed worker from an empty
   // consumer where a trusted local Godot binary is actually available.
-  const godot=process.env.GODOT_BIN||'godot';
-  const nativeVersion=spawnSync(godot,['--version'],{encoding:'utf8',timeout:10000});
-  if(nativeVersion.status===0&&/^4\./.test(nativeVersion.stdout.trim())){
-    const nativeTest=readFileSync(join(root,'tests','godot-reviewed-native.test.mjs'),'utf8')
-      .replace("from '../dist/index.js'","from 'simcontext'")
-      .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
-      .replace("new URL('../examples/godot-native/',import.meta.url)","new URL('./node_modules/simcontext/examples/godot-native/',import.meta.url)")
-      .replace("new URL('../examples/context-evaluation/godot-native-context.json',import.meta.url)","new URL('./node_modules/simcontext/examples/context-evaluation/godot-native-context.json',import.meta.url)");
-    writeFileSync(join(installed,'godot-reviewed-native.test.mjs'),nativeTest);
-    execFileSync(process.execPath,['--test','godot-reviewed-native.test.mjs'],{cwd:installed,stdio:'inherit',timeout:120000,env:process.env});
-    console.log('Verified installed native Godot reviewed exporter on two trusted fixtures.');
-  }else console.log('Optional native Godot package verification skipped: no working local Godot 4 binary.');
+  if(probeGodot())runInstalledNativeTests(root,installed);
+  else console.log('Optional native Godot package verification skipped: no working local Godot 4 binary.');
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }
