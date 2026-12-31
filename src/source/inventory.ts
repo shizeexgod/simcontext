@@ -1,0 +1,197 @@
+import { createHash } from 'node:crypto';
+import { constants, type BigIntStats } from 'node:fs';
+import { lstat, open, realpath } from 'node:fs/promises';
+import { join, resolve, parse as parsePath } from 'node:path';
+import { z } from 'zod';
+import { Manifest, ResourceId } from '../contracts/index.js';
+import { manifestIdentity, MAX_MANIFEST_BYTES, type Snapshot } from '../project/manifest.js';
+
+const MAX_FILES=64, MAX_FILE_BYTES=1024*1024, MAX_TOTAL_BYTES=8*1024*1024;
+const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
+const Project=z.strictObject({id:ResourceId,example:z.boolean()});
+// Portable relative names only. Do not normalize aliases into another path.
+const RelativePath=z.string().min(1).max(240).refine(path=>
+  !/[\\:<>|"*?\u0000-\u001f\u007f]/.test(path) && !/\p{Cs}/u.test(path) &&
+  path.split('/').every(part=>part.length>0&&part.length<=128&&part!=='.'&&part!=='..'&&
+    !/[. ]$/.test(part)&&!/^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(?: *\.|$)/i.test(part)),
+  'Use a canonical reviewed relative path.');
+const FileChoice=z.strictObject({id:ResourceId,resourceId:ResourceId,path:RelativePath});
+const Reviewed=z.strictObject({
+  sourceFilesVersion:z.literal(1),project:Project,snapshotId:hashId.optional(),
+  files:z.array(FileChoice).min(1).max(MAX_FILES),
+});
+const FileEntry=z.discriminatedUnion('state',[
+  FileChoice.extend({state:z.literal('present'),bytes:z.number().int().min(0).max(MAX_FILE_BYTES),digest:hashId}),
+  FileChoice.extend({state:z.literal('missing'),bytes:z.null(),digest:z.null()}),
+]);
+const Body=z.strictObject({
+  inventoryVersion:z.literal(1),project:Project,snapshotId:hashId,complete:z.boolean(),
+  files:z.array(FileEntry).min(1).max(MAX_FILES),
+});
+const Inventory=Body.extend({inventoryId:hashId});
+type Choice=z.output<typeof FileChoice>;
+type Entry=z.output<typeof FileEntry>;
+export type SourceInventory=z.output<typeof Inventory>;
+const order=<T extends {id:string}>(items:readonly T[])=>[...items].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+const digest=(value:unknown)=>'sha256:'+createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+function uniqueFiles(files:readonly Choice[]):void{
+  if(new Set(files.map(f=>f.id)).size!==files.length ||
+    new Set(files.map(f=>f.path.normalize('NFC').toLowerCase())).size!==files.length)
+    throw new Error('Duplicate reviewed file ID or path alias.');
+}
+function inventoryIdentity(body:z.output<typeof Body>):string{
+  return digest({...body,files:order(body.files)});
+}
+function validBaseline(raw:unknown):SourceInventory{
+  const saved=Inventory.parse(raw);
+  uniqueFiles(saved.files);
+  const {inventoryId,...body}=saved;
+  if(!saved.complete||saved.files.some(f=>f.state!=='present')||
+    saved.files.reduce((sum,f)=>sum+(f.bytes??0),0)>MAX_TOTAL_BYTES||
+    inventoryIdentity(body)!==inventoryId) throw new Error('Incomplete or invalid baseline inventory.');
+  return saved;
+}
+function projectFor(snapshot:Snapshot){
+  const manifest=Manifest.parse(snapshot.manifest);
+  if(manifestIdentity(manifest)!==snapshot.snapshotId) throw new Error('Snapshot identity mismatch.');
+  return manifest;
+}
+
+/** Only used with an explicitly reviewed, stable, local directory. */
+type CheckedPath={path:string,stat:BigIntStats};
+type Probe={chain:CheckedPath[],missingAt:number|null,file?:CheckedPath};
+class InventoryFailure extends Error {}
+function fail(stage:string):never { throw new InventoryFailure('Reviewed source inventory: '+stage+'.'); }
+const statFields=['dev','ino','mode','nlink','size','mtimeNs','ctimeNs'] as const;
+function statDifferences(a:BigIntStats,b:BigIntStats):string[]{
+  return statFields.filter(field=>a[field]!==b[field]);
+}
+function sameStat(a:BigIntStats,b:BigIntStats):boolean{return statDifferences(a,b).length===0;}
+async function validateRoot(rootPath:string):Promise<CheckedPath>{
+  if(typeof rootPath!=='string'||!rootPath.trim()) throw new Error('Choose an explicit local root.');
+  const path=resolve(rootPath);
+  if(path===parsePath(path).root) throw new Error('Choose a project directory, not a filesystem root.');
+  const stat=await lstat(path,{bigint:true}).catch(()=>fail('root-inspection-failed'));
+  if(!stat.isDirectory()||stat.isSymbolicLink()) fail('root-not-regular-directory');
+  if(await realpath(path).catch(()=>fail('root-canonical-check-failed'))!==path) fail('root-not-canonical');
+  return {path,stat};
+}
+async function verifyRoot(root:CheckedPath):Promise<void>{
+  const current=await validateRoot(root.path);
+  if(!sameStat(root.stat,current.stat)) fail('root-stat-changed: '+statDifferences(root.stat,current.stat).join(','));
+}
+async function probe(root:CheckedPath,choice:Choice):Promise<Probe>{
+  const chain:CheckedPath[]=[];
+  const parts=choice.path.split('/');
+  let path=root.path;
+  for(let i=0;i<parts.length;i++){
+    path=join(path,parts[i]!);
+    let stat:BigIntStats;
+    try {stat=await lstat(path,{bigint:true});}
+    catch(error){
+      if((error as NodeJS.ErrnoException).code==='ENOENT') return {chain,missingAt:i};
+      fail('path-inspection-failed');
+    }
+    const last=i===parts.length-1;
+    if(stat.isSymbolicLink()) fail('path-symbolic-link');
+    if(last?(!stat.isFile()||stat.nlink!==1n):!stat.isDirectory()) fail('path-not-regular-or-hardlinked');
+    if(await realpath(path).catch(()=>fail('path-canonical-check-failed'))!==path) fail('path-not-canonical');
+    chain.push({path,stat});
+  }
+  return {chain,missingAt:null,file:chain.at(-1)!};
+}
+function sameProbe(a:Probe,b:Probe):boolean {
+  return a.missingAt===b.missingAt&&a.chain.length===b.chain.length&&a.chain.every((c,i)=>c.path===b.chain[i]!.path&&sameStat(c.stat,b.chain[i]!.stat));
+}
+async function hashFile(file:CheckedPath,remaining:number):Promise<{bytes:number,digest:string}>{
+  if(file.stat.size>BigInt(MAX_FILE_BYTES)||file.stat.size>BigInt(remaining)) fail('file-byte-limit');
+  const bytes=Number(file.stat.size);
+  const handle=await open(file.path,constants.O_RDONLY|(constants.O_NOFOLLOW??0)|(constants.O_NONBLOCK??0)).catch(()=>fail('file-open-failed'));
+  try{
+    const before=await handle.stat({bigint:true}).catch(()=>fail('file-descriptor-inspection-failed'));
+    if(!before.isFile()) fail('descriptor-not-regular-file');
+    if(!sameStat(file.stat,before)) fail('file-stat-before-different: '+statDifferences(file.stat,before).join(','));
+    const hash=createHash('sha256'), buffer=Buffer.alloc(Math.min(65536,Math.max(bytes,1)));
+    let offset=0;
+    while(offset<bytes){
+      const {bytesRead}=await handle.read(buffer,0,Math.min(buffer.length,bytes-offset),offset);
+      if(!bytesRead) fail('file-premature-end');
+      hash.update(buffer.subarray(0,bytesRead));offset+=bytesRead;
+    }
+    const extra=await handle.read(buffer,0,1,offset);
+    const after=await handle.stat({bigint:true});
+    if(extra.bytesRead!==0) fail('file-extra-bytes');
+    if(!sameStat(before,after)) fail('file-stat-after-different: '+statDifferences(before,after).join(','));
+    return {bytes,digest:'sha256:'+hash.digest('hex')};
+  }finally{await handle.close();}
+}
+async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown):Promise<SourceInventory>{
+  const manifest=projectFor(snapshot), selection=Reviewed.parse(reviewedFiles);
+  if(selection.project.id!==manifest.project.id||selection.project.example!==manifest.project.example||
+    (selection.snapshotId!==undefined&&selection.snapshotId!==snapshot.snapshotId)) throw new Error('Wrong project or snapshot.');
+  uniqueFiles(selection.files);
+  const resourceIds=new Set(manifest.resources.map(r=>r.id));
+  if(selection.files.some(f=>!resourceIds.has(f.resourceId))) throw new Error('Use reviewed manifest resource IDs.');
+  const root=await validateRoot(rootPath);
+  const entries:Entry[]=[], before:{choice:Choice,probe:Probe}[]=[];
+  let total=0;
+  for(const choice of order(selection.files)){
+    await verifyRoot(root);
+    const first=await probe(root,choice);
+    before.push({choice,probe:first});
+    if(first.file){
+      const result=await hashFile(first.file,MAX_TOTAL_BYTES-total);
+      total+=result.bytes;entries.push({...choice,state:'present',...result});
+    }else entries.push({...choice,state:'missing',bytes:null,digest:null});
+    if(!sameProbe(first,await probe(root,choice))) fail('file-path-changed');
+    await verifyRoot(root);
+  }
+  // A second explicit-list pass rejects changes observed before the inventory completes.
+  for(const item of before) if(!sameProbe(item.probe,await probe(root,item.choice))) fail('file-final-path-changed');
+  await verifyRoot(root);
+  const body=Body.parse({inventoryVersion:1,project:selection.project,snapshotId:snapshot.snapshotId,
+    complete:entries.every(e=>e.state==='present'),files:entries});
+  return {...body,inventoryId:inventoryIdentity(body)};
+}
+export function parseSourceInventoryJson(bytes:Uint8Array):unknown{
+  if(bytes.length===0||bytes.length>MAX_MANIFEST_BYTES) throw new Error('Source inventory inputs must be bounded JSON.');
+  try {return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
+  catch {throw new Error('Invalid source inventory JSON.');}
+}
+/** Explicit local reads only; errors do not expose absolute paths or source content. */
+export async function captureSourceInventory(snapshot:Snapshot,root:string,reviewedFiles:unknown):Promise<SourceInventory>{
+  try{return await collect(snapshot,root,reviewedFiles);}
+  catch(error){if(error instanceof InventoryFailure) throw error; throw new Error('Cannot capture reviewed source inventory: check project, canonical root, relative regular files, stability and limits.');}
+}
+export async function checkSourceInventory(snapshot:Snapshot,root:string,reviewedFiles:unknown,baseline:unknown){
+  try{
+    const saved=validBaseline(baseline),manifest=projectFor(snapshot);
+    if(saved.project.id!==manifest.project.id||saved.project.example!==manifest.project.example) throw new Error('Wrong project.');
+    const current=await collect(snapshot,root,reviewedFiles);
+    const left=new Map(saved.files.map(f=>[f.id,f])),right=new Map(current.files.map(f=>[f.id,f]));
+    const ids=[...new Set([...left.keys(),...right.keys()])].sort();
+    const files=ids.map(id=>{
+      const before=left.get(id)??null,after=right.get(id)??null;
+      const fields:string[]=[];
+      if(before&&after){
+        if(before.path!==after.path) fields.push('path');
+        if(before.resourceId!==after.resourceId) fields.push('resourceId');
+        if(after.state==='present'&&(before.digest!==after.digest||before.bytes!==after.bytes)) fields.push('content');
+      }
+      const status=!after?'removed':after.state==='missing'?'missing':!before?'added':
+        fields.includes('path')?(fields.length===1?'moved':'moved-and-changed'):fields.length?'changed':'unchanged';
+      return {id,status,changedFields:fields,before,after};
+    });
+    const affectedResourceIds=[...new Set(files.filter(f=>f.status!=='unchanged').flatMap(f=>
+      [f.before?.resourceId,f.after?.resourceId].filter((id):id is string=>id!==undefined)))].sort();
+    return {
+      schema:'simcontext-source-inventory-check/v1' as const,evidence:'reviewed-local-source-byte-fingerprints' as const,
+      project:saved.project,baselineInventoryId:saved.inventoryId,currentInventoryId:current.inventoryId,
+      baselineSnapshotId:saved.snapshotId,currentSnapshotId:current.snapshotId,
+      metadataSnapshotChanged:saved.snapshotId!==current.snapshotId,currentComplete:current.complete,
+      allUnchanged:current.complete&&files.every(f=>f.status==='unchanged'),affectedResourceIds,files,
+    };
+  }catch(error){if(error instanceof InventoryFailure) throw error; throw new Error('Cannot check reviewed source inventory: use a complete valid same-project baseline and canonical bounded reviewed files.');}
+}
+export type SourceInventoryCheck=Awaited<ReturnType<typeof checkSourceInventory>>;

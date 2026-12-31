@@ -75,6 +75,10 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 
 Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimContext manifest using `--import-unity`. The [original Unity-format fixture and contract](examples/unity-reviewed/README.md) show how scenes, prefabs and linked scripts can be navigated without exposing source files. This is a tested portable ingestion route, **not** a verified Unity Editor integration; an editor collector and actual Unity import tests are pending.
 
+## Reviewed local source fingerprints
+
+Use `--capture-source` and `--check-source` with a chosen canonical project root and explicit reviewed file-to-resource map. These compare exact selected file hashes without returning source text, discovering files, invoking Git or exposing filesystem access through MCP. [Source inventory](docs/source-inventory.md) is separate from metadata handoff freshness.
+
 ## Known-answer context evaluation
 
 Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for resource, prerequisite and documentation recall, excluded decoys and exact projection byte/token budgets. The included [Godot and Unity reviewed cases](docs/context-evaluation.md) use the same adaptive selector as MCP, not an LLM or simulated host. Failed cases emit a report and exit 2. Compare two explicitly selected manifest revisions under the same suite with `--compare-context`; an unchanged failing candidate still fails.
