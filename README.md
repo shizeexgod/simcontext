@@ -83,6 +83,10 @@ Use `--capture-source` and `--check-source` with a chosen canonical project root
 
 Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for resource, prerequisite and documentation recall, excluded decoys and exact projection byte/token budgets. The included [Godot and Unity reviewed cases](docs/context-evaluation.md) use the same adaptive selector as MCP, not an LLM or simulated host. Failed cases emit a report and exit 2. Compare two explicitly selected manifest revisions under the same suite with `--compare-context`; an unchanged failing candidate still fails.
 
+## Reviewed source navigation
+
+`--index-source` and `--search-source` locate named TypeScript/JavaScript declarations and line spans against explicitly reviewed source fingerprints. Install optional TypeScript 5.9.3 only for index capture; existing SDK/MCP operation does not require the parser. The static index is local-only, not a semantic call graph or live MCP filesystem tool. [Source navigation guide](docs/source-navigation.md).
+
 ## Reviewed handoffs
 
 Bind reviewed decisions/handoffs to a selected project snapshot and its resource prerequisites, or explicitly pin a declared commit marker. `--capture-handoff` emits a local artifact; `--check-handoff` reports changed/missing resources and suppresses stale summaries. Optional complete source inventory artifacts can catch selected code-only edits even when the metadata snapshot is unchanged. With an explicitly selected startup artifact, `get_agent_briefing` can opt into a relevant fresh-only note projection under strict byte/token limits. It does not read Git, inspect code bodies, or edit settings. See [reviewed handoff freshness](docs/handoff.md).

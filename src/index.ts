@@ -28,3 +28,6 @@ export type { ContextEvaluationReport, ContextComparisonReport } from './context
 
 export { captureSourceInventory, checkSourceInventory, parseSourceInventoryJson } from './source/inventory.js';
 export type { SourceInventory, SourceInventoryCheck } from './source/inventory.js';
+
+export { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError } from './source/navigation.js';
+export type { SourceNavigationIndex, SourceNavigationSearch } from './source/navigation.js';

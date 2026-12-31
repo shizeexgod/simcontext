@@ -1,8 +1,8 @@
 // Local-only package verification. Does not publish or contact a live game server.
 // Verified on Linux; Windows/macOS execution is a separate release gate.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +17,7 @@ const temp = mkdtempSync(join(tmpdir(), 'simcontext-pack-'));
 const required = [
   'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
   'schemas/project-manifest.v1.json',
-  'examples/harbor-project.json', 'examples/harbor-handoff-notes.json', 'examples/context-evaluation/godot-native-context.json', 'examples/context-evaluation/godot-cases.json', 'examples/context-evaluation/unity-cases.json', 'docs/context-evaluation.md', 'dist/context/evaluation.js', 'dist/context/evaluation.d.ts', 'dist/handoff/reviewed.js', 'dist/handoff/reviewed.d.ts', 'dist/handoff/projection.js', 'dist/handoff/projection.d.ts', 'docs/handoff.md', 'examples/unity-reviewed/reviewed-export.json', 'examples/unity-reviewed/Assets/Scenes/Arena.unity', 'examples/unity-reviewed/Assets/Scenes/Arena.unity.meta', 'examples/unity-reviewed/Assets/Scenes/Training.unity', 'examples/unity-reviewed/Assets/Scenes/Training.unity.meta', 'examples/unity-reviewed/source-files.json', 'examples/unity-reviewed/source-handoff-notes.json', 'dist/source/inventory.js', 'dist/source/inventory.d.ts', 'docs/source-inventory.md', 'dist/adapters/unity/reviewed-export.js',
+  'examples/harbor-project.json', 'examples/harbor-handoff-notes.json', 'examples/context-evaluation/godot-native-context.json', 'examples/context-evaluation/godot-cases.json', 'examples/context-evaluation/unity-cases.json', 'docs/context-evaluation.md', 'dist/context/evaluation.js', 'dist/context/evaluation.d.ts', 'dist/handoff/reviewed.js', 'dist/handoff/reviewed.d.ts', 'dist/handoff/projection.js', 'dist/handoff/projection.d.ts', 'docs/handoff.md', 'examples/unity-reviewed/reviewed-export.json', 'examples/unity-reviewed/Assets/Scenes/Arena.unity', 'examples/unity-reviewed/Assets/Scenes/Arena.unity.meta', 'examples/unity-reviewed/Assets/Scenes/Training.unity', 'examples/unity-reviewed/Assets/Scenes/Training.unity.meta', 'examples/unity-reviewed/source-files.json', 'examples/unity-reviewed/source-handoff-notes.json', 'dist/source/inventory.js', 'dist/source/inventory.d.ts', 'dist/source/navigation.js', 'dist/source/navigation.d.ts', 'docs/source-navigation.md', 'examples/source-navigation/source-files.json', 'examples/source-navigation/src/inventory.ts', 'examples/source-navigation/src/jobs.js', 'docs/source-inventory.md', 'dist/adapters/unity/reviewed-export.js',
   'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd',
   'examples/godot-native/Arena.tscn', 'examples/godot-native/SpawnRules.tres',
   'examples/godot-native/Decor.tres', 'examples/godot-native/README.md',
@@ -109,7 +109,35 @@ try {
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/unity-reviewed/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-reviewed/',import.meta.url)");
   writeFileSync(join(installed,'source-handoff.test.mjs'),sourceHandoffSmoke);
+  const navigationSmoke=readFileSync(join(root,'tests','source-navigation.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/source-navigation/',import.meta.url)","new URL('./node_modules/simcontext/examples/source-navigation/',import.meta.url)")
+    .replace("new URL('../examples/harbor-project.json',import.meta.url)","new URL('./node_modules/simcontext/examples/harbor-project.json',import.meta.url)");
+  writeFileSync(join(installed,'source-navigation.test.mjs'),navigationSmoke);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit',tarball,'@modelcontextprotocol/client@2.6.0'],installed);
+  assert.ok(!existsSync(join(installed,'node_modules','typescript')), 'Optional parser was unexpectedly installed.');
+  // Verify the actionable missing-parser error on a valid captured inventory, not invalid placeholder input.
+  const {realpathSync}=await import('node:fs');
+  const installedCli=join(installed,'node_modules','simcontext','dist','cli','index.js');
+  const exampleRoot=realpathSync.native(join(installed,'node_modules','simcontext','examples','source-navigation'));
+  const exampleManifest=join(installed,'node_modules','simcontext','examples','harbor-project.json');
+  const invPath=join(installed,'navigation-inventory.json');
+  const inv=spawnSync(process.execPath,[installedCli,'--capture-source',exampleManifest,exampleRoot,join(exampleRoot,'source-files.json')],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(inv.status,0,inv.stderr);writeFileSync(invPath,inv.stdout);
+  const unavailable=spawnSync(process.execPath,[installedCli,'--index-source',exampleManifest,exampleRoot,invPath],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(unavailable.status,1);assert.equal(unavailable.stdout,'');assert.match(unavailable.stderr,/requires optional TypeScript 5\.9\.3/);
+  // Build a static index using the pinned source-checkout parser, then prove installed
+  // artifact search works in the package consumer without the optional peer.
+  const idxPath=join(installed,'navigation-index.json');
+  const indexed=spawnSync(process.execPath,[join(root,'dist','cli','index.js'),'--index-source',exampleManifest,exampleRoot,invPath],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(indexed.status,0,indexed.stderr);writeFileSync(idxPath,indexed.stdout);
+  const searchWithoutParser=spawnSync(process.execPath,[installedCli,'--search-source',exampleManifest,invPath,idxPath,'HarborInventory.addItem'],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(searchWithoutParser.status,0,searchWithoutParser.stderr);
+  assert.equal(JSON.parse(searchWithoutParser.stdout).matches[0].startLine,19);
   execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs','unity-reviewed.test.mjs','reviewed-handoff.test.mjs','mcp-handoff.test.mjs','context-evaluation.test.mjs','context-comparison.test.mjs','source-inventory.test.mjs','source-handoff.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  console.log('Optional parser absent: normal SDK/MCP suite passed; index command returned actionable refusal.');
+  runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3'],installed);
+  execFileSync(process.execPath,['--test','source-navigation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }

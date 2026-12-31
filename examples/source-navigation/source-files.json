@@ -1,0 +1,8 @@
+{
+  "sourceFilesVersion": 1,
+  "project": { "id": "harbor-sample", "example": true },
+  "files": [
+    { "id": "inventory-code", "resourceId": "inventory", "path": "src/inventory.ts" },
+    { "id": "jobs-code", "resourceId": "jobs", "path": "src/jobs.js" }
+  ]
+}
