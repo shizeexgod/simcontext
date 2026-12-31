@@ -77,7 +77,7 @@ Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimCo
 
 ## Reviewed handoffs
 
-Bind reviewed decisions/handoffs to a selected project snapshot and its resource prerequisites, or explicitly pin a declared commit marker. `--capture-handoff` emits a local artifact; `--check-handoff` reports changed/missing resources and suppresses stale summaries. It does not read Git, inspect code bodies, or edit settings. See [reviewed handoff freshness](docs/handoff.md).
+Bind reviewed decisions/handoffs to a selected project snapshot and its resource prerequisites, or explicitly pin a declared commit marker. `--capture-handoff` emits a local artifact; `--check-handoff` reports changed/missing resources and suppresses stale summaries. With an explicitly selected startup artifact, `get_agent_briefing` can opt into a relevant fresh-only note projection under strict byte/token limits. It does not read Git, inspect code bodies, or edit settings. See [reviewed handoff freshness](docs/handoff.md).
 
 ## Obsidian
 

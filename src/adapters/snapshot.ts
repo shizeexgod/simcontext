@@ -5,6 +5,10 @@ import { analyzeImpact } from '../project/impact.js';
 import { selectAdaptiveContext } from '../context/adaptive.js';
 import {manifestIdentity} from '../project/manifest.js';
 import type { Snapshot } from '../project/manifest.js';
+import { checkHandoff, type HandoffReport } from '../handoff/reviewed.js';
+import { projectFreshHandoff } from '../handoff/projection.js';
+
+export interface SnapshotHandoffOptions { readonly handoff:unknown; readonly sourceRevision?:string; }
 
 type Issue={code:string;field:string;message:string};
 function validate(config:ProjectConfig, manifest:ProjectManifest) {
@@ -31,9 +35,12 @@ export class SnapshotAdapter implements DevelopmentAdapter {
   readonly descriptor:DevelopmentAdapter['descriptor'];
   readonly capabilities=TOOL_NAMES;
   private readonly manifest:ProjectManifest;
-  constructor(snapshot:Snapshot, mode:SourceMode='local-manifest') {
+  private readonly handoffReport:HandoffReport|undefined;
+  constructor(snapshot:Snapshot, mode:SourceMode='local-manifest', options?:SnapshotHandoffOptions) {
     this.manifest=Manifest.parse(snapshot.manifest); // clone caller-owned input
     if(manifestIdentity(this.manifest)!==snapshot.snapshotId) throw new Error('Snapshot identity does not match validated manifest.');
+    if(options && mode!=='local-manifest') throw new Error('Reviewed handoff is only supported for a selected local manifest.');
+    this.handoffReport=options?checkHandoff({manifest:this.manifest,snapshotId:snapshot.snapshotId},options.handoff,options.sourceRevision):undefined;
     this.descriptor=Object.freeze({id:this.manifest.project.id,mode,contractVersion:CONTRACT_VERSION,
       example:mode==='synthetic-demo'||this.manifest.project.example,snapshotId:snapshot.snapshotId});
   }
@@ -114,6 +121,7 @@ export class SnapshotAdapter implements DevelopmentAdapter {
           suggestedResources: suggested,
           highestImpact,
           ...(exactTokens !== undefined ? { exactTokens } : {}),
+          ...(input.handoff ? {handoff:projectFreshHandoff(m,this.handoffReport,input.handoff,input.query)} : {}),
           note: 'Static snapshot. Call analyze_impact before editing a high-impact resource. Not a live server.',
         };
         break;

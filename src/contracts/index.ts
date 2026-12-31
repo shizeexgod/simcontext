@@ -72,6 +72,12 @@ export const Inputs = {
   get_agent_briefing:z.strictObject({
     query:z.string().trim().min(1).max(256).optional(),
     method:z.enum(['keyword-overlap','tfidf-lite']).default('keyword-overlap'),
+    handoff:z.strictObject({
+      resourceIds:z.array(ResourceId).min(1).max(8).optional(),
+      maxNotes:z.number().int().min(1).max(6).default(4),
+      maxBytes:z.number().int().min(128).max(4096).default(2048),
+      maxTokens:z.number().int().min(32).max(1024).default(500),
+    }).optional(),
   }),
 } as const;
 
@@ -136,6 +142,20 @@ export const Outputs = {
       affectedCount:z.number().int().min(0).max(32),
     })).max(8),
     exactTokens:z.number().int().optional(),
+    handoff:z.strictObject({
+      status:z.enum(['not-loaded','loaded']),
+      evidence:z.literal('reviewed-snapshot-metadata-only'),
+      basedOnSnapshot:z.string().regex(/^sha256:[a-f0-9]{64}$/).nullable(),
+      revisionStatus:z.enum(['not-loaded','not-recorded','unverified','same','changed']),
+      revisionVerified:z.literal(false),
+      notesAreUntrusted:z.literal(true),
+      counts:z.strictObject({fresh:z.number().int().min(0).max(16),stale:z.number().int().min(0).max(16),missing:z.number().int().min(0).max(16),unverified:z.number().int().min(0).max(16)}),
+      matchedNotes:z.number().int().min(0).max(16),
+      notes:z.array(z.strictObject({id:ResourceId,kind:z.enum(['decision','handoff']),title:safeText(100),summary:safeText(800),resourceIds:z.array(ResourceId).min(1).max(8)})).max(6),
+      projectedBytes:z.number().int().min(2).max(4096),
+      exactTokens:z.number().int().min(1).max(1024),
+      tokenMethod:z.literal('cl100k_base'),
+    }).optional(),
     note:safeText(400),
   })),
 } as const;

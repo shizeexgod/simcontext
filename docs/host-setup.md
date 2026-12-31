@@ -19,6 +19,16 @@ For a compatible host accepting local `mcpServers` JSON (e.g. Claude Code), insp
 
 The end-to-end test launches exactly these emitted command/argument values with the official MCP client, in an unrelated working directory, and checks the actual exported Node example's project ID, five-resource graph, downstream impact, adaptive context and static provenance. The same test runs against the installed archive. This verifies the protocol and setup preview, not the interactive Claude Code or Codex applications.
 
+## Optional reviewed handoff
+
+After capturing a reviewed artifact via [handoff freshness](handoff.md), preview the same local MCP launch:
+
+```sh
+node dist/cli/index.js --host-config reviewed-context.json --handoff reviewed-handoff.json
+```
+
+If the artifact records a source marker, append `--revision <full-current-commit-sha>` supplied by the reviewer. The preview validates the selected artifact against the manifest, but does not read Git, verify source, modify host settings, freeze files or disclose note text. This is an explicit additional file selection; old setups work unchanged. In the host, opt in via `get_agent_briefing` with a `handoff` request object. Re-review and restart if either input changes.
+
 ## Manual host setup
 
 Examples below follow official host documentation; configuration remains an explicit user action and has not been performed in verification.
