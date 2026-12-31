@@ -51,12 +51,8 @@ async function workspaceSelections(tail:string[],plan:ReviewedWorkspacePlan):Pro
   }
   return selections;
 }
-try {
-  if (!args.length || (args.length === 1 && args[0] === '--demo')) {
-    serveStdio(() => createServer(new DemoAdapter()));
-  } else if ((args[0]==='--workspace'||args[0]==='--workspace-host-config')&&args[1]&&args.length>=6) {
-    const planPath=resolve(args[1]),plan=parseWorkspacePlanJson(await readExplicitJson(planPath));
-    const tail=args.slice(2),sourceAt=tail.indexOf('--module-source');
+async function workspaceArtifacts(tail:string[],plan:ReviewedWorkspacePlan){
+    const sourceAt=tail.indexOf('--module-source');
     const navigationArgs=sourceAt<0?[]:tail.splice(sourceAt);
     if(navigationArgs.length%4!==0||navigationArgs.length>32)throw new Error('Invalid reviewed module source arguments.');
     const navigationPaths:{moduleId:string;inventoryPath:string;indexPath:string}[]=[];
@@ -70,6 +66,14 @@ try {
     const navigation:WorkspaceNavigationSelection[]=[];
     for(const n of navigationPaths) navigation.push({moduleId:n.moduleId,inventory:await sourceArtifact(n.inventoryPath),
       index:parseSourceNavigationJson(await readExplicitJson(n.indexPath))});
+    return {tail,selections,navigation,navigationPaths};
+}
+try {
+  if (!args.length || (args.length === 1 && args[0] === '--demo')) {
+    serveStdio(() => createServer(new DemoAdapter()));
+  } else if ((args[0]==='--workspace'||args[0]==='--workspace-host-config')&&args[1]&&args.length>=6) {
+    const planPath=resolve(args[1]),plan=parseWorkspacePlanJson(await readExplicitJson(planPath));
+    const {tail,selections,navigation,navigationPaths}=await workspaceArtifacts(args.slice(2),plan);
     const view=createWorkspaceView(plan,selections,navigation);
     if(args[0]==='--workspace')serveStdio(()=>createWorkspaceServer(view));
     else {
@@ -79,9 +83,9 @@ try {
     }
   } else if (args[0]==='--inspect-workspace' && args[1]&&args[2]&&args.length>=7) {
     const plan=parseWorkspacePlanJson(await readExplicitJson(args[1]));
-    const selections=await workspaceSelections(args.slice(3),plan);
+    const {selections,navigation}=await workspaceArtifacts(args.slice(3),plan);
     if(!args[2].toLowerCase().endsWith('.html'))throw new Error('Choose a new explicit HTML output filename.');
-    const html=generateWorkspaceInspectorHtml(plan,selections);
+    const html=generateWorkspaceInspectorHtml(plan,selections,navigation);
     writeFileSync(args[2],html,{encoding:'utf8',flag:'wx'});
     console.log('Wrote reviewed workspace inspector HTML.');
   } else if (args[0]==='--check-workspace' && args[1]) {
@@ -197,7 +201,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {

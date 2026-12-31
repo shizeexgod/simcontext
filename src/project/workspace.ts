@@ -141,6 +141,18 @@ function projectRows<T>(eligible:readonly T[],options:Budgets){
 /** Compose and validate selected artifacts once, then expose only bounded in-memory graph projections.
  * No filesystem, parser, network or automatic refresh. The SDK receives cloned report rows. */
 export interface WorkspaceNavigationSelection {moduleId:string;inventory:unknown;index:unknown;}
+function validatedWorkspaceNavigation(modules:ReadonlySet<string>,selections:readonly WorkspaceSelection[],navigation:readonly WorkspaceNavigationSelection[]){
+  if(navigation.length>MAX_MODULES||new Set(navigation.map(n=>n.moduleId)).size!==navigation.length||
+    navigation.some(n=>!modules.has(n.moduleId)))throw new Error('Choose distinct reviewed source-index modules.');
+  const lookups=[...navigation].sort((a,b)=>compare(a.moduleId,b.moduleId)).map(n=>{
+    const snapshot=selections.find(s=>s.moduleId===n.moduleId)!.snapshot;
+    const lookup=createSourceNavigationLookup(snapshot,n.inventory,n.index);
+    return {moduleId:n.moduleId,lookup,coverage:lookup.coverage()};
+  });
+  const bindings=lookups.map(({moduleId,coverage:c})=>({moduleId,projectId:c.project.id,snapshotId:c.snapshotId,inventoryId:c.inventoryId,
+    indexId:c.indexId,parserVersion:c.parserVersion,fileCount:c.fileCount,resourceCount:c.resourceIds.length,declarationCount:c.declarationCount}));
+  return {lookups,bindings};
+}
 export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSelection[],navigation:readonly WorkspaceNavigationSelection[]=[]){
   const {report,resources,byId}=compose(plan,selections);
   const blocked=new Set(report.graph.blocked);
@@ -156,15 +168,7 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
     return {qualifiedId:r.id,moduleId,resourceId,kind:r.kind,blocked:blocked.has(r.id)};
   });
   const modules=new Set(moduleRows.map(m=>m.id));
-  if(navigation.length>MAX_MODULES||new Set(navigation.map(n=>n.moduleId)).size!==navigation.length||
-    navigation.some(n=>!modules.has(n.moduleId)))throw new Error('Choose distinct reviewed source-index modules.');
-  const lookups=[...navigation].sort((a,b)=>compare(a.moduleId,b.moduleId)).map(n=>{
-    const snapshot=selections.find(s=>s.moduleId===n.moduleId)!.snapshot;
-    const lookup=createSourceNavigationLookup(snapshot,n.inventory,n.index);
-    return {moduleId:n.moduleId,lookup,coverage:lookup.coverage()};
-  });
-  const bindings=lookups.map(({moduleId,coverage:c})=>({moduleId,projectId:c.project.id,snapshotId:c.snapshotId,inventoryId:c.inventoryId,
-    indexId:c.indexId,parserVersion:c.parserVersion,fileCount:c.fileCount,resourceCount:c.resourceIds.length,declarationCount:c.declarationCount}));
+  const {lookups,bindings}=validatedWorkspaceNavigation(modules,selections,navigation);
   const indexedResources=new Set(lookups.flatMap(n=>n.coverage.resourceIds.map(id=>n.moduleId+'/'+id)));
   const capabilities:readonly WorkspaceToolName[]=lookups.length?Object.freeze([...WORKSPACE_TOOL_NAMES,...OPTIONAL_WORKSPACE_TOOL_NAMES]):WORKSPACE_TOOL_NAMES;
   function summary(input:unknown={}):WorkspaceOutput<'get_workspace_summary'>{
@@ -231,8 +235,8 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
 }
 
 /** Minimal selected graph model for the local HTML inspector; no manifest descriptions,
- * configuration, source artifacts, notes or filesystem locations enter this model. */
-export function createWorkspaceInspectorModel(plan:unknown,selections:readonly WorkspaceSelection[]){
+ * configuration, raw source, notes or absolute filesystem locations enter this model. */
+export function createWorkspaceInspectorModel(plan:unknown,selections:readonly WorkspaceSelection[],navigation:readonly WorkspaceNavigationSelection[]=[]){
   const {report,resources}=compose(plan,selections);
   const blocked=new Set(report.graph.blocked),positions=new Map(report.graph.loadOrder.map((id,i)=>[id,i+1]));
   const nodes=resources.map(r=>{
@@ -240,5 +244,8 @@ export function createWorkspaceInspectorModel(plan:unknown,selections:readonly W
     return {id:r.id,moduleId,resourceId,kind:r.kind,dependencies:[...r.dependencies].sort(),
       blocked:blocked.has(r.id),loadPosition:positions.get(r.id)??null};
   }).sort((a,b)=>compare(a.id,b.id));
-  return {report,nodes};
+  const {lookups,bindings}=validatedWorkspaceNavigation(new Set(report.modules.map(m=>m.id)),selections,navigation);
+  const sourceNavigation=lookups.length?{bindings,files:lookups.flatMap(n=>n.lookup.reviewedFiles().map(file=>({moduleId:n.moduleId,...file}))),
+    verifiedLive:false as const}:undefined;
+  return {report,nodes,...(sourceNavigation?{sourceNavigation}:{})};
 }

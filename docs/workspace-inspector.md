@@ -24,7 +24,21 @@ SDK: `generateWorkspaceInspectorHtml(plan, [{moduleId,snapshot},...])` returns t
 - Direct prerequisites/dependents and disjoint transitive prerequisite/dependent lists, only within a valid selected graph. Invalid reviewed graph still shows declared direct links and exact diagnostic totals/samples but explicitly withholds transitive impact. Loadability is a property of the selected declared graph, not proof that a running project builds or starts.
 - Light/dark theme switch with system preference initially, visible keyboard focus, text status and responsive panels. No external fonts, libraries or remote assets.
 
-The report is static. It does not refresh or certify on-disk source, live server, semantic calls, actual runtime dependencies, repository completeness or Git authenticity. The graph is limited to explicitly reviewed modules (workspace bounds: 2–8 nonempty manifests, 128 resources, 128 reviewed cross-module links). Resource descriptions, config, docs, source bodies, relative/absolute source paths and handoff notes are not embedded. Qualified resource IDs and module/project/snapshot pins are still project metadata; review the report before sharing.
+The report is static. It does not refresh or certify on-disk source, live server, semantic calls, actual runtime dependencies, repository completeness or Git authenticity. The graph is limited to explicitly reviewed modules (workspace bounds: 2–8 nonempty manifests, 128 resources, 128 reviewed cross-module links). Resource descriptions, config, docs, source bodies, absolute source paths and handoff notes are not embedded. Optional reviewed declaration artifacts (below) may include relative source locations and symbol names. Qualified resource IDs and module/project/snapshot pins are still project metadata; review the report before sharing.
+
+## Optional reviewed declarations
+
+Add the same repeated module artifact flags used by [workspace declaration federation](workspace-map.md#optional-reviewed-declaration-federation), after the explicit plan/module manifest pairs:
+
+```sh
+node dist/cli/index.js --inspect-workspace examples/workspace-map/workspace.json workspace-with-declarations.html core examples/workspace-map/core.json services examples/workspace-map/services.json client examples/workspace-map/client.json --module-source services services-inventory.json services-index.json --module-source client client-inventory.json client-index.json
+```
+
+The inventory/index filenames are those already captured via the workspace federation instructions; the inspector does not capture source files or load a parser. Each complete reviewed pair must match the corresponding explicit module's exact pinned project, snapshot and resource IDs. Duplicate or unknown module selections, incomplete or mismatched artifacts fail without creating the report. The SDK accepts an optional third argument `generateWorkspaceInspectorHtml(plan, selections, [{moduleId,inventory,index},...])`. Omitting artifacts leaves the graph-only inspector unchanged.
+
+When a reviewed selection is present, **View declarations** jumps to the optional declaration section. Filter the static index for the selected graph resource or search all indexed resources by name/class-qualified name (Unicode NFC + lowercase, exact/prefix/substring ranking followed by module, file ID and line positions). The authored fixtures show the same `DockInventory.reserveItem` in `client/inventory` at `src/inventory.ts:6–8` and `services/inventory` at `src/inventory.ts:4–8`. A result shows module/resource identity, declaration kind and reviewed relative path with inclusive line range. Selecting it inspects that graph resource; it does not open or read a source file. Results show exact match counts and 24 whole rows per page; all eligible selected declarations are searchable with Previous/Next, rather than truncating a module. The coverage statement reports exact indexed module/resource/file/declaration counts relative to the selected graph; an unindexed resource and an indexed search returning zero results have different messages. Per-module project/snapshot/inventory/index provenance is inspectable. Static indices are not current on-disk verification: explicitly recapture after review when sources change.
+
+The optional embedded model contains only the reviewed symbol metadata, relative file paths and binding/count records. Maximum input scope remains eight indexes and their existing file/declaration limits; the existing **512 KiB HTML cap still applies**. If the complete reviewed selection exceeds it, explicitly narrow the selected indexes and generate a new output; the inspector does not silently omit artifacts. Relative file paths and symbol names can be sensitive project metadata, so review before sharing.
 
 ## Local safety and checks
 
@@ -35,8 +49,10 @@ Portable Node/installed-package tests check exact graph evidence, deterministic 
 ```sh
 npm run build
 python scripts/smoke-workspace-inspector.py
+# Also generate the explicitly reviewed declaration artifacts using the optional local parser:
+python scripts/smoke-workspace-inspector.py --declarations
 ```
 
 Requires Python Playwright and an already installed local Chromium executable; set `SIMCONTEXT_CHROMIUM_EXECUTABLE` if needed. It does not install browsers or publish anything. Optionally pass `--screenshots <new-directory>` to save local desktop dark/light and mobile screenshots. The source checkout's browser test is separate from the portable default Node suite. The workspace inspector was actually exercised in local headless Chromium at desktop 1440×1000 and mobile 390×844; this is not a formal external accessibility or cross-browser certification.
 
-The existing single-manifest `--inspect` output and separate MCP tools remain unchanged. Shared source-index visualization, live editor embedding and a polished desktop Studio application are separate future milestones.
+The existing single-manifest `--inspect` output and separate MCP tools remain unchanged. Live editor embedding and a polished desktop Studio application are separate future milestones.
