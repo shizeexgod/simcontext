@@ -16,7 +16,7 @@ export function parseManifest(bytes:Uint8Array):Snapshot {
   return {manifest:result.data,snapshotId:manifestIdentity(result.data)};
 }
 /** Only the startup-selected JSON export is read. No discovery, globs or tool-selected paths. */
-export async function loadManifest(file:string):Promise<Snapshot> {
+export async function readExplicitJson(file:string):Promise<Uint8Array> {
   const chosen=resolve(file);
   if(!chosen.toLowerCase().endsWith('.json')) throw new Error('Select a JSON context export.');
   const prior=await lstat(chosen);
@@ -31,6 +31,8 @@ export async function loadManifest(file:string):Promise<Snapshot> {
     while(offset<buf.length) {const {bytesRead}=await fh.read(buf,offset,buf.length-offset,offset);if(!bytesRead) break;offset+=bytesRead;}
     const after=await fh.stat();
     if(offset>MAX_MANIFEST_BYTES||after.size!==before.size||after.mtimeMs!==before.mtimeMs||offset!==before.size) throw new Error('Selected file changed or exceeds the limit.');
-    return parseManifest(buf.subarray(0,offset));
+    return buf.subarray(0,offset);
   } finally {await fh.close();}
 }
+
+export async function loadManifest(file:string):Promise<Snapshot> { return parseManifest(await readExplicitJson(file)); }

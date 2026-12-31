@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added `--import-unity` reviewed metadata ingestion using stable GUID identities, navigation paths, direct dependency references and explicit limits. Verified with original Unity-format fixtures and installed MCP calls; Unity Editor collector remains pending. The graph output accepts all 320 possible missing edges of the existing bounded manifest.
+
 - Added a non-mutating `--host-config <manifest>` preview with absolute stdio launch arguments and an official MCP client test of the actual exported Node example in a separate directory.
 
 - Compare two explicitly chosen, same-project manifests with `--diff`: report changed resource fields, dependency edges, affected dependents and graph health without returning raw descriptions or excerpts.

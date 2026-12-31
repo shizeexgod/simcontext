@@ -5,6 +5,7 @@ import { DemoAdapter } from '../adapters/demo.js';
 import { SnapshotAdapter } from '../adapters/snapshot.js';
 import { loadManifest } from '../project/manifest.js';
 import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
+import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
 import { analyzeGraph } from '../project/graph.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
 import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
@@ -20,6 +21,11 @@ try {
     const diff = compareSnapshots(await loadManifest(args[1]), await loadManifest(args[2]));
     console.log(JSON.stringify(diff, null, 2));
     if (!diff.graph.after.valid) process.exitCode = 2;
+  } else if (args.length === 2 && args[0] === '--import-unity' && args[1]) {
+    const manifest = await loadUnityExport(args[1]);
+    console.log(JSON.stringify(manifest, null, 2));
+    // Missing/cyclic prerequisites remain visible.
+    if (!analyzeGraph(manifest.resources).valid) process.exitCode = 2;
   } else if (args.length === 2 && args[0] === '--host-config' && args[1]) {
     // Validate exactly the selected startup manifest before emitting a local launch preview.
     // Do not read or write host settings; never construct a shell command.
@@ -59,7 +65,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --host-config <json> | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --host-config <json> | --import-unity <reviewed-export.json> | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -67,6 +73,8 @@ try {
     console.error('SimContext: ' + error.message);
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
+  } else if (args[0] === '--import-unity') {
+    console.error('SimContext: cannot import the selected Unity metadata export. Use reviewed Unity export v1 (1–32 assets, at most ten direct dependencies each). No asset paths are opened.');
   } else if (args[0] === '--inspect' && (error as NodeJS.ErrnoException).code === 'EEXIST') {
     console.error('SimContext: inspector output already exists. Choose a new filename.');
   } else {

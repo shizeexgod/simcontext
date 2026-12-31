@@ -71,6 +71,10 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 
 `examples/node-multiplayer/` contains a small explicit exporter. Run it, then point the CLI or MCP server at the generated JSON. See [docs/adapters.md](docs/adapters.md).
 
+### Unity reviewed metadata import
+
+Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimContext manifest using `--import-unity`. The [original Unity-format fixture and contract](examples/unity-reviewed/README.md) show how scenes, prefabs and linked scripts can be navigated without exposing source files. This is a tested portable ingestion route, **not** a verified Unity Editor integration; an editor collector and actual Unity import tests are pending.
+
 ## Obsidian
 
 ```sh

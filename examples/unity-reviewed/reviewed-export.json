@@ -1,0 +1,63 @@
+{
+  "unityExportVersion": 1,
+  "project": {
+    "id": "unity-referenced-arena",
+    "name": "Unity-format reviewed Arena fixture",
+    "sdkVersion": "unity-format-fixture",
+    "example": true
+  },
+  "assets": [
+    {
+      "guid": "1a000000000000000000000000000001",
+      "path": "Assets/Scenes/Arena.unity",
+      "type": "scene",
+      "directDependencies": [
+        "2a000000000000000000000000000002",
+        "3a000000000000000000000000000003"
+      ]
+    },
+    {
+      "guid": "2a000000000000000000000000000002",
+      "path": "Assets/Prefabs/Player.prefab",
+      "type": "prefab",
+      "directDependencies": [
+        "4a000000000000000000000000000004"
+      ]
+    },
+    {
+      "guid": "3a000000000000000000000000000003",
+      "path": "Assets/Scripts/ArenaSpawner.cs",
+      "type": "script",
+      "directDependencies": []
+    },
+    {
+      "guid": "4a000000000000000000000000000004",
+      "path": "Assets/Scripts/Movement.cs",
+      "type": "script",
+      "directDependencies": []
+    }
+  ],
+  "documentation": [
+    {
+      "assetGuid": "4a000000000000000000000000000004",
+      "language": "en",
+      "title": "Player movement",
+      "excerpt": "The Player prefab has a serialized reference to Movement.cs; the Arena scene has a reference to Player.prefab. The graph counts asset references, not C# call edges."
+    }
+  ],
+  "config": {
+    "name": "illustrative-policy",
+    "tickRate": 20,
+    "maxPlayers": 16
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 64
+    }
+  }
+}

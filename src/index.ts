@@ -18,3 +18,4 @@ export { exportObsidianVault } from './obsidian/export.js';
 
 export { compareSnapshots, SnapshotComparisonError } from './project/diff.js';
 export type { SnapshotDiff } from './project/diff.js';
+export { parseUnityExport, loadUnityExport } from './adapters/unity/reviewed-export.js';
