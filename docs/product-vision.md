@@ -34,4 +34,4 @@ These are hypotheses for product value, not assertions that no other toolkit off
 
 Keep the existing [MIT license](../LICENSE) as declared today. No account, FloV:MP purchase, or paid model provider is required to run local tools and tests. Users provide their own entitled external MCP clients as appropriate. A separate brand and trademarks can be managed separately from software permissions; changes to the code license require rights/contributor review, compatibility checks and explicit approval. A license allowing inspection but prohibiting distribution or modification is not an open-source license under the [Open Source Definition](https://opensource.org/osd).
 
-The [reviewed context-quality gate](context-evaluation.md) now checks local known-answer recall and bounded projection metrics; independent interactive host quality and token studies remain future work.
+The [reviewed context-quality gate](context-evaluation.md) now checks local known-answer recall, bounded projection metrics, and paired baseline/candidate regressions; independent interactive host quality and token studies remain future work.

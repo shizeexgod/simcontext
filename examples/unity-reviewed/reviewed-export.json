@@ -35,6 +35,15 @@
       "path": "Assets/Scripts/Movement.cs",
       "type": "script",
       "directDependencies": []
+    },
+    {
+      "guid": "5a000000000000000000000000000005",
+      "path": "Assets/Scenes/Training.unity",
+      "type": "scene",
+      "directDependencies": [
+        "2a000000000000000000000000000002",
+        "3a000000000000000000000000000003"
+      ]
     }
   ],
   "documentation": [

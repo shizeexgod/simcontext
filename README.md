@@ -77,7 +77,7 @@ Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimCo
 
 ## Known-answer context evaluation
 
-Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for resource, prerequisite and documentation recall, excluded decoys and exact projection byte/token budgets. The included [Godot and Unity reviewed cases](docs/context-evaluation.md) use the same adaptive selector as MCP, not an LLM or simulated host. Failed cases emit a report and exit 2.
+Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for resource, prerequisite and documentation recall, excluded decoys and exact projection byte/token budgets. The included [Godot and Unity reviewed cases](docs/context-evaluation.md) use the same adaptive selector as MCP, not an LLM or simulated host. Failed cases emit a report and exit 2. Compare two explicitly selected manifest revisions under the same suite with `--compare-context`; an unchanged failing candidate still fails.
 
 ## Reviewed handoffs
 

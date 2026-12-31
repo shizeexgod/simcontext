@@ -25,8 +25,9 @@ test('reviewed Unity-format fixture maps serialized GUID references and produces
   assert.equal(manifest.project.example,true);
   const graph=analyzeGraph(manifest.resources);
   assert.equal(graph.valid,true);
-  assert.equal(graph.loadOrder.at(-1),id(0));
-  assert.deepEqual(analyzeImpact(manifest.resources,id(3)).allAffected,[id(0),id(1)]);
+  assert.equal(graph.loadOrder.length,5);
+  for(const scene of [id(0),id(4)]) for(const prerequisite of [id(1),id(2),id(3)]) assert.ok(graph.loadOrder.indexOf(prerequisite)<graph.loadOrder.indexOf(scene));
+  assert.deepEqual(analyzeImpact(manifest.resources,id(3)).allAffected,[id(0),id(1),id(4)]);
   assert.equal(manifest.resources.find(r=>r.id===id(3)).description,'Unity script: Assets/Scripts/Movement.cs');
   const renamed=structuredClone(reviewed);
   renamed.assets[3].path='Assets/Scripts/Locomotion.cs';
@@ -34,7 +35,7 @@ test('reviewed Unity-format fixture maps serialized GUID references and produces
   const after=parseUnityExport(bytes(renamed));
   const diff=compareSnapshots(parseManifest(bytes(manifest)),parseManifest(bytes(after)));
   assert.equal(after.resources.find(r=>r.id===id(3)).description,'Unity script: Assets/Scripts/Locomotion.cs');
-  assert.deepEqual(analyzeImpact(after.resources,id(3)).allAffected,[id(0),id(1)]);
+  assert.deepEqual(analyzeImpact(after.resources,id(3)).allAffected,[id(0),id(1),id(4)]);
   assert.equal(diff.resources.added.length,0);
   assert.equal(diff.resources.removed.length,0);
   assert.deepEqual(diff.resources.modified,[{id:id(3),fields:['description'],addedDependencies:[],removedDependencies:[]}]);
@@ -56,7 +57,7 @@ test('reviewed import refuses excess assets/dependencies and invalid identity/pa
     assert.throws(()=>parseUnityExport(bytes(changed)));
   }
   const incomplete=structuredClone(reviewed);
-  incomplete.assets.pop();incomplete.documentation=[];
+  incomplete.assets=incomplete.assets.filter(asset=>asset.guid!==reviewed.assets[3].guid);incomplete.documentation=[];
   const graph=analyzeGraph(parseUnityExport(bytes(incomplete)).resources);
   assert.equal(graph.valid,false);
   assert.ok(graph.missing.some(edge=>edge.dependencyId===id(3)));
@@ -84,7 +85,7 @@ test('CLI imported metadata is sufficient for official MCP navigation from outsi
     assert.equal(relevant.data.selectedDocs[0]?.id,id(3));
     assert.deepEqual(readFileSync(source),rawBefore);
     assert.deepEqual(readdirSync(dir).sort(),['manifest.json','reviewed.json']);
-    const broken=structuredClone(reviewed);broken.assets.pop();broken.documentation=[];
+    const broken=structuredClone(reviewed);broken.assets=broken.assets.filter(asset=>asset.guid!==reviewed.assets[3].guid);broken.documentation=[];
     writeFileSync(source,bytes(broken));
     const failure=invoke(); assert.equal(failure.status,2,failure.stderr); assert.equal(analyzeGraph(JSON.parse(failure.stdout).resources).valid,false);
     writeFileSync(source,'{}');const malformed=invoke();assert.equal(malformed.status,1);assert.equal(malformed.stdout,'');

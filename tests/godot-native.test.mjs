@@ -29,6 +29,7 @@ test('native Godot 4 dependency export follows real scene edits and refuses unap
     const exportTo=output=>run(engine,['--headless','--path',project,'--script','res://export_context.gd','--',output]);
     const check=output=>run(process.execPath,[cli,'--check-manifest',output]);
     const evaluate=output=>run(process.execPath,[cli,'--evaluate-context',output,evaluationCases]);
+    const compare=(before,after)=>run(process.execPath,[cli,'--compare-context',before,after,evaluationCases]);
     const virtual=exportTo('res://unexpected.json');
     assert.equal(virtual.status,2);
     assert.equal(existsSync(join(project,'unexpected.json')),false);
@@ -62,6 +63,16 @@ test('native Godot 4 dependency export follows real scene edits and refuses unap
     const changedQuality=evaluate(noEdge);
     assert.equal(changedQuality.status,2,changedQuality.stderr);
     assert.ok(JSON.parse(changedQuality.stdout).cases.every(c=>c.issues.includes('prerequisite-ground-truth')));
+    const paired=compare(original,noEdge);
+    assert.equal(paired.status,2,paired.stderr);
+    const regression=JSON.parse(paired.stdout);
+    assert.equal(regression.baseline.passedCases,2);
+    assert.equal(regression.candidate.passedCases,0);
+    assert.equal(regression.regressedCases.length,2);
+    assert.ok(regression.cases.every(c=>c.newPrerequisiteDrift.removed.includes('spawn-rules')));
+    const recovered=compare(noEdge,original);
+    assert.equal(recovered.status,0,recovered.stderr);
+    assert.equal(JSON.parse(recovered.stdout).recoveredCases.length,2);
 
     // A resource existing in the test project but outside the explicit allowlist
     // must NOT silently enter the exported context.

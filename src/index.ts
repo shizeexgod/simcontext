@@ -23,5 +23,5 @@ export { parseUnityExport, loadUnityExport } from './adapters/unity/reviewed-exp
 export { captureHandoff, checkHandoff, parseHandoffJson } from './handoff/reviewed.js';
 export type { ReviewedHandoff, HandoffStatus, HandoffRevisionStatus, HandoffReport } from './handoff/reviewed.js';
 
-export { evaluateContext, formatContextEvaluation, parseContextEvaluationJson } from './context/evaluation.js';
-export type { ContextEvaluationReport } from './context/evaluation.js';
+export { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from './context/evaluation.js';
+export type { ContextEvaluationReport, ContextComparisonReport } from './context/evaluation.js';

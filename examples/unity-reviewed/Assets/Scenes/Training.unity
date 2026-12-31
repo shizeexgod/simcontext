@@ -1,0 +1,13 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1000
+GameObject:
+  m_Name: Training
+  m_Component:
+  - component: {fileID: 1001}
+--- !u!114 &1001
+MonoBehaviour:
+  m_GameObject: {fileID: 1000}
+  m_Enabled: 1
+  m_Script: {fileID: 11500000, guid: 3a000000000000000000000000000003, type: 3}
+  playerPrefab: {fileID: 2000, guid: 2a000000000000000000000000000002, type: 3}

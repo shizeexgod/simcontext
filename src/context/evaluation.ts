@@ -117,3 +117,65 @@ export function formatContextEvaluation(report:ContextEvaluationReport):string {
     `${c.passed?'PASS':'FAIL'} ${c.id}: resources ${recall(c.recall.resources)}, prerequisites ${recall(c.recall.prerequisites)}, docs ${recall(c.recall.documentation)}; ${c.projection.bytes}/${c.request.maxBytes} bytes, ${c.projection.exactTokens}/${c.request.maxProjectionTokens} tokens.${c.issues.length?' '+c.issues.join(', '):''}`);
   return lines.join('\n');
 }
+
+/** Compare two explicitly reviewed versions with exactly the same case suite. */
+export function compareContextEvaluations(baselineSnapshot:Snapshot,candidateSnapshot:Snapshot,reviewedCases:unknown) {
+  const baseline=evaluateContext(baselineSnapshot,reviewedCases);
+  const candidate=evaluateContext(candidateSnapshot,reviewedCases);
+  // evaluateContext already requires the same suite project/example and validates any snapshot pin.
+  if(baseline.suiteDigest!==candidate.suiteDigest) throw new Error('Evaluation suite changed during comparison.');
+  const cases=baseline.cases.map((before,index)=>{
+    const after=candidate.cases[index]!;
+    if(before.id!==after.id) throw new Error('Evaluation cases changed during comparison.');
+    const transition=before.passed?(after.passed?'passed':'regressed'):(after.passed?'recovered':'failing');
+    const introducedIssues=difference(after.issues,before.issues);
+    const resolvedIssues=difference(before.issues,after.issues);
+    const newMissing={
+      resources:difference(after.recall.resources.missing,before.recall.resources.missing),
+      prerequisites:difference(after.recall.prerequisites.missing,before.recall.prerequisites.missing),
+      documentation:difference(after.recall.documentation.missing,before.recall.documentation.missing),
+    };
+    const newExcludedSelected={
+      resources:difference(after.excludedSelected.resources,before.excludedSelected.resources),
+      documentation:difference(after.excludedSelected.documentation,before.excludedSelected.documentation),
+    };
+    const newPrerequisiteDrift={
+      added:difference(after.scope.addedPrerequisites,before.scope.addedPrerequisites),
+      removed:difference(after.scope.removedPrerequisites,before.scope.removedPrerequisites),
+    };
+    const newFailureEvidence=introducedIssues.length>0||
+      Object.values(newMissing).some(ids=>ids.length>0)||
+      Object.values(newExcludedSelected).some(ids=>ids.length>0)||
+      Object.values(newPrerequisiteDrift).some(ids=>ids.length>0);
+    return {
+      id:before.id,transition,newFailureEvidence,
+      baseline:before,candidate:after,introducedIssues,resolvedIssues,newMissing,newExcludedSelected,newPrerequisiteDrift,
+      // Signed candidate-minus-baseline deltas on the same projection shape; size alone is not an accuracy judgment.
+      projectionDelta:{
+        bytes:after.projection.bytes-before.projection.bytes,
+        exactTokens:after.projection.exactTokens-before.projection.exactTokens,
+        fullBytes:after.projection.fullBytes-before.projection.fullBytes,
+        fullExactTokens:after.projection.fullExactTokens-before.projection.fullExactTokens,
+      },
+    };
+  });
+  const newFailureEvidenceCases=cases.filter(c=>c.newFailureEvidence).map(c=>c.id);
+  return {
+    schema:'simcontext-context-comparison/v1' as const,evidence:'reviewed-metadata-known-answers-only' as const,
+    suiteId:baseline.suiteId,suiteDigest:baseline.suiteDigest,project:baseline.project,
+    baseline:{snapshotId:baseline.snapshotId,graphValid:baseline.graphValid,passedCases:baseline.passedCases},
+    candidate:{snapshotId:candidate.snapshotId,graphValid:candidate.graphValid,passedCases:candidate.passedCases},
+    totalCases:cases.length,regressedCases:cases.filter(c=>c.transition==='regressed').map(c=>c.id),
+    recoveredCases:cases.filter(c=>c.transition==='recovered').map(c=>c.id),newFailureEvidenceCases,
+    allPassed:candidate.allPassed && newFailureEvidenceCases.length===0,cases,
+  };
+}
+export type ContextComparisonReport=ReturnType<typeof compareContextEvaluations>;
+
+export function formatContextComparison(report:ContextComparisonReport):string {
+  const signed=(n:number)=>n>0?`+${n}`:`${n}`;
+  return [
+    `Context comparison ${report.suiteId} (${report.project.id}): ${report.baseline.passedCases}/${report.totalCases} -> ${report.candidate.passedCases}/${report.totalCases} cases passed. ${report.allPassed?'PASS':'FAIL'} (local metadata only).`,
+    ...report.cases.map(c=>`${c.transition.toUpperCase()} ${c.id}: ${signed(c.projectionDelta.bytes)} bytes, ${signed(c.projectionDelta.exactTokens)} tokens.${c.candidate.issues.length?' '+c.candidate.issues.join(', '):''}`),
+  ].join('\n');
+}
