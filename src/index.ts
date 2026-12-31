@@ -25,3 +25,6 @@ export type { ReviewedHandoff, HandoffStatus, HandoffRevisionStatus, HandoffRepo
 
 export { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from './context/evaluation.js';
 export type { ContextEvaluationReport, ContextComparisonReport } from './context/evaluation.js';
+
+export { captureSourceInventory, checkSourceInventory, parseSourceInventoryJson } from './source/inventory.js';
+export type { SourceInventory, SourceInventoryCheck } from './source/inventory.js';

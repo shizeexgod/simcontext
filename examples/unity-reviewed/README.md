@@ -39,6 +39,10 @@ Use explicitly selected Asset Database assets, not a project-wide crawl:
 
 A real Unity Editor run, compilation, manual selection/preview, serialized import, actual rename/delete and package/built-in reference behavior are acceptance gates before calling this a native Editor adapter.
 
+## Local reviewed source fingerprint example
+
+The explicit [source-files.json](source-files.json) maps the authored Movement and ArenaSpawner scripts to their reviewed GUID-derived resource IDs. The [source inventory](../../docs/source-inventory.md) hashes only these chosen files locally; in a temporary test copy changing Movement's method body changes its digest without changing the Unity metadata snapshot identity. This is local byte-level evidence, not a Unity compilation or semantic code analysis.
+
 ## Context efficiency acceptance
 
 The [reviewed context evaluation](../../docs/context-evaluation.md) includes Movement navigation and an all-resources Arena completeness case. Four tighter paired cases (Arena versus Training in both lexical ranking modes) permit only one scene plus its three shared prerequisites and forbid the competing scene. Swapping the query without relabelling expected IDs fails those cases; this tests discrimination on the authored fixture, not semantic retrieval or a Unity Editor process.

@@ -1,0 +1,8 @@
+{
+  "sourceFilesVersion": 1,
+  "project": {"id":"unity-referenced-arena","example":true},
+  "files": [
+    {"id":"movement-script","resourceId":"unity-4a000000000000000000000000000004","path":"Assets/Scripts/Movement.cs"},
+    {"id":"arena-spawner-script","resourceId":"unity-3a000000000000000000000000000003","path":"Assets/Scripts/ArenaSpawner.cs"}
+  ]
+}
