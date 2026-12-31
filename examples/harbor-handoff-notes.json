@@ -1,0 +1,20 @@
+{
+  "reviewedNotesVersion": 1,
+  "project": { "id": "harbor-sample", "example": true },
+  "notes": [
+    {
+      "id": "inventory-order",
+      "kind": "decision",
+      "title": "Preserve dependency order",
+      "summary": "The Harbor inventory resource depends on core. Review its prerequisites and approved documentation before changing startup order.",
+      "resourceIds": ["inventory"]
+    },
+    {
+      "id": "jobs-hud",
+      "kind": "handoff",
+      "title": "Review job-state consumers",
+      "summary": "Jobs depends on core and inventory, and the HUD depends on jobs. Recheck the resource graph when changing the job-state schema.",
+      "resourceIds": ["hud"]
+    }
+  ]
+}

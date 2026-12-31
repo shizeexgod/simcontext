@@ -75,6 +75,10 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 
 Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimContext manifest using `--import-unity`. The [original Unity-format fixture and contract](examples/unity-reviewed/README.md) show how scenes, prefabs and linked scripts can be navigated without exposing source files. This is a tested portable ingestion route, **not** a verified Unity Editor integration; an editor collector and actual Unity import tests are pending.
 
+## Reviewed handoffs
+
+Bind reviewed decisions/handoffs to a selected project snapshot and its resource prerequisites, or explicitly pin a declared commit marker. `--capture-handoff` emits a local artifact; `--check-handoff` reports changed/missing resources and suppresses stale summaries. It does not read Git, inspect code bodies, or edit settings. See [reviewed handoff freshness](docs/handoff.md).
+
 ## Obsidian
 
 ```sh

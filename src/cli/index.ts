@@ -3,7 +3,8 @@ import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createServer } from '../mcp/server.js';
 import { DemoAdapter } from '../adapters/demo.js';
 import { SnapshotAdapter } from '../adapters/snapshot.js';
-import { loadManifest } from '../project/manifest.js';
+import { loadManifest, readExplicitJson } from '../project/manifest.js';
+import { captureHandoff, checkHandoff, parseHandoffJson } from '../handoff/reviewed.js';
 import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
 import { analyzeGraph } from '../project/graph.js';
@@ -17,6 +18,13 @@ const args = process.argv.slice(2);
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
+  } else if (args.length === 3 && args[0] === '--capture-handoff' && args[1] && args[2]) {
+    const artifact = captureHandoff(await loadManifest(args[1]), parseHandoffJson(await readExplicitJson(args[2])));
+    console.log(JSON.stringify(artifact, null, 2));
+  } else if ((args.length === 3 || (args.length === 4 && args[3])) && args[0] === '--check-handoff' && args[1] && args[2]) {
+    const report = checkHandoff(await loadManifest(args[1]), parseHandoffJson(await readExplicitJson(args[2])), args[3]);
+    console.log(JSON.stringify(report, null, 2));
+    if (!report.allFresh) process.exitCode = 2;
   } else if (args.length === 3 && args[0] === '--diff' && args[1] && args[2]) {
     const diff = compareSnapshots(await loadManifest(args[1]), await loadManifest(args[2]));
     console.log(JSON.stringify(diff, null, 2));
@@ -65,7 +73,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --host-config <json> | --import-unity <reviewed-export.json> | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> | --check-manifest <json> | --host-config <json> | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> | --check-handoff <manifest> <handoff.json> [sourceRevision] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -73,6 +81,8 @@ try {
     console.error('SimContext: ' + error.message);
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
+  } else if (args[0] === '--capture-handoff' || args[0] === '--check-handoff') {
+    console.error('SimContext: cannot validate the selected handoff inputs. Use same-project snapshot metadata, valid reviewed note IDs/scopes, and an optional full hexadecimal commit marker.');
   } else if (args[0] === '--import-unity') {
     console.error('SimContext: cannot import the selected Unity metadata export. Use reviewed Unity export v1 (1–32 assets, at most ten direct dependencies each). No asset paths are opened.');
   } else if (args[0] === '--inspect' && (error as NodeJS.ErrnoException).code === 'EEXIST') {
