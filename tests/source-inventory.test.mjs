@@ -4,7 +4,8 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {copyFileSync,linkSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,realpathSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {basename,dirname,join,parse as parsePath} from 'node:path';
+import {realpath} from 'node:fs/promises';
+import {basename,dirname,join,resolve,parse as parsePath} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseManifest,parseUnityExport,captureSourceInventory,checkSourceInventory,parseSourceInventoryJson} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
@@ -17,9 +18,10 @@ const movement=reviewed.files.find(f=>f.id==='movement-script'), spawner=reviewe
 const entry=(inventory,id)=>inventory.files.find(f=>f.id===id);
 const clone=structuredClone;
 function staging(){
-  const dir=realpathSync(mkdtempSync(join(tmpdir(),'simcontext-source-inventory-')));
+  // Match the native async realpath used by the inventory (not the legacy sync path walker).
+  const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-source-inventory-')));
   const rootPath=join(dir,'reviewed root Việt');mkdirSync(rootPath);
-  const root=realpathSync(rootPath);
+  const root=realpathSync.native(rootPath);
   for(const file of reviewed.files){
     const path=join(root,file.path);mkdirSync(dirname(path),{recursive:true});copyFileSync(join(fixture,file.path),path);
   }
@@ -34,6 +36,7 @@ function assertSafeError(error,root){
 test('source fingerprints are deterministic and detect a real C# method-body edit under identical Unity metadata',async()=>{
   const f=staging();
   try{
+    assert.ok(await realpath(f.root)===resolve(f.root),'Native fixture root must agree with async canonicalization.');
     const baseline=await captureSourceInventory(snapshot,f.root,reviewed);
     assert.equal(baseline.complete,true);
     assert.match(baseline.inventoryId,/^sha256:[a-f0-9]{64}$/);

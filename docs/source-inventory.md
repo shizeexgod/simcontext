@@ -12,7 +12,7 @@ node dist/cli/index.js --capture-source reviewed-context.json examples/unity-rev
 node dist/cli/index.js --check-source reviewed-context.json examples/unity-reviewed examples/unity-reviewed/source-files.json reviewed-source-inventory.json
 ```
 
-When the checkout path uses an alias (for example a symlinked parent or noncanonical case), use the actual canonical project root path instead. The [source selection](../examples/unity-reviewed/source-files.json) points only to the two original hand-authored C# fixture scripts. Tests edit Movement's method body in a temporary copy and verify the content fingerprint changes while the Unity-format metadata snapshot stays identical. No Unity Editor execution or compilation is involved.
+When the checkout path uses an alias (for example a symlinked parent or noncanonical case), use the actual canonical project root path instead. To obtain the operating system's native canonical spelling locally, use Node's `fs.realpathSync.native` on the explicitly chosen directory; the inventory checks against native realpath and does not silently accept path aliases. The [source selection](../examples/unity-reviewed/source-files.json) points only to the two original hand-authored C# fixture scripts. Tests edit Movement's method body in a temporary copy and verify the content fingerprint changes while the Unity-format metadata snapshot stays identical. No Unity Editor execution or compilation is involved.
 
 ## Explicit selection v1
 
