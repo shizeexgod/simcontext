@@ -36,4 +36,5 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci --ignore-scripts
+      - run: npm run schema:check
       - run: npm run test:package

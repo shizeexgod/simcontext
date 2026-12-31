@@ -2,18 +2,17 @@
 
 **Give AI coding agents the project context they actually need — without handing them a filesystem, shell, or live server.**
 
-SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It works with Claude Code, Codex, Grok, Gemini, Cursor, or any MCP-compatible client. No proprietary engine, no paid cloud, no LLM of its own.
+SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It exposes a standard MCP interface intended for compatible clients, including Claude Code and Codex. No proprietary engine, no paid cloud, no LLM of its own.
 
-The current release (0.12.0) provides:
+The current source provides:
 - A versioned **Project Context Manifest** (JSON Schema + Zod)
 - Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
-- A safe **read-only MCP gateway** with seven tools
+- A safe **read-only MCP gateway** with ten tools
 - CLI for validation and graph reports
 - Two adapters: synthetic demo and reviewed local-manifest snapshot
 - Adaptive Context Engine (`get_adaptive_context`) with token estimates and measurable savings
 - Fully local Context Inspector (SVG, no CDN) via `--inspect`
 - `npm run benchmark` for reproducible size comparisons
-- Minimal local Context Inspector (`--inspect`)
 - Arena example project
 - Full unit, contract, and real MCP stdio tests
 
@@ -51,13 +50,16 @@ Create an explicit JSON export that matches [docs/manifest.md](docs/manifest.md)
 | `analyze_resource_graph` | Missing/duplicate deps, cycles, partial order |
 | `get_dev_status` | Explicitly static snapshot status |
 | `get_diagnostics` | Derived static diagnostics |
+| `get_adaptive_context` | Query-focused resource and documentation context |
+| `analyze_impact` | Direct and transitive dependents |
+| `get_agent_briefing` | Static briefing, graph health and highest-impact resources |
 
 Every result includes provenance (`source`, `example`, `contractVersion`, `snapshotId`). Outputs are bounded.
 
 
 ## Measured context reduction
 
-Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large synthetic example, adaptive selection under limits of 5 resources / 3 docs reduces exact tokens by approximately 74% versus the full manifest (`npm run benchmark`). Smaller examples show lower ratios. Both exact and approximate counts are returned.
+Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large synthetic example, adaptive selection under limits of 5 resources / 3 docs reduces exact tokens by approximately 74% versus the full resource/documentation projection (`npm run benchmark`). These are synthetic size measurements, not a measurement of host tokens, costs, or answer quality. Smaller examples show lower ratios. Both exact and approximate counts are returned.
 
 ## Exporter example
 
@@ -69,7 +71,7 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 node dist/cli/index.js --obsidian examples/harbor-project.json ./vault
 ```
 
-Open `./vault` as an Obsidian vault. You get:
+Use a new or empty directory (do not point this command at your personal vault). Open `./vault` as an Obsidian vault. You get:
 
 - Graph view (wikilinks + color groups by kind)
 - `Resource Graph.canvas` with dependency edges
@@ -84,7 +86,7 @@ MCP tool `get_agent_briefing` returns a compact static summary (graph health, ri
 
 ## Status
 
-This is an early public release based on a previously private prototype. Real Claude Code / Codex / Windows / macOS interactive verification and live project adapters are still pending. The Harbor example and demo adapter are fully tested.
+This is an early public project based on a previously private prototype. Automated Windows/Linux and macOS CI is distinct from interactive Claude Code / Codex host verification and live project adapters, which remain pending. Npm registry publication is not established by CI. The Harbor example and demo adapter are fully tested.
 
 See [ROADMAP.md](ROADMAP.md), [docs/architecture.md](docs/architecture.md), [docs/security-model.md](docs/security-model.md), and [CHANGELOG.md](CHANGELOG.md).
 
