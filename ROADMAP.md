@@ -7,13 +7,16 @@
 - 0.4.0 — Benchmark, large example, adapters guide
 - 0.5.0 — Local SVG inspector, CI matrix
 - 0.6.0 — Real cl100k_base tokenizer, node-multiplayer exporter
-- 0.7.0 — Docs review and fixes, Godot-style exporter, public exports of adaptive helpers
+- 0.7.0 — Docs review, Godot-style exporter
+- 0.7.1 — CI fixes (Windows paths, package job, portable tests)
+- 0.8.0 — Dual ranking methods (keyword-overlap / tfidf-lite) with measured comparison
+- 0.8.1 — Package file list includes ranking module
 
 ## Near-term
 
-- Stronger adaptive ranking (e.g. TF-IDF or simple embedding-free scoring) with side-by-side measurements against keyword overlap
 - One more exporter pattern (Colyseus-style rooms or Unity ScriptableObject list)
 - Optional write-path design document (no implementation until security review)
+- Make package file list less brittle (generate expected set or document the rule)
 
 ## Later
 

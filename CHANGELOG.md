@@ -1,6 +1,12 @@
 # Changelog
 
+## 0.8.1 — 2026-12-31
+
+- Package verification now includes `dist/context/ranking.js` and `.d.ts`.
+- `npm run test:package` passes (47 files).
+
 ## 0.8.0 — 2026-12-30
+
 
 - Adaptive Context supports two ranking methods: `keyword-overlap` (default) and `tfidf-lite`.
 - `tfidf-lite` computes IDF only over the current snapshot (no external corpus).

@@ -17,7 +17,7 @@ const expected = [
   'examples/harbor-project.json', 'examples/arena-project.json', 'examples/large-project.json',
   'examples/node-multiplayer/export-manifest.mjs', 'examples/node-multiplayer/resources.js',
   'examples/godot-style/README.md', 'examples/godot-style/export-manifest.mjs', 'examples/godot-style/resources.gd.example',
-  ...['index', 'contracts/index', 'adapters/demo', 'adapters/snapshot', 'project/manifest', 'project/graph', 'mcp/server', 'cli/index', 'context/adaptive', 'context/tokens', 'inspector/generate'].flatMap(s => [`dist/${s}.js`, `dist/${s}.d.ts`]),
+  ...['index', 'contracts/index', 'adapters/demo', 'adapters/snapshot', 'project/manifest', 'project/graph', 'mcp/server', 'cli/index', 'context/adaptive', 'context/tokens', 'context/ranking', 'inspector/generate'].flatMap(s => [`dist/${s}.js`, `dist/${s}.d.ts`]),
 ].sort();
 
 function runNpm(args, cwd = root, json = false) {
