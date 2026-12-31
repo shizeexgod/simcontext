@@ -107,6 +107,13 @@ test('actual MCP exact qualified navigation and known cross-module impact under 
       assert.deepEqual(impact.impact.rows.filter(r=>r.relation==='direct-dependent').map(r=>r.qualifiedId),actual.directlyAffected);
       assert.deepEqual(impact.impact.rows.filter(r=>r.relation==='transitive-dependent').map(r=>r.qualifiedId),actual.transitivelyAffected);
       assert.equal(impact.impact.returnedRows,14);budget(impact.impact,32,8192,2048);
+      const clientJobs=await call(client,'analyze_workspace_impact',{resourceId:'client/jobs',maxRows:32,maxBytes:8192,maxTokens:2048});
+      const servicesJobs=await call(client,'analyze_workspace_impact',{resourceId:'services/jobs',maxRows:32,maxBytes:8192,maxTokens:2048});
+      assert.equal(clientJobs.impact.totals.directDependents,0);
+      assert.equal(clientJobs.impact.totals.transitiveDependents,0);
+      assert.deepEqual(servicesJobs.impact.rows.filter(r=>r.relation==='direct-dependent').map(r=>r.qualifiedId),['client/jobs','services/tutorial']);
+      assert.ok(impact.impact.rows.some(r=>r.relation==='direct-dependent'&&r.qualifiedId==='services/inventory'));
+      assert.ok(impact.impact.rows.some(r=>r.relation==='transitive-dependent'&&r.qualifiedId==='client/inventory'));
       const limited=await call(client,'analyze_workspace_impact',{resourceId:'core/storage',maxRows:2,maxBytes:8192,maxTokens:2048});
       assert.deepEqual(limited.impact.totals,impact.impact.totals);
       assert.deepEqual(limited.impact.rows.map(r=>r.relation),['direct-prerequisite','direct-dependent']);
@@ -120,6 +127,7 @@ test('actual MCP exact qualified navigation and known cross-module impact under 
         ['search_workspace_resources',{query:'core',path:f.planPath}],
         ['search_workspace_resources',{query:'core',moduleIds:['core','core']}],
         ['analyze_workspace_impact',{resourceId:'core'}],
+        ['analyze_workspace_impact',{resourceId:'jobs'}],
         ['analyze_workspace_impact',{resourceId:'core/missing'}],
         ['analyze_workspace_impact',{resourceId:'core/storage',maxBytes:8193}],
         ['get_workspace_summary',{maxTokens:2049}],
