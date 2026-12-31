@@ -19,3 +19,23 @@ Both bundles must share the same workspace identity and example status. A shared
 Each bounded list includes an exact count, up to 24 complete rows and an explicit truncation flag; the report has a 128 KiB encoded cap. The graph summary, module rows and source status groups are exact for the selected artifacts. Exit 0 means both reviewed graphs are valid, **not** that there were no changes; 2 means a structurally accepted graph is invalid (report emitted), 1 means invalid input/identity/size (no report). Nothing is written.
 
 SDK: `compareWorkspaceBundles(beforeBytes, afterBytes)` validates both bundles and returns the same report. No MCP runtime source reads, Git/authenticity verification, dependency discovery, automatic refresh, source access or model-backed token-savings claims. Compare newly reviewed snapshots when files change.
+
+## Agent-facing revision briefing
+
+A portable workspace MCP session can optionally start with **one explicit reviewed baseline bundle**:
+
+```sh
+simcontext --workspace-bundle-host-config after.bundle.json --baseline before.bundle.json
+simcontext --workspace-bundle after.bundle.json --baseline before.bundle.json
+```
+
+Generate and review the local host-config preview, then use it as a stdio server entry. Both artifacts are selected at startup, validated against the same workspace and module project identities, and compared once. No tool can select another baseline/filename or reload the comparison. The original workspace and single-manifest sessions behave as before when this optional startup flag is absent.
+
+`get_workspace_revision_brief` is advertised only with a validated baseline. Optional `category` distinguishes:
+
+- `roots`: known changed qualified resources across the reviewed revisions.
+- `after-impact` / `before-impact`: aggregate dependent rows excluding roots on that graph side, direct takes precedence over transitive-only. Invalid graph side has `null` impact, never an estimate.
+- `source`: reviewed evidence for common selected resources, including changed, matching selected files, changed coverage and missing coverage in either/both revisions.
+- `all` (default): roots, current impact, previous impact, then source evidence. Its count is the sum of category row counts, not a count of distinct resource IDs across categories. A resource may occur once per category/side.
+
+Every output includes exact bundle/plan pins, graph validity, resource and root totals, per-side impact counts (or null), source coverage status totals and static `verifiedLive:false`. The CLI comparison itself samples at most 24 complete rows per category/subgroup; `matchedRows` refers to the **full** selected category count, `availableSampleRows` to this comparison's available sample, and `comparisonTruncated` flags any omitted rows. The further MCP projection has `budgetTruncated`, `returnedRows` and overall `truncated`. The usual `maxRows`, `maxBytes` and `maxTokens` bound the exact JSON row projection (not the fixed report metadata or model context); bytes and `cl100k_base` token estimates are measured from returned rows only. Use a specific category to focus the bounded result. See the separate CLI comparison for diagnostics. No paths, source code, config/document text, live refresh or model-backed savings claim.

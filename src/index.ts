@@ -45,3 +45,5 @@ export { serializeWorkspaceBundle, parseWorkspaceBundle, loadWorkspaceBundle, MA
 
 export { compareWorkspaceBundles } from './project/workspace-diff.js';
 export type { WorkspaceBundleDiff } from './project/workspace-diff.js';
+
+export { createWorkspaceRevisionBrief } from './project/revision-brief.js';

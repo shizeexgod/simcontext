@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional portable workspace MCP baseline and read-only revision briefing with exact known change, impact and source coverage counts, explicit comparison/projection truncation and bounded whole rows; no baseline means no extra tool.
+
 - Added dedicated required Linux native Godot integration CI with pinned official 4.8 stable archive SHA-256/version checks and focused installed-tarball native tests; missing/skipped native suites fail rather than silently passing.
 
 - Added reviewed Godot selection v2 with approved GDScript references and explicit owner-declared script dependencies, separately pinned stdout provenance; scripts are not dependency-enumerated or loaded by the worker. Manifest v1 and selection v1 remain compatible.
