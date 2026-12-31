@@ -8,7 +8,7 @@ The current source provides:
 - A versioned **Project Context Manifest** (JSON Schema + Zod)
 - Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
 - A safe **read-only MCP gateway** with ten tools
-- CLI for validation and graph reports
+- CLI for validation, graph reports, and [snapshot comparisons](docs/snapshot-diff.md)
 - Two adapters: synthetic demo and reviewed local-manifest snapshot
 - Adaptive Context Engine (`get_adaptive_context`) with token estimates and measurable savings
 - Fully local Context Inspector (SVG, no CDN) via `--inspect`

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare two explicitly chosen, same-project manifests with `--diff`: report changed resource fields, dependency edges, affected dependents and graph health without returning raw descriptions or excerpts.
+
 - Adaptive context prioritizes lexical matches and their prerequisites, supports NFC words and Han bigrams, and enforces a UTF-8 projection budget exposed through MCP. Added known-answer multilingual and budget checks.
 
 - CLI accepts the documented explicit output arguments for Inspector and Obsidian while rejecting unexpected extra arguments.

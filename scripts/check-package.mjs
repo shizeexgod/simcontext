@@ -27,6 +27,7 @@ const required = [
   'dist/context/adaptive.js',
   'dist/context/ranking.js',
   'dist/inspector/generate.js',
+  'dist/project/diff.js', 'dist/project/diff.d.ts', 'docs/snapshot-diff.md',
 ];
 
 function runNpm(args, cwd = root, json = false) {
@@ -58,7 +59,12 @@ try {
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/harbor-project.json',import.meta.url)","new URL('./node_modules/simcontext/examples/harbor-project.json',import.meta.url)");
   writeFileSync(join(installed,'manifest.test.mjs'),manifestSmoke);
+  const diffSmoke=readFileSync(join(root,'tests','snapshot-diff.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/harbor-project.json',import.meta.url)","new URL('./node_modules/simcontext/examples/harbor-project.json',import.meta.url)");
+  writeFileSync(join(installed,'snapshot-diff.test.mjs'),diffSmoke);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit',tarball,'@modelcontextprotocol/client@2.6.0'],installed);
-  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }

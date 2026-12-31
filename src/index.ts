@@ -15,3 +15,6 @@ export type { RankingMethod } from './context/ranking.js';
 export { analyzeImpact } from './project/impact.js';
 export type { ImpactResult } from './project/impact.js';
 export { exportObsidianVault } from './obsidian/export.js';
+
+export { compareSnapshots, SnapshotComparisonError } from './project/diff.js';
+export type { SnapshotDiff } from './project/diff.js';
