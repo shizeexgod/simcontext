@@ -81,3 +81,5 @@ node dist/cli/index.js --check-manifest /tmp/colyseus-context.json
 ```
 
 Maps lobby / auth / game / state / client. Explicit registry only.
+
+Write operations are not implemented. See [write-path-design.md](write-path-design.md).
