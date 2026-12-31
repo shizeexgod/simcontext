@@ -1,0 +1,27 @@
+{
+  "reviewedNotesVersion": 1,
+  "project": {
+    "id": "unity-referenced-arena",
+    "example": true
+  },
+  "notes": [
+    {
+      "id": "movement-review",
+      "kind": "handoff",
+      "title": "Movement review",
+      "summary": "Check the movement speed calculation after changes.",
+      "resourceIds": [
+        "unity-4a000000000000000000000000000004"
+      ]
+    },
+    {
+      "id": "spawner-review",
+      "kind": "decision",
+      "title": "Spawner review",
+      "summary": "Review the spawner logic separately from movement.",
+      "resourceIds": [
+        "unity-3a000000000000000000000000000003"
+      ]
+    }
+  ]
+}

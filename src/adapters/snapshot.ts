@@ -8,7 +8,7 @@ import type { Snapshot } from '../project/manifest.js';
 import { checkHandoff, type HandoffReport } from '../handoff/reviewed.js';
 import { projectFreshHandoff } from '../handoff/projection.js';
 
-export interface SnapshotHandoffOptions { readonly handoff:unknown; readonly sourceRevision?:string; }
+export interface SnapshotHandoffOptions { readonly handoff:unknown; readonly sourceRevision?:string; readonly sourceInventory?:unknown; }
 
 type Issue={code:string;field:string;message:string};
 function validate(config:ProjectConfig, manifest:ProjectManifest) {
@@ -40,7 +40,7 @@ export class SnapshotAdapter implements DevelopmentAdapter {
     this.manifest=Manifest.parse(snapshot.manifest); // clone caller-owned input
     if(manifestIdentity(this.manifest)!==snapshot.snapshotId) throw new Error('Snapshot identity does not match validated manifest.');
     if(options && mode!=='local-manifest') throw new Error('Reviewed handoff is only supported for a selected local manifest.');
-    this.handoffReport=options?checkHandoff({manifest:this.manifest,snapshotId:snapshot.snapshotId},options.handoff,options.sourceRevision):undefined;
+    this.handoffReport=options?checkHandoff({manifest:this.manifest,snapshotId:snapshot.snapshotId},options.handoff,options.sourceRevision,options.sourceInventory):undefined;
     this.descriptor=Object.freeze({id:this.manifest.project.id,mode,contractVersion:CONTRACT_VERSION,
       example:mode==='synthetic-demo'||this.manifest.project.example,snapshotId:snapshot.snapshotId});
   }

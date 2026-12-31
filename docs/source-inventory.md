@@ -1,6 +1,6 @@
 # Reviewed local source fingerprints
 
-A metadata-only manifest can stay unchanged when a selected file's code changes. This explicit local inventory workflow hashes only the files the developer has reviewed and mapped to known resource IDs, then compares those byte fingerprints between reviewed versions. It is deliberately **separate** from metadata-only handoff freshness and does not give an MCP tool filesystem access.
+A metadata-only manifest can stay unchanged when a selected file's code changes. This explicit local inventory workflow hashes only the files the developer has reviewed and mapped to known resource IDs, then compares those byte fingerprints between reviewed versions. It can be used independently or explicitly linked to [source-aware reviewed handoff freshness](handoff.md#optional-source-aware-review). It does not give an MCP tool filesystem access.
 
 ## Try the authored Unity-format fixture
 
@@ -39,7 +39,7 @@ Check requires a complete valid same-project baseline inventory (including its r
 
 `changedFields` reports path/resourceId/content differences without source text. Check exits 0 only if all selected file identities and byte fingerprints are unchanged and current inventory is complete; changes/missing entries exit 2 with a report. Invalid/unreadable inputs or baseline mismatch exit 1 without a report. Incorrect CLI syntax exits 2 with usage.
 
-Metadata snapshot changes are reported separately as `metadataSnapshotChanged`; `allUnchanged` means this specific reviewed source selection, not the entire project's metadata or source. Use graph diff, metadata handoff and quality gates separately. A content-only edit can invalidate an old code handoff even when metadata stays identical, but automatic source-fingerprint linkage to handoff or MCP note selection is future work.
+Metadata snapshot changes are reported separately as `metadataSnapshotChanged`; `allUnchanged` means this specific reviewed source selection, not the entire project's metadata or source. Use graph diff, metadata handoff and quality gates separately. A content-only edit can invalidate an old code handoff even when metadata stays identical, so opt into reviewed source-aware handoff checks using the complete captured artifacts. The MCP server does not read source files and does not refresh inventories automatically.
 
 SDK: `captureSourceInventory(snapshot, root, reviewedFiles)`, `checkSourceInventory(snapshot, root, reviewedFiles, baseline)` and `parseSourceInventoryJson(bytes)`. Capture/check are async local I/O operations intended only for explicitly approved paths; no host or model is called.
 

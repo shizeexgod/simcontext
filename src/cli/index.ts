@@ -17,6 +17,24 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
+async function sourceArtifact(path:string|undefined):Promise<unknown>{
+  return path===undefined?undefined:parseSourceInventoryJson(await readExplicitJson(path));
+}
+// Optional current marker followed by an explicit inventory file; no arbitrary tool paths.
+function handoffTail(tail:string[],positionalRevision:boolean):{revision?:string,sourcePath?:string}{
+  let revision:string|undefined,sourcePath:string|undefined;
+  const rest=[...tail];
+  if(rest[0]&&rest[0]!=='--source-inventory'){
+    if(positionalRevision) revision=rest.shift();
+    else if(rest.shift()==='--revision') revision=rest.shift();
+    if(!revision) throw new Error('Invalid handoff revision arguments.');
+  }
+  if(rest.length){
+    if(rest.shift()!=='--source-inventory'||rest.length!==1||!rest[0]) throw new Error('Invalid handoff inventory arguments.');
+    sourcePath=rest.shift();
+  }
+  return {...(revision?{revision}:{}),...(sourcePath?{sourcePath}:{})};
+}
 try {
   if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
@@ -36,11 +54,12 @@ try {
     const report=evaluateContext(await loadManifest(args[1]),parseContextEvaluationJson(await readExplicitJson(args[2])));
     console.log(args[3]==='--text'?formatContextEvaluation(report):JSON.stringify(report,null,2));
     if(!report.allPassed) process.exitCode=2;
-  } else if (args.length === 3 && args[0] === '--capture-handoff' && args[1] && args[2]) {
-    const artifact = captureHandoff(await loadManifest(args[1]), parseHandoffJson(await readExplicitJson(args[2])));
+  } else if ((args.length === 3 || (args.length===5 && args[3]==='--source-inventory' && args[4])) && args[0] === '--capture-handoff' && args[1] && args[2]) {
+    const artifact = captureHandoff(await loadManifest(args[1]), parseHandoffJson(await readExplicitJson(args[2])),await sourceArtifact(args[4]));
     console.log(JSON.stringify(artifact, null, 2));
-  } else if ((args.length === 3 || (args.length === 4 && args[3])) && args[0] === '--check-handoff' && args[1] && args[2]) {
-    const report = checkHandoff(await loadManifest(args[1]), parseHandoffJson(await readExplicitJson(args[2])), args[3]);
+  } else if (args.length>=3 && args.length<=6 && args[0] === '--check-handoff' && args[1] && args[2]) {
+    const options=handoffTail(args.slice(3),true);
+    const report = checkHandoff(await loadManifest(args[1]), parseHandoffJson(await readExplicitJson(args[2])), options.revision,await sourceArtifact(options.sourcePath));
     console.log(JSON.stringify(report, null, 2));
     if (!report.allFresh) process.exitCode = 2;
   } else if (args.length === 3 && args[0] === '--diff' && args[1] && args[2]) {
@@ -53,16 +72,18 @@ try {
     // Missing/cyclic prerequisites remain visible.
     if (!analyzeGraph(manifest.resources).valid) process.exitCode = 2;
   } else if ((args[0] === '--manifest' || args[0] === '--host-config') && args[1] &&
-    args[2] === '--handoff' && args[3] &&
-    (args.length === 4 || (args.length === 6 && args[4] === '--revision' && args[5]))) {
+    args[2] === '--handoff' && args[3] && args.length<=8) {
     const manifestPath=resolve(args[1]), handoffPath=resolve(args[3]);
     const snapshot=await loadManifest(manifestPath);
     const handoff=parseHandoffJson(await readExplicitJson(handoffPath));
-    const adapter=new SnapshotAdapter(snapshot,'local-manifest',{handoff,...(args[5]?{sourceRevision:args[5]}:{})});
+    const options=handoffTail(args.slice(4),false);
+    const sourcePath=options.sourcePath===undefined?undefined:resolve(options.sourcePath);
+    const sourceInventory=await sourceArtifact(sourcePath);
+    const adapter=new SnapshotAdapter(snapshot,'local-manifest',{handoff,...(options.revision?{sourceRevision:options.revision}:{}),...(sourcePath?{sourceInventory}:{})});
     if(args[0]==='--manifest') {
       serveStdio(()=>createServer(adapter));
     } else {
-      const launchArgs=[fileURLToPath(import.meta.url),'--manifest',manifestPath,'--handoff',handoffPath,...(args[5]?['--revision',args[5]]:[])];
+      const launchArgs=[fileURLToPath(import.meta.url),'--manifest',manifestPath,'--handoff',handoffPath,...(options.revision?['--revision',options.revision]:[]),...(sourcePath?['--source-inventory',sourcePath]:[])];
       console.log(JSON.stringify({mcpServers:{simcontext:{command:process.execPath,args:launchArgs}}},null,2));
     }
   } else if (args.length === 2 && args[0] === '--host-config' && args[1]) {
@@ -104,7 +125,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>]] | --check-manifest <json> | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>]] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> | --check-handoff <manifest> <handoff.json> [sourceRevision] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] | --check-manifest <json> | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -117,7 +138,7 @@ try {
   } else if (args[0] === '--evaluate-context' || args[0] === '--compare-context') {
     console.error('SimContext: cannot validate the selected context evaluation inputs. Use a bounded same-project case suite with distinct reviewed expectations and valid budgets.');
   } else if (args[0] === '--capture-handoff' || args[0] === '--check-handoff' || ((args[0] === '--manifest' || args[0] === '--host-config') && args[2] === '--handoff')) {
-    console.error('SimContext: cannot validate the selected handoff inputs. Use same-project snapshot metadata, valid reviewed note IDs/scopes, and an optional full hexadecimal commit marker.');
+    console.error('SimContext: cannot validate the selected handoff inputs. Use same-project snapshot metadata, valid reviewed note IDs/scopes, an optional full hexadecimal commit marker and complete matching reviewed source inventories when selected.');
   } else if (args[0] === '--import-unity') {
     console.error('SimContext: cannot import the selected Unity metadata export. Use reviewed Unity export v1 (1–32 assets, at most ten direct dependencies each). No asset paths are opened.');
   } else if (args[0] === '--inspect' && (error as NodeJS.ErrnoException).code === 'EEXIST') {

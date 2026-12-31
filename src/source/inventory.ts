@@ -28,7 +28,7 @@ const Body=z.strictObject({
   inventoryVersion:z.literal(1),project:Project,snapshotId:hashId,complete:z.boolean(),
   files:z.array(FileEntry).min(1).max(MAX_FILES),
 });
-const Inventory=Body.extend({inventoryId:hashId});
+export const Inventory=Body.extend({inventoryId:hashId});
 type Choice=z.output<typeof FileChoice>;
 type Entry=z.output<typeof FileEntry>;
 export type SourceInventory=z.output<typeof Inventory>;
@@ -43,7 +43,7 @@ function uniqueFiles(files:readonly Choice[]):void{
 function inventoryIdentity(body:z.output<typeof Body>):string{
   return digest({...body,files:order(body.files)});
 }
-function validBaseline(raw:unknown):SourceInventory{
+export function validateCompleteInventory(raw:unknown):SourceInventory{
   const saved=Inventory.parse(raw);
   uniqueFiles(saved.files);
   const {inventoryId,...body}=saved;
@@ -56,6 +56,16 @@ function projectFor(snapshot:Snapshot){
   const manifest=Manifest.parse(snapshot.manifest);
   if(manifestIdentity(manifest)!==snapshot.snapshotId) throw new Error('Snapshot identity mismatch.');
   return manifest;
+}
+
+/** Validate a previously captured artifact against the exact selected metadata snapshot; no source reads. */
+export function inventoryForSnapshot(snapshot:Snapshot,raw:unknown):SourceInventory{
+  const manifest=projectFor(snapshot), inventory=validateCompleteInventory(raw);
+  const ids=new Set(manifest.resources.map(r=>r.id));
+  if(inventory.project.id!==manifest.project.id||inventory.project.example!==manifest.project.example||
+    inventory.snapshotId!==snapshot.snapshotId||inventory.files.some(f=>!ids.has(f.resourceId)))
+    throw new Error('Source inventory must match the selected project, snapshot and resource IDs.');
+  return inventory;
 }
 
 /** Only used with an explicitly reviewed, stable, local directory. */
@@ -166,7 +176,7 @@ export async function captureSourceInventory(snapshot:Snapshot,root:string,revie
 }
 export async function checkSourceInventory(snapshot:Snapshot,root:string,reviewedFiles:unknown,baseline:unknown){
   try{
-    const saved=validBaseline(baseline),manifest=projectFor(snapshot);
+    const saved=validateCompleteInventory(baseline),manifest=projectFor(snapshot);
     if(saved.project.id!==manifest.project.id||saved.project.example!==manifest.project.example) throw new Error('Wrong project.');
     const current=await collect(snapshot,root,reviewedFiles);
     const left=new Map(saved.files.map(f=>[f.id,f])),right=new Map(current.files.map(f=>[f.id,f]));
