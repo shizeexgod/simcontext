@@ -5,7 +5,7 @@ import type { createWorkspaceView } from '../project/workspace.js';
 
 const annotations={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false} as const;
 /** Separate reviewed workspace session, never a flattened manifest-v1 adapter. */
-export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView>,revision?:ReturnType<typeof createWorkspaceRevisionBrief>){
+export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView>,revision?:ReturnType<typeof createWorkspaceRevisionBrief>,enableTaskScope=false){
   const server=new McpServer({name:'simcontext-workspace',version:WORKSPACE_CONTRACT_VERSION},{
     instructions:'Read-only reviewed modular graph. Use qualified module/resource IDs, never paths. Only startup-selected static snapshots are represented; no live or semantic code access. Impact is withheld on invalid selected graphs.',
   });
@@ -40,5 +40,9 @@ export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView
     description:'Compare the explicitly selected baseline and current portable workspace bundles. Exact change, aggregate impact and source-evidence counts with separately bounded sample rows. Invalid graph side impact is null. Static reviewed artifacts, not live source verification.',
     inputSchema:WorkspaceInputs.get_workspace_revision_brief,outputSchema:WorkspaceOutputs.get_workspace_revision_brief,annotations,
   },args=>response('get_workspace_revision_brief',()=>revision(args)));
+  if(enableTaskScope)server.registerTool('get_workspace_task_scope',{
+    description:'Plan a change across one to eight explicit qualified resource roots. Exact deduplicated prerequisite/dependent sets, overlaps and index coverage, bounded rows. Null scope for invalid graphs. No live data, source bodies or file access.',
+    inputSchema:WorkspaceInputs.get_workspace_task_scope,outputSchema:WorkspaceOutputs.get_workspace_task_scope,annotations,
+  },args=>response('get_workspace_task_scope',()=>view.taskScope(args)));
   return server;
 }
