@@ -17,9 +17,9 @@ export function parseRetentionArgs(args) {
 }
 
 function assertNewDestination(root, destination) {
-  const parent = realpathSync(dirname(destination));
+  const parent = realpathSync.native(dirname(destination));
   const target = join(parent, basename(destination));
-  const inside = relative(realpathSync(root), target);
+  const inside = relative(realpathSync.native(root), target);
   assert.ok(inside && (inside === '..' || inside.startsWith('..' + (process.platform === 'win32' ? '\\' : '/')) || isAbsolute(inside)),
     'Retained package destination must be outside the checkout.');
   // lstat sees dangling symlinks too.
@@ -29,7 +29,9 @@ function assertNewDestination(root, destination) {
 }
 
 function sourceIdentity(root) {
-  assert.equal(realpathSync(git(root, ['rev-parse', '--show-toplevel'])), realpathSync(root), 'Expected the repository root.');
+  // Native realpath expands Windows 8.3 aliases (e.g. RUNNER~1).
+  // Compare canonical directory identity, not Git's presentation spelling.
+  assert.equal(relative(realpathSync.native(git(root, ['rev-parse', '--show-toplevel'])), realpathSync.native(root)), '', 'Expected the repository root.');
   assert.equal(git(root, ['status', '--porcelain=v1', '--untracked-files=all']), '', 'Retention requires a clean Git checkout.');
   const sourceCommit = git(root, ['rev-parse', 'HEAD']);
   const sourceTree = git(root, ['rev-parse', 'HEAD^{tree}']);
