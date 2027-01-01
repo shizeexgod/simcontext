@@ -18,7 +18,7 @@ const temp = mkdtempSync(join(tmpdir(), 'simcontext-pack-'));
 // and that preview, archive, and tarball agree. New dist modules and examples
 // no longer require a manual list update.
 const required = [
-  'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
+  'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md','VERIFICATION.md','ROADMAP.md','docs/godot-pong-csharp-review.md','examples/csharp-pong-review/manifest.json','examples/csharp-pong-review/source-files.json','examples/csharp-pong-review/inventory.json','examples/csharp-pong-review/index.json',
   'schemas/project-manifest.v1.json',
   'examples/harbor-project.json', 'examples/harbor-handoff-notes.json', 'examples/context-evaluation/godot-native-context.json', 'examples/context-evaluation/godot-cases.json', 'examples/context-evaluation/unity-cases.json', 'docs/context-evaluation.md', 'dist/context/evaluation.js', 'dist/context/evaluation.d.ts', 'dist/handoff/reviewed.js', 'dist/handoff/reviewed.d.ts', 'dist/handoff/projection.js', 'dist/handoff/projection.d.ts', 'docs/handoff.md', 'examples/unity-reviewed/reviewed-export.json', 'examples/unity-reviewed/Assets/Scenes/Arena.unity', 'examples/unity-reviewed/Assets/Scenes/Arena.unity.meta', 'examples/unity-reviewed/Assets/Scenes/Training.unity', 'examples/unity-reviewed/Assets/Scenes/Training.unity.meta', 'examples/unity-reviewed/source-files.json', 'examples/unity-reviewed/source-handoff-notes.json', 'dist/source/inventory.js', 'dist/source/inventory.d.ts', 'dist/source/navigation.js', 'dist/source/navigation.d.ts','dist/source/csharp-navigation.js','dist/source/csharp-navigation.d.ts','examples/unity-reviewed/Assets/Scripts/Movement.cs','examples/unity-reviewed/Assets/Scripts/ArenaSpawner.cs', 'docs/source-navigation.md', 'examples/source-navigation/source-files.json', 'examples/source-navigation/src/inventory.ts', 'examples/source-navigation/src/jobs.js', 'docs/source-inventory.md', 'dist/adapters/unity/reviewed-export.js',
   'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd', 'examples/godot-native/export_reviewed_context.gd','examples/godot-native/reviewed-selection.json','examples/godot-native/bomber-review-selection.json','examples/context-evaluation/bomber-context.json','examples/context-evaluation/bomber-cases.json','examples/context-evaluation/bomber-provenance.json','docs/godot-bomber-review.md','dist/adapters/godot/native.js','dist/adapters/godot/native.d.ts',
@@ -155,6 +155,8 @@ try {
   // Verify the actionable missing-parser error on a valid captured inventory, not invalid placeholder input.
   const {realpathSync}=await import('node:fs');
   const installedCli=join(installed,'node_modules','simcontext','dist','cli','index.js');
+  const versionOutput=spawnSync(process.execPath,[installedCli,'--version'],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(versionOutput.status,0,versionOutput.stderr);assert.equal(versionOutput.stdout.trim(),archive.version);
   const exampleRoot=realpathSync.native(join(installed,'node_modules','simcontext','examples','source-navigation'));
   const exampleManifest=join(installed,'node_modules','simcontext','examples','harbor-project.json');
   const invPath=join(installed,'navigation-inventory.json');
@@ -226,6 +228,12 @@ test('installed C# navigation searches v2 artifacts without optional parser',asy
   }finally{await client.close();}
 });
 `);
+  // Independent public C# fixture is portable and needs neither source nor parser.
+  const pongRoot=join(installed,'node_modules','simcontext','examples','csharp-pong-review');
+  const pong=spawnSync(process.execPath,[installedCli,'--search-source',join(pongRoot,'manifest.json'),join(pongRoot,'inventory.json'),join(pongRoot,'index.json'),'Ball.ResetBall'],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(pong.status,0,pong.stderr);
+  assert.equal(JSON.parse(pong.stdout).indexId,'sha256:f4900f7e1cb9a8137f4c69c917bf3e63dc057e28575d0d35d3014ae7a15016ad');
+  assert.deepEqual(JSON.parse(pong.stdout).matches.map(r=>[r.language,r.startLine,r.endLine,r.exported]),[['csharp',90,96,false]]);
   // Capture the two authored module indexes with the source checkout parser;
   // the installed consumer gets only reviewed inventory/index JSON, with no TypeScript peer.
   const workspaceRoot=join(installed,'node_modules','simcontext','examples','workspace-map');

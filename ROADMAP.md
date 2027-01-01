@@ -1,8 +1,8 @@
 # Roadmap
 
-## Done
+## Public source milestones (not registry release history)
 
-- 0.2.0 — Public release
+- 0.2.0 — Initial public source
 - 0.3.0 — Adaptive Context
 - 0.4.0 — Benchmark, large example
 - 0.5.0 — Local SVG inspector, CI
@@ -14,13 +14,13 @@
 
 - 0.11–0.12 — Resource impact helper and read-only MCP impact/briefing; Obsidian export
 - 0.13–0.15 — Obsidian graph, impact maps, agent briefing
-- Unreleased — Explicit export destinations, multilingual context with byte budget, native Godot static exporter example, same-project snapshot diff, local MCP host configuration preview, Unity reviewed GUID metadata importer, scoped reviewed handoff freshness and opt-in bounded MCP handoff briefing, reviewed context-quality CI gate and paired revision comparison, explicit reviewed local source fingerprints and opt-in source-aware scoped handoff freshness, local reviewed TS/JS declaration navigation and optional bounded MCP static-index search, local reviewed modular workspace graph (128 resources across up to 8 modules) and separate bounded workspace MCP session with optional globally ranked reviewed declaration federation, interactive local workspace inspector preview with optional reviewed declaration navigation
+- 0.16.0-preview.1 development candidate — Reviewed source fingerprints, freshness-aware handoff, native Godot static metadata capture, portable Unity GUID metadata, TS/JS and C# static declaration navigation, reviewed modular workspace bundles, offline Studio graph/revision/task scopes, multi-root declaration search, known-answer context quality gates, exact retained tested packages. Independent reviewed Godot Bomber and C# Pong slices; no Unity Editor or interactive model-host proof yet.
 
 ## Near-term
 
 - Evaluate practical source navigation with real tasks; explore semantic navigation and evaluate optional static MCP search against representative developer tasks
 - Verify the installed local launch in entitled interactive MCP hosts
-- Compile and test a selected-asset Unity Editor collector on an authorized Unity installation; separately evaluate C# symbol navigation
+- Compile and test a selected-asset Unity Editor collector on an authorized Unity installation; extend C# syntax navigation with validated real developer tasks
 - Pilot reviewed exports on small, independent developer-owned projects
 - Extend reviewed context-quality cases to independent real projects; compare actual host outputs and tokens separately from local projection measurements
 - Contribution examples and issue templates

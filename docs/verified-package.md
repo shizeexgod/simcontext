@@ -18,6 +18,8 @@ game or a particular AI client.
    ```sh
    npm init -y
    npm install --ignore-scripts /absolute/path/to/simcontext.tgz
+   npm exec --offline -- simcontext --version
+   npm exec --offline -- simcontext --help
    npm exec --offline -- simcontext --check-manifest node_modules/simcontext/examples/harbor-project.json
    ```
 

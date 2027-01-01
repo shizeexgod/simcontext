@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+No changes recorded after the development preview below.
+
+## 0.16.0-preview.1 — development candidate (not published to the npm registry)
+
+- Added independent static C# Multiplayer Pong proof and portable parser-free example, aligned preview documentation and verified main-build installation instructions.
+
 - Added optional actual C# syntax declaration indexing with separate v2 reviewed index provenance and pinned Microsoft Tree-sitter WASM grammar; exact TS/JS v1 artifacts preserved. Static C# search, workspace federation and task-context navigation work without the optional parser. No Unity Editor execution.
 
 - Added optional task-scoped declaration search over the complete reviewed root/prerequisite/dependent sets (not a sampled impact list), globally ranked bounded matches, explicit index coverage and per-row task role.

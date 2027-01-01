@@ -1,8 +1,53 @@
-# 0.2.0 verification — 2026-12-30
-- Scope: private advanced preview, same standalone SDK as 0.1; added deliberately selected local JSON export alongside original demo. No SimContext commercial code or existing checkout changed.
-- Node 24.24.0, npm 11.21.3, official MCP server/client 2.6.0, Zod 4.6.7, TypeScript 5.9.3, exact dependency lock.
-- `npm test`: 21/21 passed, including input/schema boundary tests, bounded file selection, snapshot identity, config and graph defects, NFC Vietnamese search, and real MCP subprocess calls for all seven tools in both modes under auto and legacy negotiation.
-- `npm run typecheck`: passed. `npm run schema:check`: passed.
-- `npm run test:package`: exact 30-file manifest matched; package installed outside source directory, 14/14 installed-artifact tests passed including both adapter modes, CLI validation and official protocol negotiation.
-- The example Harbor JSON is a controlled fixture, not a live game deployment, real customer project or commercial SimContext adapter. Local metadata is read from an explicitly selected file. No actual Claude Code/Codex UI, real player test, macOS/Windows or live SimContext verification. No external publication, public license or user adoption claims.
-- The package is private and remains UNLICENSED pending rights/owner review. Next: real authorized project export (without private data), actual host configuration verification, second independent integration, and public candidate review. Do not publish until approved.
+# Verification scope
+
+SimContext is an independent MIT development project. The package
+version denotes a development build; it does not establish registry
+publication or a desktop application release.
+
+## Reproduce an installable development build
+
+```sh
+npm ci --ignore-scripts
+npm run typecheck
+npm run schema:check
+npm test
+npm run test:package
+```
+
+The package check builds and packs the archive, compares its file list,
+installs it into an empty consumer and runs actual installed CLI and
+official MCP stdio checks. Optional source parsers are absent from the
+base install and are tested explicitly. On successful main pushes, CI
+retains the exact tested tarball with Git SHA/tree, package version,
+SHA-256 and npm integrity. See [verified package](docs/verified-package.md).
+A checksum is consistency evidence, not a signature.
+
+The Node matrix runs on Linux, Windows and macOS; a separate Linux native
+Godot job pins and verifies the official Godot 4.8 binary and requires
+actual source/installed native integration tests. The optional local
+Chromium smoke scripts verify responsive offline Studio task/revision
+views. This does not establish native Godot on Windows/macOS.
+
+## Real proofs and limits
+
+- [Native Godot reviewed artifacts](examples/godot-native/README.md),
+  and independent [Bomber](docs/godot-bomber-review.md) scoped metadata.
+- Real C# syntax parsing of original Unity-format fixture and independent
+  [Godot Multiplayer Pong C#](docs/godot-pong-csharp-review.md) selected
+  source files. No code execution, compilation or Unity Editor run.
+- Reviewed portable bundles, before/after comparisons, task scope and
+  declaration search exercised through actual official MCP clients.
+  These are protocol tests, not interaction with Claude Code, Codex or
+  other model-backed hosts.
+- Local known-answer evaluation reports measured projection bytes and
+  `cl100k_base` tokens, not actual host usage, model answer quality,
+  independent adoption, financial savings or live game performance.
+
+The static examples use authored or explicitly reviewed public metadata.
+No commercial FloV:MP code, game distribution or proprietary source is
+included. A real production integration and independent adoption need
+separate evidence.
+
+Historical 0.2.0 verification related to the earlier private prototype;
+the current public repository is MIT. Historical test counts and license
+status are not current release assertions.

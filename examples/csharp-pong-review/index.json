@@ -1,0 +1,481 @@
+{
+  "indexVersion": 2,
+  "project": {
+    "id": "godot-pong-csharp-review",
+    "example": true
+  },
+  "snapshotId": "sha256:f68453d20b80a7f290b985c89e1d5b2ed231d0487b23ee2ac3e33b44b20e67f7",
+  "inventoryId": "sha256:3719efbd2774a3e214686a17a24de72f4463651eaff5cad79bf3546045af1377",
+  "parserVersion": "csharp-wasm-0.3.1",
+  "files": [
+    {
+      "id": "ball-code",
+      "resourceId": "ball",
+      "language": "csharp",
+      "digest": "sha256:c95d445aab5be4845da2a71fcb9b2994c0774bbeb63fe85470a9eda1b4cef17b",
+      "bytes": 3123,
+      "symbols": [
+        {
+          "name": "Ball",
+          "kind": "class",
+          "container": null,
+          "exported": true,
+          "startLine": 4,
+          "endLine": 97
+        },
+        {
+          "name": "DefaultSpeed",
+          "kind": "field",
+          "container": "Ball",
+          "exported": false,
+          "startLine": 6,
+          "endLine": 6
+        },
+        {
+          "name": "_direction",
+          "kind": "field",
+          "container": "Ball",
+          "exported": false,
+          "startLine": 8,
+          "endLine": 8
+        },
+        {
+          "name": "_stopped",
+          "kind": "field",
+          "container": "Ball",
+          "exported": false,
+          "startLine": 9,
+          "endLine": 9
+        },
+        {
+          "name": "_speed",
+          "kind": "field",
+          "container": "Ball",
+          "exported": false,
+          "startLine": 10,
+          "endLine": 10
+        },
+        {
+          "name": "_screenSize",
+          "kind": "field",
+          "container": "Ball",
+          "exported": false,
+          "startLine": 11,
+          "endLine": 11
+        },
+        {
+          "name": "_Ready",
+          "kind": "method",
+          "container": "Ball",
+          "exported": true,
+          "startLine": 14,
+          "endLine": 17
+        },
+        {
+          "name": "_Process",
+          "kind": "method",
+          "container": "Ball",
+          "exported": true,
+          "startLine": 20,
+          "endLine": 64
+        },
+        {
+          "name": "Bounce",
+          "kind": "method",
+          "container": "Ball",
+          "exported": false,
+          "startLine": 66,
+          "endLine": 82
+        },
+        {
+          "name": "Stop",
+          "kind": "method",
+          "container": "Ball",
+          "exported": false,
+          "startLine": 84,
+          "endLine": 88
+        },
+        {
+          "name": "ResetBall",
+          "kind": "method",
+          "container": "Ball",
+          "exported": false,
+          "startLine": 90,
+          "endLine": 96
+        }
+      ]
+    },
+    {
+      "id": "lobby-code",
+      "resourceId": "lobby",
+      "language": "csharp",
+      "digest": "sha256:4c6f95d1ca12cfd5c1d2cdfb4f48fd0bdb87f938869571d4972c71a24bdf6c56",
+      "bytes": 4607,
+      "symbols": [
+        {
+          "name": "Lobby",
+          "kind": "class",
+          "container": null,
+          "exported": true,
+          "startLine": 5,
+          "endLine": 145
+        },
+        {
+          "name": "DefaultPort",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 7,
+          "endLine": 7
+        },
+        {
+          "name": "MaxNumberOfPeers",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 8,
+          "endLine": 8
+        },
+        {
+          "name": "_address",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 10,
+          "endLine": 10
+        },
+        {
+          "name": "_hostButton",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 11,
+          "endLine": 11
+        },
+        {
+          "name": "_joinButton",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 12,
+          "endLine": 12
+        },
+        {
+          "name": "_statusOk",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 13,
+          "endLine": 13
+        },
+        {
+          "name": "_statusFail",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 14,
+          "endLine": 14
+        },
+        {
+          "name": "_peer",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 15,
+          "endLine": 15
+        },
+        {
+          "name": "_Ready",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": true,
+          "startLine": 17,
+          "endLine": 33
+        },
+        {
+          "name": "PlayerConnected",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 38,
+          "endLine": 48
+        },
+        {
+          "name": "PlayerDisconnected",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 50,
+          "endLine": 53
+        },
+        {
+          "name": "ConnectedOk",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 56,
+          "endLine": 59
+        },
+        {
+          "name": "ConnectedFail",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 62,
+          "endLine": 69
+        },
+        {
+          "name": "ServerDisconnected",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 71,
+          "endLine": 74
+        },
+        {
+          "name": "EndGame",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 78,
+          "endLine": 93
+        },
+        {
+          "name": "SetStatus",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 95,
+          "endLine": 108
+        },
+        {
+          "name": "OnHostPressed",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 110,
+          "endLine": 127
+        },
+        {
+          "name": "OnJoinPressed",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 129,
+          "endLine": 144
+        }
+      ]
+    },
+    {
+      "id": "paddle-code",
+      "resourceId": "paddle",
+      "language": "csharp",
+      "digest": "sha256:b00d1d27d065d5826c74e6c014f765c6aa106e766797d32d2ed3957f5f52549e",
+      "bytes": 1788,
+      "symbols": [
+        {
+          "name": "Paddle",
+          "kind": "class",
+          "container": null,
+          "exported": true,
+          "startLine": 4,
+          "endLine": 69
+        },
+        {
+          "name": "MotionSpeed",
+          "kind": "field",
+          "container": "Paddle",
+          "exported": false,
+          "startLine": 6,
+          "endLine": 6
+        },
+        {
+          "name": "_left",
+          "kind": "field",
+          "container": "Paddle",
+          "exported": false,
+          "startLine": 8,
+          "endLine": 8
+        },
+        {
+          "name": "_motion",
+          "kind": "field",
+          "container": "Paddle",
+          "exported": false,
+          "startLine": 10,
+          "endLine": 10
+        },
+        {
+          "name": "_youHidden",
+          "kind": "field",
+          "container": "Paddle",
+          "exported": false,
+          "startLine": 11,
+          "endLine": 11
+        },
+        {
+          "name": "_screenSizeY",
+          "kind": "field",
+          "container": "Paddle",
+          "exported": false,
+          "startLine": 12,
+          "endLine": 12
+        },
+        {
+          "name": "_Ready",
+          "kind": "method",
+          "container": "Paddle",
+          "exported": true,
+          "startLine": 14,
+          "endLine": 17
+        },
+        {
+          "name": "_Process",
+          "kind": "method",
+          "container": "Paddle",
+          "exported": true,
+          "startLine": 19,
+          "endLine": 47
+        },
+        {
+          "name": "SetPosAndMotion",
+          "kind": "method",
+          "container": "Paddle",
+          "exported": false,
+          "startLine": 49,
+          "endLine": 54
+        },
+        {
+          "name": "HideYouLabel",
+          "kind": "method",
+          "container": "Paddle",
+          "exported": false,
+          "startLine": 56,
+          "endLine": 60
+        },
+        {
+          "name": "OnPaddleAreaEnter",
+          "kind": "method",
+          "container": "Paddle",
+          "exported": false,
+          "startLine": 62,
+          "endLine": 68
+        }
+      ]
+    },
+    {
+      "id": "pong-code",
+      "resourceId": "pong",
+      "language": "csharp",
+      "digest": "sha256:826afd215e3969e86c3162d34c03caa5e971a77197e0744a2eec90b27a162920",
+      "bytes": 2201,
+      "symbols": [
+        {
+          "name": "Pong",
+          "kind": "class",
+          "container": null,
+          "exported": true,
+          "startLine": 4,
+          "endLine": 81
+        },
+        {
+          "name": "GameFinishedEventHandler",
+          "kind": "delegate",
+          "container": "Pong",
+          "exported": true,
+          "startLine": 6,
+          "endLine": 7
+        },
+        {
+          "name": "ScoreToWin",
+          "kind": "field",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 9,
+          "endLine": 9
+        },
+        {
+          "name": "_scoreLeft",
+          "kind": "field",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 11,
+          "endLine": 11
+        },
+        {
+          "name": "_scoreRight",
+          "kind": "field",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 12,
+          "endLine": 12
+        },
+        {
+          "name": "_playerTwo",
+          "kind": "field",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 13,
+          "endLine": 13
+        },
+        {
+          "name": "_scoreLeftNode",
+          "kind": "field",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 14,
+          "endLine": 14
+        },
+        {
+          "name": "_scoreRightNode",
+          "kind": "field",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 15,
+          "endLine": 15
+        },
+        {
+          "name": "_winnerLeft",
+          "kind": "field",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 16,
+          "endLine": 16
+        },
+        {
+          "name": "_winnerRight",
+          "kind": "field",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 17,
+          "endLine": 17
+        },
+        {
+          "name": "_Ready",
+          "kind": "method",
+          "container": "Pong",
+          "exported": true,
+          "startLine": 19,
+          "endLine": 41
+        },
+        {
+          "name": "UpdateScore",
+          "kind": "method",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 43,
+          "endLine": 75
+        },
+        {
+          "name": "OnExitGamePressed",
+          "kind": "method",
+          "container": "Pong",
+          "exported": false,
+          "startLine": 77,
+          "endLine": 80
+        }
+      ]
+    }
+  ],
+  "indexId": "sha256:f4900f7e1cb9a8137f4c69c917bf3e63dc057e28575d0d35d3014ae7a15016ad"
+}

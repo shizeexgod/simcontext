@@ -1,0 +1,1 @@
+{"sourceFilesVersion":1,"project":{"id":"godot-pong-csharp-review","example":true},"files":[{"id":"ball-code","resourceId":"ball","path":"logic/Ball.cs"},{"id":"lobby-code","resourceId":"lobby","path":"logic/Lobby.cs"},{"id":"paddle-code","resourceId":"paddle","path":"logic/Paddle.cs"},{"id":"pong-code","resourceId":"pong","path":"logic/Pong.cs"}]}

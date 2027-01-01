@@ -20,11 +20,57 @@ import { analyzeGraph } from '../project/graph.js';
 import { generateWorkspaceInspectorHtml,generateWorkspaceRevisionInspectorHtml,generateWorkspaceTaskInspectorHtml } from '../inspector/workspace.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
 import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
+const helpText = `Usage: simcontext <command> [arguments]
+
+Start here
+  --version                                    Installed package version
+  --help                                       This command overview
+  --check-manifest <manifest.json>             Validate selected metadata
+  --host-config <manifest.json>                Preview local MCP settings
+  --demo | --manifest <manifest.json>          Read-only MCP stdio (waits for a client)
+
+Reviewed source and context
+  --capture-source <manifest> <root> <files.json>
+  --check-source <manifest> <root> <files.json> <inventory.json>
+  --index-source <manifest> <root> <inventory.json>
+  --search-source <manifest> <inventory.json> <index.json> <query>
+  --capture-handoff <manifest> <notes.json> [--source-inventory <inventory.json>]
+  --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <inventory.json>]
+  --evaluate-context <manifest> <cases.json> [--text]
+  --compare-context <before> <after> <cases.json> [--text]
+  --diff <before.json> <after.json>
+
+Portable workspaces
+  --check-workspace <plan.json> <module> <manifest> ...
+  --workspace-impact <plan.json> <module/resource> <module> <manifest> ...
+  --workspace <plan.json> <module> <manifest> ...
+  --workspace-host-config <plan.json> <module> <manifest> ...
+  --inspect-workspace <plan.json> <new-output.html> <module> <manifest> ...
+  --export-workspace-bundle <plan.json> <new-bundle.json> <module> <manifest> ...
+  --check-workspace-bundle <bundle.json>
+  --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope]
+  --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope]
+  --diff-workspace-bundles <before.json> <after.json>
+  --workspace-task-scope <bundle.json> <module/resource> ...
+  --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ...
+  --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...]
+
+Adapters and visualization
+  --export-godot <canonical-project-root> <reviewed-selection.json> <new-context.json>
+  --import-unity <reviewed-export.json>
+  --inspect <manifest.json> [new-output.html]
+  --obsidian <manifest.json> [new-vault-directory]
+
+See the local package README and docs for explicit module/index configuration
+and optional parser setup. No arguments starts the synthetic demo MCP server.
+MCP tools are read-only; CLI exports use selected or documented default destinations.
+`;
+
 async function sourceArtifact(path:string|undefined):Promise<unknown>{
   return path===undefined?undefined:parseSourceInventoryJson(await readExplicitJson(path));
 }
@@ -73,7 +119,14 @@ async function workspaceArtifacts(tail:string[],plan:ReviewedWorkspacePlan){
     return {tail,selections,navigation,navigationPaths};
 }
 try {
-  if (!args.length || (args.length === 1 && args[0] === '--demo')) {
+  if(args.length===1&&(args[0]==='--version'||args[0]==='-v')){
+    const info=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')) as {version?:unknown};
+    if(typeof info.version!=='string'||!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(info.version))
+      throw new Error('Invalid installed package version.');
+    console.log(info.version);
+  } else if(args.length===1&&(args[0]==='--help'||args[0]==='-h')){
+    console.log(helpText.trimEnd());
+  } else if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
   } else if(args[0]==='--export-godot'&&args[1]&&args[2]&&args[3]&&args.length===4){
     const exported=await exportReviewedGodot(args[1],args[2],args[3]);

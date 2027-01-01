@@ -4,17 +4,18 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It exposes a standard MCP interface intended for compatible clients, including Claude Code and Codex. No proprietary engine, no paid cloud, no LLM of its own.
 
+**Current development candidate: 0.16.0-preview.1.** Install the verified CI archive when available; this is not a claim of npm registry publication.
+
 The current source provides:
-- A versioned **Project Context Manifest** (JSON Schema + Zod)
-- Deterministic **resource dependency graph** analysis (cycles, missing deps, load order)
-- A safe **read-only MCP gateway** with ten default tools and optional reviewed declaration search
-- CLI for validation, graph reports, and [snapshot comparisons](docs/snapshot-diff.md)
-- Two MCP adapter modes: synthetic demo and reviewed local-manifest snapshot, with explicit exporters and a [native Godot 4 example](examples/godot-native/README.md)
-- Adaptive Context Engine (`get_adaptive_context`) with token estimates and measurable savings
-- Fully local Context Inspector (SVG, no CDN) via `--inspect`
-- `npm run benchmark` for reproducible size comparisons
-- Arena example project
-- Full unit, contract, and real MCP stdio tests
+- Versioned **Project Context Manifests**, deterministic graphs, local adaptive context and reviewed known-answer quality gates.
+- **Read-only MCP**: ten default single-manifest tools; separate optional modular-workspace tools with qualified IDs, up to 8 modules and 128 resources.
+- Reviewed **source fingerprints and static declarations** for TypeScript/JavaScript and C#, with optional capture parsers and parser-free search. No source bodies, semantic call graph or filesystem commands exposed through MCP.
+- **Portable workspace bundles**, before/after comparison, task-scope unions, scoped declaration search and reviewed handoff freshness.
+- Offline **Studio HTML inspector** with dependency graph, declaration search, revision review and task scope; no desktop release yet.
+- **Godot 4** native reviewed metadata exporter and an independent exported lobby slice; reviewed Unity GUID metadata import and C# syntax navigation, not a verified Unity Editor integration.
+- Obsidian export, real installed-package/official MCP stdio tests and pinned Linux native Godot CI.
+
+See [verification scope and reproduction](VERIFICATION.md) and [roadmap](ROADMAP.md) for what is actually supported versus planned.
 
 ## Quickstart
 
@@ -89,7 +90,7 @@ Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for
 
 **Native Godot onboarding:** [export approved text scenes/resources from a trusted local project](examples/godot-native/README.md#export-from-your-own-reviewed-project-no-script-edits) without modifying the exporter.
 
-**Independent project walkthrough:** [Godot Foundation Multiplayer Bomber](docs/godot-bomber-review.md), real native scoped dependency export, portable review and known-answer regression controls.
+**Independent project walkthroughs:** [Godot Foundation Multiplayer Bomber](docs/godot-bomber-review.md), native scoped dependency export and known-answer regression controls; [Multiplayer Pong C# source slice](docs/godot-pong-csharp-review.md), real static syntax index with a portable parser-free proof.
 
 ## Reviewed modular workspace map
 
