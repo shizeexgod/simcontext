@@ -1,0 +1,44 @@
+{
+  "inventoryVersion": 1,
+  "project": {
+    "id": "pong-lobby-native-review",
+    "example": true
+  },
+  "snapshotId": "sha256:c711f77e11ba2cb3a9646bf5efe9e25ec24e36fa8be28f61fcc75d760dcad0f7",
+  "complete": true,
+  "files": [
+    {
+      "id": "lobby-code",
+      "resourceId": "lobby-code",
+      "path": "logic/Lobby.cs",
+      "state": "present",
+      "bytes": 4607,
+      "digest": "sha256:4c6f95d1ca12cfd5c1d2cdfb4f48fd0bdb87f938869571d4972c71a24bdf6c56"
+    },
+    {
+      "id": "lobby-scene",
+      "resourceId": "lobby-scene",
+      "path": "lobby.tscn",
+      "state": "present",
+      "bytes": 2984,
+      "digest": "sha256:9fcff96083a625c34f8fa1c94cfe0383cde0f55c0aae39780bf58add589218ef"
+    },
+    {
+      "id": "project-config",
+      "resourceId": "lobby-code",
+      "path": "project.godot",
+      "state": "present",
+      "bytes": 2869,
+      "digest": "sha256:d7b48973b17b8e96d7e392bbc45dbf2cd02c7123577bac5cc12db15f293c9a05"
+    },
+    {
+      "id": "script-uid-1",
+      "resourceId": "lobby-code",
+      "path": "logic/Lobby.cs.uid",
+      "state": "present",
+      "bytes": 20,
+      "digest": "sha256:005d2d57750e2a0352fad84bd651ed410412b2c5547912c8224cf4618bed4c9a"
+    }
+  ],
+  "inventoryId": "sha256:9181e71c2587ff5de9faf14c40bcfaf6f758fa12ffd490af25f7e3c0ece4b9b8"
+}

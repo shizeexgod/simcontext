@@ -1,0 +1,174 @@
+{
+  "indexVersion": 2,
+  "project": {
+    "id": "pong-lobby-native-review",
+    "example": true
+  },
+  "snapshotId": "sha256:c711f77e11ba2cb3a9646bf5efe9e25ec24e36fa8be28f61fcc75d760dcad0f7",
+  "inventoryId": "sha256:aad687c406e49ef7d4c164ab254ac01e4a9aa9f57b39fbf8815312de2fb78b2c",
+  "parserVersion": "csharp-wasm-0.3.1",
+  "files": [
+    {
+      "id": "lobby-code",
+      "resourceId": "lobby-code",
+      "language": "csharp",
+      "digest": "sha256:4c6f95d1ca12cfd5c1d2cdfb4f48fd0bdb87f938869571d4972c71a24bdf6c56",
+      "bytes": 4607,
+      "symbols": [
+        {
+          "name": "Lobby",
+          "kind": "class",
+          "container": null,
+          "exported": true,
+          "startLine": 5,
+          "endLine": 145
+        },
+        {
+          "name": "DefaultPort",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 7,
+          "endLine": 7
+        },
+        {
+          "name": "MaxNumberOfPeers",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 8,
+          "endLine": 8
+        },
+        {
+          "name": "_address",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 10,
+          "endLine": 10
+        },
+        {
+          "name": "_hostButton",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 11,
+          "endLine": 11
+        },
+        {
+          "name": "_joinButton",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 12,
+          "endLine": 12
+        },
+        {
+          "name": "_statusOk",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 13,
+          "endLine": 13
+        },
+        {
+          "name": "_statusFail",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 14,
+          "endLine": 14
+        },
+        {
+          "name": "_peer",
+          "kind": "field",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 15,
+          "endLine": 15
+        },
+        {
+          "name": "_Ready",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": true,
+          "startLine": 17,
+          "endLine": 33
+        },
+        {
+          "name": "PlayerConnected",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 38,
+          "endLine": 48
+        },
+        {
+          "name": "PlayerDisconnected",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 50,
+          "endLine": 53
+        },
+        {
+          "name": "ConnectedOk",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 56,
+          "endLine": 59
+        },
+        {
+          "name": "ConnectedFail",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 62,
+          "endLine": 69
+        },
+        {
+          "name": "ServerDisconnected",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 71,
+          "endLine": 74
+        },
+        {
+          "name": "EndGame",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 78,
+          "endLine": 93
+        },
+        {
+          "name": "SetStatus",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 95,
+          "endLine": 108
+        },
+        {
+          "name": "OnHostPressed",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 110,
+          "endLine": 127
+        },
+        {
+          "name": "OnJoinPressed",
+          "kind": "method",
+          "container": "Lobby",
+          "exported": false,
+          "startLine": 129,
+          "endLine": 144
+        }
+      ]
+    }
+  ],
+  "indexId": "sha256:8ac04558f19bfa72c268619007a9eddfb9e227e6dbb6b3fe2eb91e711a969560"
+}

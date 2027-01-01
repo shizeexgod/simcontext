@@ -5,7 +5,7 @@ import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {parseManifest,parseUnityExport,evaluateContext,formatContextEvaluation,parseContextEvaluationJson,selectAdaptiveContext,compareContextEvaluations} from '../dist/index.js';
+import {parseManifest,parseUnityExport,evaluateContext,formatContextEvaluation,parseContextEvaluationJson,selectAdaptiveContext,compareContextEvaluations,searchSourceNavigation} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const evaluations=fileURLToPath(new URL('../examples/context-evaluation/',import.meta.url));
 const unityExport=fileURLToPath(new URL('../examples/unity-reviewed/reviewed-export.json',import.meta.url));
@@ -185,4 +185,24 @@ test('pinned independent Bomber lobby slice preserves native and reviewed proven
   for(const id of ['lobby-keywords','lobby-tfidf'])assert.ok(failed.cases.find(c=>c.id===id).issues.includes('prerequisite-ground-truth'));
   const compare=compareContextEvaluations(snap,after,suite);
   assert.equal(compare.cases.filter(c=>c.transition==='regressed').length,2);
+});
+
+
+test('portable native Pong Lobby metadata and C# declaration subset retain exact reviewed pins without engines or parsers',()=>{
+  const root=join(evaluations,'..','csharp-pong-review','native-lobby');
+  const read=name=>JSON.parse(readFileSync(join(root,name),'utf8'));
+  const snap=parseManifest(readFileSync(join(root,'manifest.json'))),preparation=read('preparation.json'),inv=read('inventory.json'),nav=read('navigation-inventory.json'),index=read('navigation-index.json');
+  assert.equal(snap.snapshotId,'sha256:c711f77e11ba2cb3a9646bf5efe9e25ec24e36fa8be28f61fcc75d760dcad0f7');
+  assert.equal(inv.inventoryId,preparation.inventoryId);assert.equal(preparation.selectedFiles,4);assert.equal(preparation.scriptUidSidecars,1);
+  assert.equal(preparation.engineVersion.hash,'6b1d9928daae3867beddb1110a99468b4b09cf34');
+  assert.deepEqual(snap.manifest.resources.map(r=>[r.id,r.dependencies]),[['lobby-code',[]],['lobby-scene',['lobby-code']]]);
+  assert.equal(preparation.nativeMetadata.engineEnumeratedResources,1);assert.equal(preparation.nativeMetadata.ownerDeclaredScriptResources,1);
+  assert.equal(preparation.sourceNavigation.indexedDeclarations,19);
+  assert.equal(nav.inventoryId,preparation.sourceNavigation.inventoryId);assert.equal(index.indexId,preparation.sourceNavigation.indexId);
+  assert.deepEqual(nav.files.map(f=>f.path),['logic/Lobby.cs']);
+  assert.ok(inv.files.some(f=>f.path==='logic/Lobby.cs.uid'));
+  const selected=searchSourceNavigation(snap,nav,index,'Lobby._Ready');
+  assert.deepEqual(selected.matches.map(r=>[r.path,r.name,r.startLine,r.endLine]),[['logic/Lobby.cs','_Ready',17,33]]);
+  const cliResult=spawnSync(process.execPath,[cli,'--search-source',join(root,'manifest.json'),join(root,'navigation-inventory.json'),join(root,'navigation-index.json'),'Lobby._Ready'],{encoding:'utf8',timeout:10000});
+  assert.equal(cliResult.status,0,cliResult.stderr);assert.deepEqual(JSON.parse(cliResult.stdout),selected);
 });

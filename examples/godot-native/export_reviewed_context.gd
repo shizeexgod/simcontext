@@ -36,11 +36,11 @@ func _initialize() -> void:
 	var approved := {}
 	var text_paths := {}
 	for path: Variant in selection.approved:
-		if not path is String or not path.begins_with("res://") or not (path.ends_with(".tscn") or path.ends_with(".tres") or path.ends_with(".gd")) or approved.has(path):
+		if not path is String or not path.begins_with("res://") or not (path.ends_with(".tscn") or path.ends_with(".tres") or path.ends_with(".gd") or path.ends_with(".cs")) or approved.has(path):
 			print(FAILURE + "invalid-selection")
 			return
 		approved[path] = true
-		if not path.ends_with(".gd"):
+		if not (path.ends_with(".gd") or path.ends_with(".cs")):
 			text_paths[path] = true
 	var inspected := {}
 	for path: Variant in selection.inspect:
@@ -69,7 +69,16 @@ func _initialize() -> void:
 				return
 		dependencies.sort()
 		rows.append({"path": path, "dependencies": dependencies})
-	print(RESULT + JSON.stringify(rows))
+	var version := Engine.get_version_info()
+	var engine_version := {
+		"major": version.major,
+		"minor": version.minor,
+		"patch": version.patch,
+		"status": version.status,
+		"build": version.build,
+		"hash": version.hash
+	}
+	print(RESULT + JSON.stringify({"engineVersion": engine_version, "rows": rows}))
 
 func _process(_delta: float) -> bool:
 	return true

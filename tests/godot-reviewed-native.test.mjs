@@ -172,7 +172,7 @@ test('native Godot export stays guarded by selected scene, rules, decoration and
     const prepared=join(dir,'prepared');const preparedRun=run('--prepare-godot-context',project,join(fixture,'reviewed-selection.json'),prepared);
     assert.equal(preparedRun.status,0,preparedRun.stderr);
     const preparedReport=JSON.parse(preparedRun.stdout);assert.equal(preparedReport.snapshotId,snapshot.snapshotId);
-    assert.equal(preparedReport.selectedResources,3);assert.equal(preparedReport.selectedFiles,4);
+    assert.equal(preparedReport.selectedResources,3);assert.equal(preparedReport.selectedFiles,4);assert.equal(preparedReport.engineVersion.major,4);
     assert.deepEqual(JSON.parse(readFileSync(join(prepared,'preparation.json'),'utf8')),preparedReport);
     assert.equal(run('--guarded-manifest-host-config',project,join(prepared,'manifest.json'),join(prepared,'inventory.json')).status,0);
     assert.equal(run('--prepare-godot-context',project,join(fixture,'reviewed-selection.json'),prepared).status,1);
@@ -192,5 +192,61 @@ test('native Godot export stays guarded by selected scene, rules, decoration and
     const config=join(project,'project.godot');writeFileSync(config,Buffer.concat([readFileSync(config),Buffer.from('\n')]));
     assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,1);
     const configDrift=preflight();assert.equal(configDrift.status,2);assert.deepEqual(JSON.parse(configDrift.stdout).changedFiles.map(f=>f.path),['project.godot']);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('native Godot reads reviewed C# scene metadata without Mono; optional syntax index and guard bind the exact selected subset',{timeout:120000},async()=>{
+  const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-godot-csharp-')));
+  try{
+    const project=join(dir,'project');mkdirSync(project);
+    const env={...process.env,GODOT_BIN:engine,XDG_CACHE_HOME:join(dir,'cache'),XDG_CONFIG_HOME:join(dir,'config'),XDG_DATA_HOME:join(dir,'data')};
+    const run=(...args)=>spawnSync(process.execPath,[cli,...args],{cwd:dir,env,encoding:'utf8',timeout:35000,maxBuffer:2*1024*1024});
+    writeFileSync(join(project,'project.godot'),'config_version=5\n[application]\nconfig/name="Metadata-only CSharp"\n');
+    writeFileSync(join(project,'Player.tscn'),'[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://Player.cs" id="1_player"]\n[node name="Player" type="Node3D"]\nscript = ExtResource("1_player")\n');
+    // No .NET restore or execution. The sentinel script body need not be compilable against any engine assembly for static indexing.
+    const player='using Godot;\npublic partial class Player : Node3D\n{\n    public int Limit() => Rules.Read();\n}\n';
+    writeFileSync(join(project,'Player.cs'),player);
+    writeFileSync(join(project,'Player.cs.uid'),'uid://bba0o2sydwjoq\n');
+    writeFileSync(join(project,'Rules.cs'),'public static class Rules { public static int Read() => 4; }\n');
+    writeFileSync(join(project,'Unused.cs'),'public class Unselected { public void Ignore() {} }\n');
+    const selection={selectionVersion:2,project:{id:'csharp-workshop',name:'CSharp Workshop',sdkVersion:'reviewed',example:true},
+      resources:[{path:'Player.tscn',id:'scene',kind:'asset',description:'Reviewed scene',version:'1'},
+        {path:'Player.cs',id:'player',kind:'shared',description:'Reviewed player',version:'1',dependencies:['rules']},
+        {path:'Rules.cs',id:'rules',kind:'shared',description:'Reviewed rules',version:'1',dependencies:[]}],
+      documentation:[],config:{name:'reviewed',tickRate:20,maxPlayers:4,resources:['scene','player','rules']},policy:{tickRate:{min:10,max:60},maxPlayers:{min:1,max:20}}};
+    const selected=join(dir,'selection.json');write(selected,selection);
+    const base=join(dir,'base'),plain=run('--prepare-godot-context',project,selected,base);
+    assert.equal(plain.status,0,plain.stderr);const report=JSON.parse(plain.stdout),snapshot=parseManifest(readFileSync(join(base,'manifest.json')));
+    assert.deepEqual(snapshot.manifest.resources.map(r=>[r.id,r.dependencies]),[['player',['rules']],['rules',[]],['scene',['player']]]);
+    assert.equal(report.engineVersion.major,4);
+    const installedVersion=spawnSync(engine,['--version'],{encoding:'utf8',env,timeout:10000}).stdout.trim();
+    assert.ok(installedVersion.startsWith('4.'+report.engineVersion.minor+'.')||installedVersion.startsWith('4.'+report.engineVersion.minor+'-'));
+    if(report.engineVersion.hash&&installedVersion.includes('.official.'))assert.ok(installedVersion.includes(report.engineVersion.hash.slice(0,9)));
+    assert.equal(report.selectedFiles,5);assert.equal(report.scriptUidSidecars,1);assert.deepEqual(report.scriptUidNotPresent,['rules']);assert.equal(report.sourceNavigation,undefined);assert.equal(report.nativeMetadata.engineEnumeratedResources,1);assert.equal(report.nativeMetadata.ownerDeclaredScriptResources,2);
+    const noScript=structuredClone(selection);noScript.resources=noScript.resources.slice(0,1);noScript.config.resources=['scene'];
+    const omitted=join(dir,'omitted.json');write(omitted,noScript);const missing=join(dir,'missing');
+    assert.equal(run('--prepare-godot-context',project,omitted,missing).status,1);assert.equal(existsSync(missing),false);
+    assert.equal(run('--prepare-godot-context',project,omitted,missing,'--index-csharp').status,1);assert.equal(existsSync(missing),false);
+    const doctor=run('--doctor'),available=JSON.parse(doctor.stdout).features.csharp;
+    assert.equal(doctor.status,0,doctor.stderr);
+    const indexed=join(dir,'indexed'),prepared=run('--prepare-godot-context',project,selected,indexed,'--index-csharp');
+    if(!available){
+      assert.equal(prepared.status,1,prepared.stderr);assert.match(prepared.stderr,/optional|C#|CSharp/i);assert.equal(existsSync(indexed),false);
+    }else{
+      assert.equal(prepared.status,0,prepared.stderr);const result=JSON.parse(prepared.stdout);
+      assert.equal(result.inventoryId,report.inventoryId);assert.equal(result.sourceNavigation.indexedFiles,2);assert.equal(result.sourceNavigation.indexedDeclarations,4);
+      const inv=JSON.parse(readFileSync(join(indexed,'inventory.json'))),nav=JSON.parse(readFileSync(join(indexed,'navigation-inventory.json'))),index=JSON.parse(readFileSync(join(indexed,'navigation-index.json')));
+      assert.deepEqual(nav.files.map(f=>f.path),['Player.cs','Rules.cs']);assert.equal(nav.inventoryId,result.sourceNavigation.inventoryId);assert.equal(index.indexId,result.sourceNavigation.indexId);
+      const guarded=await createGuardedManifestContext(project,snapshot,inv,{sourceNavigation:{inventory:nav,index}});
+      const found=await guarded.adapter.invoke('search_source_declarations',{query:'Player.Limit'},new AbortController().signal);
+      assert.deepEqual(found.data.matches.map(r=>[r.name,r.path,r.startLine,r.endLine]),[['Limit','Player.cs',4,4]]);
+      const host=()=>run('--guarded-manifest-host-config',project,join(indexed,'manifest.json'),join(indexed,'inventory.json'),'--source-navigation',join(indexed,'navigation-inventory.json'),join(indexed,'navigation-index.json'));
+      assert.equal(host().status,0);writeFileSync(join(project,'Player.cs'),player+'\n// disposable edit\n');
+      assert.equal(host().status,1);writeFileSync(join(project,'Player.cs'),player);assert.equal(host().status,0);
+      writeFileSync(join(project,'Player.cs.uid'),'uid://bba0o2sydwjoq\n\n');assert.equal(host().status,1);
+      writeFileSync(join(project,'Player.cs.uid'),'uid://bba0o2sydwjoq\n');assert.equal(host().status,0);
+    }
+    assert.equal(existsSync(join(project,'Unused.cs')),true);assert.equal(run('--prepare-godot-context',project,selected,base,'--index-csharp').status,1);
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
