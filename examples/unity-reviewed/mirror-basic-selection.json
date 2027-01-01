@@ -1,0 +1,28 @@
+{
+  "unityTextSelectionVersion": 1,
+  "project": {
+    "id": "mirror-basic-selected",
+    "name": "Mirror Basic reviewed prefab slice",
+    "sdkVersion": "static-text-example",
+    "example": true
+  },
+  "assets": [
+    "Assets/Mirror/Examples/Basic/Prefabs/Player.prefab",
+    "Assets/Mirror/Examples/Basic/Scripts/Player.cs"
+  ],
+  "config": {
+    "name": "illustrative-only",
+    "tickRate": 20,
+    "maxPlayers": 2
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 32
+    }
+  }
+}

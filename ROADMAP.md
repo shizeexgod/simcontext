@@ -14,7 +14,7 @@
 
 - 0.11–0.12 — Resource impact helper and read-only MCP impact/briefing; Obsidian export
 - 0.13–0.15 — Obsidian graph, impact maps, agent briefing
-- 0.16.0-preview.1 development candidate — Reviewed source fingerprints, freshness-aware handoff, native Godot static metadata capture, portable Unity GUID metadata, TS/JS and C# static declaration navigation, reviewed modular workspace bundles, offline Studio graph/revision/task scopes, multi-root declaration search, bounded offline task handoff notes, known-answer context quality gates, exact retained tested packages. Independent reviewed Godot Bomber and C# Pong slices; no Unity Editor or interactive model-host proof yet.
+- 0.16.0-preview.1 development candidate — Reviewed source fingerprints, freshness-aware handoff, native Godot static metadata capture, portable Unity GUID metadata and optional static text capture, TS/JS and C# static declaration navigation, reviewed modular workspace bundles, offline Studio graph/revision/task scopes, multi-root declaration search, bounded offline task handoff notes, known-answer context quality gates, exact retained tested packages. Independent reviewed Godot Bomber and C# Pong slices; no Unity Editor or interactive model-host proof yet.
 
 ## Near-term
 

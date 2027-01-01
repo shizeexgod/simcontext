@@ -35,6 +35,7 @@ views. This does not establish native Godot on Windows/macOS.
 - Real C# syntax parsing of original Unity-format fixture and independent
   [Godot Multiplayer Pong C#](docs/godot-pong-csharp-review.md) selected
   source files. No code execution, compilation or Unity Editor run.
+- Unity text-only capture reproduces 5/5 authored reviewed edges and three actual pinned Mirror prefab references (two unselected remain missing); invalid YAML, aliases, misleading strings, changed paths, and existing outputs tested. No native Unity Editor run.
 - Reviewed portable bundles, before/after comparisons, task scope and
   declaration search exercised through actual official MCP clients.
   These are protocol tests, not interaction with Claude Code, Codex or
