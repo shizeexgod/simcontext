@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -398,4 +398,52 @@ test('task memory includes only fresh notes whose entire root scope is a reviewe
   assert.ok(!next.text.includes('Reviewed world view')&&!next.text.includes('Independent logic decision'));
   const decoy=await createGuardedWorkspaceMemoryTaskBrief(bundle,revised,handoff,{...opts,rootIds:['world/decoy']});
   assert.deepEqual(JSON.parse(decoy.text).memory.rows.map(n=>n.id),['decoy-note']);
+}));
+
+test('guarded MCP memory is opt-in, task-qualified, bounded and frozen until an explicit restart',{timeout:30000},()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const saved=await captureWorkspaceHandoff(bundle,modules,memoryNotes);
+  const file=join(dir,'memory.json');writeFileSync(file,encode(saved));
+  const query={rootIds:['world/view'],maxRows:16,maxBytes:8192,maxTokens:2048};
+  const context=await createGuardedWorkspaceMemoryContext(bundle,modules,saved);
+  const expected=context.memory(query);
+  assert.deepEqual(expected.rows.map(n=>n.id),['world-note','logic-note']);
+  assert.equal(expected.evidence,'reviewed-memory-selected-byte-check-at-startup');assert.equal(expected.verifiedLive,false);
+  assert.equal(expected.checkedFiles,7);assert.equal(expected.relevantNotes,2);assert.equal(expected.withheldStaleOrMissing,0);
+  assert.equal(expected.projectedBytes,Buffer.byteLength(JSON.stringify(expected.rows)));assert.equal(expected.exactTokens,countTokens(JSON.stringify(expected.rows)));
+  assert.throws(()=>context.memory({...query,rootIds:['world/missing']}));
+  assert.equal(context.memory({...query,maxRows:1}).returnedRows,1);
+  const tiny=context.memory({...query,maxTokens:32});assert.ok(tiny.exactTokens<=32);assert.equal(tiny.truncated,true);
+  assert.ok(tiny.returnedRows<expected.returnedRows);
+  const changedResult=context.memory(query);changedResult.rows[0].summary='unsaved mutation';assert.deepEqual(context.memory(query),expected);
+  const run=(...a)=>spawnSync(process.execPath,[cli,...a],{cwd:dir,encoding:'utf8',timeout:15000});
+  assert.equal(run('--workspace-bundle-host-config',bundleFile,'--memory',file).status,1);
+  assert.equal(run('--guarded-workspace-bundle-host-config',bundleFile,'--allow-partial-coverage','--memory',file,...args).status,1);
+  const preview=run('--guarded-workspace-bundle-host-config',bundleFile,'--memory',file,'--task-scope',...args);
+  assert.equal(preview.status,0,preview.stderr);
+  const entry=JSON.parse(preview.stdout).mcpServers['simcontext-workspace-guarded'];
+  assert.deepEqual(entry.args,[cli,'--guarded-workspace-bundle',bundleFile,'--task-scope','--memory',file,...args]);
+  const tool='get_workspace_task_memory';const client=new Client({name:'reviewed-memory-test',version:'1.0.0'});
+  try{
+    await client.connect(new StdioClientTransport({command:entry.command,args:entry.args,cwd:dir}));
+    const listing=(await client.listTools()).tools;
+    assert.equal(listing.find(t=>t.name===tool).annotations.readOnlyHint,true);
+    async function call(q){
+      const r=await client.callTool({name:tool,arguments:q});
+      assert.equal(r.isError??false,false,r.content[0]?.text);
+      const parsed=WorkspaceOutputs.get_workspace_task_memory.parse(r.structuredContent);
+      assert.deepEqual(JSON.parse(r.content[0].text),parsed);
+      assert.ok(!r.content[0].text.includes(dir));return parsed;
+    }
+    assert.deepEqual(await call(query),expected);
+    assert.deepEqual((await call({...query,rootIds:['world/decoy']})).rows.map(n=>n.id),['decoy-note']);
+    appendFileSync(join(modules[0].root,'shared.txt'),'drift');
+    assert.deepEqual(await call(query),expected); // static startup evidence, not a live check
+    const refused=run('--guarded-workspace-bundle-host-config',bundleFile,'--memory',file,...args);
+    assert.equal(refused.status,1);assert.equal(refused.stdout,'');
+  }finally{await client.close();}
+  const newInventory=await captureSourceInventory(stages[0].snapshot,modules[0].root,selectionFor(stages[0].snapshot));
+  const newModules=[{...modules[0],inventory:newInventory},modules[1]];
+  const next=await createGuardedWorkspaceMemoryContext(bundle,newModules,saved);
+  assert.equal(next.memory(query).withheldStaleOrMissing,2);assert.deepEqual(next.memory(query).rows,[]);
+  assert.deepEqual(next.memory({...query,rootIds:['world/decoy']}).rows.map(n=>n.id),['decoy-note']);
 }));

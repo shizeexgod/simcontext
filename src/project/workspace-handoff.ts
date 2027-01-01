@@ -1,10 +1,10 @@
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 import {ResourceId,type ProjectResource} from '../contracts/index.js';
-import {QualifiedWorkspaceId,WorkspaceInputs} from '../contracts/workspace.js';
+import {QualifiedWorkspaceId,WorkspaceInputs,WorkspaceOutputs,WORKSPACE_CONTRACT_VERSION} from '../contracts/workspace.js';
 import {inventoryForSnapshot} from '../source/inventory.js';
 import {parseWorkspaceBundle} from './workspace-bundle.js';
-import {createWorkspaceInspectorModel} from './workspace.js';
+import {createWorkspaceInspectorModel,projectRows} from './workspace.js';
 import {prerequisiteScope} from './graph.js';
 import {createGuardedWorkspaceContext,type WorkspaceFreshnessSelection} from './workspace-freshness.js';
 import {MAX_MANIFEST_BYTES} from './manifest.js';
@@ -119,4 +119,40 @@ export async function checkWorkspaceHandoffScope(bytes:Uint8Array,selections:rea
     current:{bundleId:current.bundleId,workspacePlanId:current.workspacePlanId},checkedFiles:current.checkedFiles,
     allFresh:notes.every(n=>n.status==='fresh'),notes,freshNotes});
   return {check,bundle:current.bundle,report:current.report,graph:current.graph};
+}
+
+
+type CheckedMemoryScope=Awaited<ReturnType<typeof checkWorkspaceHandoffScope>>;
+/** Internal shared relevance rule for portable and frozen MCP memory. */
+export function selectTaskMemory(current:CheckedMemoryScope,rootIds:readonly string[]){
+  const task=prerequisiteScope(current.graph,[...rootIds]);
+  if(!task.valid||task.missing.length)throw new Error('Task memory requires valid reviewed roots.');
+  const ids=new Set(task.present);
+  const relevant=current.check.notes.filter(n=>n.rootIds.every(id=>ids.has(id)));
+  const freshIds=new Set(relevant.filter(n=>n.status==='fresh').map(n=>n.id));
+  const roots=new Set(rootIds);
+  const candidates=current.check.freshNotes.filter(n=>freshIds.has(n.id))
+    .sort((a,b)=>Number(b.rootIds.some(id=>roots.has(id)))-Number(a.rootIds.some(id=>roots.has(id)))||(a.id<b.id?-1:a.id>b.id?1:0));
+  return {handoffId:current.check.handoffId,relevant:relevant.length,candidates};
+}
+
+/** Explicit startup-only memory capture for read-only MCP sessions. Returns a
+ * static query closure and the guarded bundle from the same owned byte check.
+ * Neither file roots nor stale prose are reachable through the tool. */
+export async function createGuardedWorkspaceMemoryContext(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],artifact:unknown){
+  const current=await checkWorkspaceHandoffScope(bytes,selections,artifact);
+  const {check,bundle}=current;
+  const bundleId=bundle.bundleId;
+  const memory=(input:unknown)=>{
+    const options=WorkspaceInputs.get_workspace_task_memory.parse(input);
+    const selected=selectTaskMemory(current,options.rootIds);
+    return WorkspaceOutputs.get_workspace_task_memory.parse({
+      source:'reviewed-workspace',contractVersion:WORKSPACE_CONTRACT_VERSION,
+      evidence:'reviewed-memory-selected-byte-check-at-startup',verifiedLive:false,atomicWorkspaceCheck:false,
+      workspace:check.workspace,bundleId,workspacePlanId:check.current.workspacePlanId,handoffId:check.handoffId,
+      checkedFiles:check.checkedFiles,rootIds:sorted(options.rootIds),relevantNotes:selected.relevant,
+      withheldStaleOrMissing:selected.relevant-selected.candidates.length,...projectRows(selected.candidates,options),
+    });
+  };
+  return {bundle,memory};
 }

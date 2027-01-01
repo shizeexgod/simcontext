@@ -67,5 +67,5 @@ export type { GuardedManifestCheck } from './adapters/guarded.js';
 export { checkWorkspaceFreshness, createGuardedWorkspaceContext, WorkspaceFreshnessError } from './project/workspace-freshness.js';
 export type { WorkspaceFreshnessReport, WorkspaceFreshnessSelection } from './project/workspace-freshness.js';
 
-export { captureWorkspaceHandoff, checkWorkspaceHandoff } from './project/workspace-handoff.js';
+export { captureWorkspaceHandoff, checkWorkspaceHandoff, createGuardedWorkspaceMemoryContext } from './project/workspace-handoff.js';
 export type { ReviewedWorkspaceHandoff } from './project/workspace-handoff.js';

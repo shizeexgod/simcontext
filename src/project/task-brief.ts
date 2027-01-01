@@ -2,8 +2,7 @@ import {z} from 'zod';
 import {WorkspaceInputs} from '../contracts/workspace.js';
 import {countTokens} from '../context/tokens.js';
 import {parseWorkspaceBundle} from './workspace-bundle.js';
-import {checkWorkspaceHandoffScope} from './workspace-handoff.js';
-import {prerequisiteScope} from './graph.js';
+import {checkWorkspaceHandoffScope,selectTaskMemory} from './workspace-handoff.js';
 import {createGuardedWorkspaceContext,type WorkspaceFreshnessSelection,type WorkspaceFreshnessReport} from './workspace-freshness.js';
 
 const Options=z.strictObject({
@@ -35,16 +34,8 @@ export async function createGuardedWorkspaceTaskBrief(bytes:Uint8Array,selection
  * Neither stale notes nor unrelated consumer prose are emitted. */
 export async function createGuardedWorkspaceMemoryTaskBrief(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],artifact:unknown,input:unknown){
   const options=Options.parse(input);
-  const {check,bundle,report,graph}=await checkWorkspaceHandoffScope(bytes,selections,artifact);
-  const task=prerequisiteScope(graph,options.rootIds);
-  if(!task.valid||task.missing.length)throw new Error('Task memory requires valid reviewed roots.');
-  const ids=new Set(task.present);
-  const relevant=check.notes.filter(n=>n.rootIds.every(id=>ids.has(id)));
-  const freshIds=new Set(relevant.filter(n=>n.status==='fresh').map(n=>n.id));
-  const roots=new Set(options.rootIds);
-  const candidates=check.freshNotes.filter(n=>freshIds.has(n.id))
-    .sort((a,b)=>Number(b.rootIds.some(id=>roots.has(id)))-Number(a.rootIds.some(id=>roots.has(id)))||(a.id<b.id?-1:a.id>b.id?1:0));
-  return renderTaskBrief(bundle,options,report,{handoffId:check.handoffId,relevant:relevant.length,candidates});
+  const current=await checkWorkspaceHandoffScope(bytes,selections,artifact);
+  return renderTaskBrief(current.bundle,options,current.report,selectTaskMemory(current,options.rootIds));
 }
 type MemoryProjection={handoffId:string;relevant:number;candidates:Awaited<ReturnType<typeof checkWorkspaceHandoffScope>>['check']['freshNotes']};
 function renderTaskBrief(bundle:ReturnType<typeof parseWorkspaceBundle>,options:z.output<typeof Options>,freshness?:WorkspaceFreshnessReport,memory?:MemoryProjection){

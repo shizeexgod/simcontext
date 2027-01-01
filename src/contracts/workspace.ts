@@ -4,7 +4,7 @@ import { ResourceId, Resource, SourceDeclarationQuery, ReviewedRelativePath, Sou
 /** Separate workspace session contract; never expands manifest v1 or the normal tool list. */
 export const WORKSPACE_CONTRACT_VERSION='1.0.0' as const;
 export const WORKSPACE_TOOL_NAMES=['get_workspace_summary','search_workspace_resources','analyze_workspace_impact'] as const;
-export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations','get_workspace_revision_brief','get_workspace_task_scope','search_workspace_task_declarations'] as const;
+export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations','get_workspace_revision_brief','get_workspace_task_scope','search_workspace_task_declarations','get_workspace_task_memory'] as const;
 export const ALL_WORKSPACE_TOOL_NAMES=[...WORKSPACE_TOOL_NAMES,...OPTIONAL_WORKSPACE_TOOL_NAMES] as const;
 export const QualifiedWorkspaceId=z.string().max(97).regex(/^[a-z0-9][a-z0-9_-]{0,47}\/[a-z0-9][a-z0-9_-]{0,47}$/);
 const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
@@ -37,6 +37,7 @@ export const WorkspaceInputs={
     ...budgets,
   }),
   search_workspace_task_declarations:z.strictObject({rootIds:TaskRoots,category:TaskCategory.default('all'),query:SourceDeclarationQuery,...budgets}),
+  get_workspace_task_memory:z.strictObject({rootIds:TaskRoots,...budgets}),
 } as const;
 const provenance={
   source:z.literal('reviewed-workspace'),contractVersion:z.literal(WORKSPACE_CONTRACT_VERSION),
@@ -80,7 +81,17 @@ const RevisionImpact=z.strictObject({presentRoots:count,directCount:count,transi
 const RevisionCoverage=z.strictObject({scope:z.literal('common-resources-reviewed-files-only'),commonResources:count,
   knownChangedResources:count,contentChangedFiles:z.number().int().min(0).max(512),locationChangedFiles:z.number().int().min(0).max(512),
   groups:z.array(z.strictObject({status:SourceRevisionStatus,count})).length(6)});
+const MemoryRow=z.strictObject({id:ResourceId,kind:z.enum(['decision','handoff']),title:z.string().min(1).max(100),
+  summary:z.string().min(1).max(800),rootIds:TaskRoots});
 export const WorkspaceOutputs={
+  get_workspace_task_memory:z.strictObject({
+    source:z.literal('reviewed-workspace'),contractVersion:z.literal(WORKSPACE_CONTRACT_VERSION),
+    evidence:z.literal('reviewed-memory-selected-byte-check-at-startup'),verifiedLive:z.literal(false),atomicWorkspaceCheck:z.literal(false),
+    workspace:z.strictObject({id:ResourceId,example:z.boolean()}),bundleId:hashId,workspacePlanId:hashId,handoffId:hashId,
+    checkedFiles:z.number().int().min(1).max(512),rootIds:TaskRoots,relevantNotes:z.number().int().min(0).max(16),
+    withheldStaleOrMissing:z.number().int().min(0).max(16),
+    ...projection,rows:z.array(MemoryRow).max(16),
+  }),
   get_workspace_summary:z.strictObject({...provenance,health:GraphHealth,...projection,rows:z.array(ModuleRow).max(8)}),
   search_workspace_resources:z.strictObject({...provenance,...projection,rows:z.array(ResourceRow).max(32)}),
   search_workspace_declarations:z.strictObject({...provenance,evidence:z.literal('reviewed-static-syntax-indexes'),
