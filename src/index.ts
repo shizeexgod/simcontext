@@ -60,5 +60,6 @@ export { prepareHostEvaluation, checkHostEvaluationArtifacts, evaluateHostReceip
 export { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson } from './adapters/unity/asset-revision.js';
 export { createGuardedUnityContext, UnityGuardError } from './adapters/unity/guarded-context.js';
 export { verifyUnityNativeFixture, UNITY_NATIVE_FIXTURE } from './adapters/unity/native-acceptance.js';
-export { createGuardedManifestContext, ManifestGuardError } from './adapters/guarded.js';
+export { checkGuardedManifest, createGuardedManifestContext, ManifestGuardError } from './adapters/guarded.js';
 export { prepareGodotContext } from './adapters/godot/prepare-context.js';
+export type { GuardedManifestCheck } from './adapters/guarded.js';

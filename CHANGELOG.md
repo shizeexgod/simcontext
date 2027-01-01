@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-No changes recorded after the development preview below.
+- Added a local guarded-manifest preflight with changed/missing file rows, coverage and prior reviewed graph impact. It provides actionable refresh diagnostics without launching MCP, scanning the project or inferring current engine dependencies.
 
 ## 0.16.0-preview.4 — development candidate (not published to the npm registry)
 

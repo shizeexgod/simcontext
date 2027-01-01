@@ -176,14 +176,21 @@ test('native Godot export stays guarded by selected scene, rules, decoration and
     assert.deepEqual(JSON.parse(readFileSync(join(prepared,'preparation.json'),'utf8')),preparedReport);
     assert.equal(run('--guarded-manifest-host-config',project,join(prepared,'manifest.json'),join(prepared,'inventory.json')).status,0);
     assert.equal(run('--prepare-godot-context',project,join(fixture,'reviewed-selection.json'),prepared).status,1);
+    const preflight=()=>run('--check-guarded-manifest',project,join(prepared,'manifest.json'),join(prepared,'inventory.json'));
+    assert.equal(preflight().status,0);
 
     assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,0);
     const rules=join(project,'SpawnRules.tres'),original=readFileSync(rules);writeFileSync(rules,Buffer.concat([original,Buffer.from('\n')]));
     const refreshed=join(dir,'context-refreshed.json');assert.equal(run('--export-godot',project,join(fixture,'reviewed-selection.json'),refreshed).status,0);
     assert.equal(parseManifest(readFileSync(refreshed)).snapshotId,snapshot.snapshotId);
     const refused=run('--guarded-manifest-host-config',project,manifest,inventory);assert.equal(refused.status,1);assert.equal(refused.stdout,'');
-    writeFileSync(rules,original);assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,0);
+    const drift=preflight();assert.equal(drift.status,2,drift.stderr);
+    const diagnosis=JSON.parse(drift.stdout);assert.deepEqual(diagnosis.changedResourceIds,['spawn-rules']);
+    assert.deepEqual(diagnosis.reviewResourceIds,['arena','spawn-rules']);
+    assert.equal(diagnosis.snapshotId,snapshot.snapshotId);assert.equal(diagnosis.verifiedEngine,false);
+    writeFileSync(rules,original);assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,0);assert.equal(preflight().status,0);
     const config=join(project,'project.godot');writeFileSync(config,Buffer.concat([readFileSync(config),Buffer.from('\n')]));
     assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,1);
+    const configDrift=preflight();assert.equal(configDrift.status,2);assert.deepEqual(JSON.parse(configDrift.stdout).changedFiles.map(f=>f.path),['project.godot']);
   }finally{rmSync(dir,{recursive:true,force:true});}
 });

@@ -33,6 +33,29 @@ the static metadata and optional index. It cannot read files in response to
 tool calls, watch edits or auto-refresh. Restart using new reviewed artifacts
 after changes. Do not treat an old running session as current live state.
 
+## Diagnose a stale context before starting the agent
+
+```sh
+simcontext --check-guarded-manifest /canonical/project manifest.json inventory.json
+```
+
+A JSON preflight reports the exact selected file IDs, relative paths,
+changed/missing status, coverage gaps, and affected resource IDs. It includes
+direct and transitive consumers **in the prior reviewed graph** and the union
+of resources to review. These are declared file bindings, not a claim that
+a changed file's semantics or the engine's current graph have been analyzed.
+For a configuration file bound only for bookkeeping (such as project.godot),
+review the full selection; that binding is not a semantic dependency.
+An invalid graph yields no impact claim. The preflight does not check an
+optional declaration index, launch MCP or an engine, recapture metadata,
+or overwrite artifacts. It reads the same explicitly selected local bytes
+as the startup guard. Exit 0 means the base byte/graph/coverage gate passes;
+exit 2 means the reviewed context has blockers (including partial coverage
+without opt-in); exit 1 means invalid inputs or unsafe/inaccessible files.
+Use a fresh reviewed export/index and rerun the startup guard after changes.
+SDK: `checkGuardedManifest(root, snapshot, baseline, {allowPartialCoverage})`.
+Keep the JSON local by default; it includes relative paths and reviewed IDs.
+
 ## Godot one-step preparation
 
 For an explicitly reviewed Godot selection, a trusted local engine can
