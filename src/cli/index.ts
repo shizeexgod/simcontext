@@ -18,6 +18,7 @@ import { prepareGodotContext } from '../adapters/godot/prepare-context.js';
 import { prepareUnityContext } from '../adapters/unity/prepare-context.js';
 import { captureUnityTextExport, UnityTextParserUnavailableError } from '../adapters/unity/text-capture.js';
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
+import { loadUnrealExport } from '../adapters/unreal/reviewed-export.js';
 import { parseUnityEditorCapture, compareUnityEvidence } from '../adapters/unity/editor-capture.js';
 import { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson } from '../adapters/unity/asset-revision.js';
 import { createGuardedUnityContext, UnityGuardError } from '../adapters/unity/guarded-context.js';
@@ -94,6 +95,8 @@ Portable workspaces
 Adapters and visualization
   --export-godot <canonical-project-root> <reviewed-selection.json> <new-context.json>
   --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory> [--index-csharp]
+  --import-unreal <reviewed-export.json>        Reviewed package manifest; no Editor launch
+  --check-unreal-export <reviewed-export.json>  Separate hard/soft package evidence
   --import-unity <reviewed-export.json>
   --check-unity-editor-capture <editor-capture.json>
   --extract-unity-editor-export <editor-capture.json>
@@ -485,6 +488,10 @@ try {
     const diff = compareSnapshots(await loadManifest(args[1]), await loadManifest(args[2]));
     console.log(JSON.stringify(diff, null, 2));
     if (!diff.graph.after.valid) process.exitCode = 2;
+  } else if(args.length===2&&(args[0]==='--import-unreal'||args[0]==='--check-unreal-export')&&args[1]){
+    const {manifest,evidence}=await loadUnrealExport(args[1]),graph=analyzeGraph(manifest.resources);
+    console.log(JSON.stringify(args[0]==='--import-unreal'?manifest:{evidence,graph},null,2));
+    if(!graph.valid)process.exitCode=2;
   } else if (args.length === 2 && args[0] === '--import-unity' && args[1]) {
     const manifest = await loadUnityExport(args[1]);
     console.log(JSON.stringify(manifest, null, 2));
@@ -568,6 +575,8 @@ try {
     console.error('SimContext: guarded manifest startup requires a matching complete inventory, canonical local files and valid reviewed metadata.');
   } else if(args[0]==='--guarded-unity'||args[0]==='--guarded-unity-host-config'){
     console.error('SimContext: guarded Unity startup requires exact reviewed metadata, a complete matching asset revision, canonical local files and matching reviewed navigation artifacts.');
+  } else if(args[0]==='--import-unreal'||args[0]==='--check-unreal-export'){
+    console.error('SimContext: choose a bounded reviewed Unreal package metadata JSON. No engine or asset paths are read.');
   } else if(args[0]==='--capture-unity-text'){
     console.error('SimContext: cannot capture selected Unity text assets. Use canonical root, explicit paths with matching stable metas, supported text references and a new output JSON.');
   } else if (error instanceof SnapshotComparisonError) {
