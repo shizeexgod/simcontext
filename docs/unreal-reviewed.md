@@ -58,3 +58,57 @@ category and arbitrary object paths/asset bodies are refused.
 4. Add explicit file fingerprints and reviewed C++/Blueprint navigation
    only where separately supported. Do not confuse a C++ text index
    with compiled semantics or a Blueprint graph.
+
+## Opt-in Editor collector source candidate
+
+`examples/unreal-reviewed/capture_selected_packages.py` is a small
+explicitly callable Python module, not a native plugin installation or
+auto-running script. It is based on the documented Unreal Python Asset
+Registry APIs and has passed injected-registry contract checks including
+a real CLI round-trip. It has **not** been run inside Unreal Editor.
+
+In an already authorized, trusted UE 5 project with the official Python
+Editor Script plugin enabled, first save the selected assets, wait for
+registry gathering to finish and review a copy of
+`examples/unreal-reviewed/selection.json`. Replace the synthetic package
+names and owner labels with your own explicit package selection and the
+exact expected installed engine version. Do not use the synthetic file
+as if it were a native project.
+
+Manually import the trusted collector module from the Python Editor
+console and call its function with absolute local canonical paths:
+
+```python
+import importlib.util
+spec = importlib.util.spec_from_file_location(
+    "simcontext_capture", r"/absolute/path/capture_selected_packages.py")
+collector = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(collector)
+collector.capture_selected_packages(
+    r"/absolute/path/selection.json", r"/absolute/path/new-export.json")
+```
+
+Then run `simcontext --check-unreal-export new-export.json` and review
+the evidence. This output is still owner-reviewed rather than certified
+native evidence. The collector checks the version returned by
+SystemLibrary, only asks for explicitly selected on-disk Asset Registry
+package records, and makes separate hard/soft dependency calls. It
+does not load assets, call a scan API or launch a process. Only the
+new requested JSON is written; it refuses an existing output. It
+queries both game and editor-only package categories, excluding
+searchable and management references. Registry loading checks are
+conservative, not a write lock or atomic snapshot. Null dependency
+results, over-limit records or absent packages fail instead of being
+silently interpreted as empty. Labels are owner-provided, not
+inferred Blueprint/C++ semantics. An actual native run may reveal
+version-dependent bindings or reference semantics needing adjustment.
+
+Development check (Python 3 + Node, from checkout):
+```sh
+npm run build
+python3 -B tests/unreal-collector.test.py
+```
+This exercises a deliberately injected registry fixture, not Unreal
+Editor. Linux package CI runs the same check; the native milestone
+still requires an actual authorized Editor installation and known
+answer authored assets.

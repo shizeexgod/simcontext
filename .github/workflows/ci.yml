@@ -41,6 +41,8 @@ jobs:
       - name: Verify and exercise exact package retention
         run: npm run test:package -- --retain-tested-package "$RUNNER_TEMP/simcontext-verified-package"
       - run: npm run schema:check
+      - name: Test reviewed Unreal collector with injected registry (not an Editor run)
+        run: python3 -B tests/unreal-collector.test.py
       - name: Upload verified package only
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
