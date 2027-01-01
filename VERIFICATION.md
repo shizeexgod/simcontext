@@ -58,3 +58,7 @@ the current public repository is MIT. Historical test counts and license
 status are not current release assertions.
 
 - Installation doctor checks actual synthetic TS/JS, C# and YAML parser readiness. Fresh minimal package tests show optional peers absent; explicit peers pass, and intentionally altered YAML metadata/C# grammar in an isolated disposable consumer yield mismatch/failure while portable functions remain available. No host/Editor readiness claim.
+
+- Unity Editor bridge C# syntax parses with the pinned grammar; portable declared capture envelope rejects invalid/oversized inputs and preserves direct/missing references through the official MCP stdio client. No Editor compilation, launch, or actual imported-path capture is asserted.
+- Unity revision checks hash selected binary/text assets and adjacent meta GUIDs using the bounded local reader. The independently pinned Mirror slice was fresh; a byte-only script change identified its prefab downstream without changing metadata identity and preserved missing GUIDs. Guarded startup rejected the changed copy and actual local official MCP resolved the pinned Player.OnStartClient span on intact bytes.
+- Paired host benchmark validates exact prompts, artifact pins, source revision, independent objective answers, controlled setup and explicit usage/source-read observations using synthetic receipts. No real LLM output, host usage, or subscription savings have been demonstrated.

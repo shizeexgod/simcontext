@@ -141,7 +141,8 @@
             "Vector2.Left"
           ]
         }
-      ]
+      ],
+      "requiresSourceRead": true
     }
   ]
 }

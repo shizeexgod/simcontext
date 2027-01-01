@@ -4,6 +4,13 @@
 
 No changes recorded after the development preview below.
 
+## 0.16.0-preview.3 — development candidate (not published to the npm registry)
+
+- Added opt-in Unity 6 Editor bridge C# candidate with explicit selected-asset preview, deterministic imported direct-dependency metadata, new-file export and stale-preview refusal. The portable envelope and differential comparison of imported versus serialized references are tested; Editor compilation and actual Unity launch remain pending.
+- Added exact selected asset/.meta revision capture, GUID validation and declared dependency impact for byte-only changes even when metadata identity is unchanged. Actual pinned public Mirror prefab/script slice was checked unchanged and after a disposable one-line modification; missing external GUIDs were preserved.
+- Added opt-in guarded Unity MCP startup and host-config preview: validates exact byte revision, metadata and optional C# index at each startup, prevents stale input and preserves intentional partial missing references. Actual official MCP protocol tests resolve the pinned real Mirror declaration; no ongoing filesystem access or live freshness claim.
+- Added frozen operator-run paired host benchmark preparation/scoring: exact source/artifact/prompt/rubric pins, identical prompts, counterbalanced slots, independently reviewed Godot C# tasks, source-verification requirement, and explicit connector availability/use/setup failures. Quality-preserved matched whole-session counters are reported separately by model/settings/counter definition. Synthetic scoring tests only; no real model runs or proven token savings.
+
 ## 0.16.0-preview.2 — development candidate (not published to the npm registry)
 
 - Added standalone local installation doctor with pinned optional parser self-tests, explicit missing/version/grammar-failure statuses and optional feature gates, without project or network access.

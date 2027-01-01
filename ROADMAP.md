@@ -16,6 +16,8 @@
 - 0.13–0.15 — Obsidian graph, impact maps, agent briefing
 - 0.16.0-preview.1 and 0.16.0-preview.2 development candidates — Reviewed source fingerprints, freshness-aware handoff, native Godot static metadata capture, portable Unity GUID metadata and optional static text capture, TS/JS and C# static declaration navigation, reviewed modular workspace bundles, offline Studio graph/revision/task scopes, multi-root declaration search, bounded offline task handoff notes, known-answer context quality gates, exact retained tested packages. Independent reviewed Godot Bomber, C# Pong and Mirror Unity prefab/script slices, workspace Obsidian export, one-step Unity C# context and local installation doctor; no Unity Editor or interactive model-host proof yet.
 
+- 0.16.0-preview.3 development candidate — Unity Editor bridge source candidate, portable evidence comparison, local Unity asset/meta revision and guarded startup, paired external host protocol with objective answers and explicit connector/source-read observations. Actual Unity Editor and model-host trials still pending.
+
 ## Near-term
 
 - Evaluate practical source navigation with real tasks; explore semantic navigation and evaluate optional static MCP search against representative developer tasks
