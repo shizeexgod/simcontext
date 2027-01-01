@@ -298,3 +298,40 @@ output obeys both byte and local tokenizer budgets. Existing no-memory
 briefs remain unchanged. Notes remain human-reviewed data, not agent
 instructions; verify facts against source. No actual LLM usage, token saving
 or answer quality is inferred from these local measurements.
+
+## Prepare a guarded workspace in one local command
+
+When you have reviewed manifests and explicit file-to-resource selections for
+each module, avoid manually capturing inventories, indexing and exporting the
+bundle in separate commands. Choose a new directory outside all selected
+project roots:
+
+```sh
+simcontext --prepare-workspace-context workspace-plan.json prepared logic /canonical/logic logic-manifest.json logic-source-files.json world /canonical/world world-manifest.json world-source-files.json --index-module logic api-file rules-file
+```
+
+The final optional `--index-module` groups choose explicit file IDs from
+each module's existing reviewed file selection (not paths, globs or newly
+discovered files). Use at most one group per module. Omit groups for a
+parser-free workflow; the full inventory still verifies all selected
+files/resources. A selected index needs the same optional parser as regular
+static source navigation; unsupported or missing inputs fail closed.
+
+Preparation verifies the original reviewed plan, all complete module
+inventories, optional matching static declaration subsets and the complete
+composed graph. It rechecks every selected module against the final bundle
+before creating output. The new directory contains `workspace.bundle.json`,
+per-module `module-<id>.inventory.json` and selected-file JSON, optional
+separate navigation artifacts, `freshness.json` and `preparation.json`.
+The last report lists the exact portable filenames, pins and coverage.
+No project discovery, writes into project roots, host setup, engine launch
+or claim of a live/atomic snapshot. Absolute local roots are not copied.
+Use the existing guarded host-config preview with the new bundle and each
+module's canonical root plus generated inventory; it verifies bytes again.
+
+The SDK equivalent is `await prepareWorkspaceContext(plan, selections,
+newDirectory)`, where every selection contains moduleId, snapshot, root,
+sourceFiles and optionally navigationFileIds. Existing output is not
+overwritten; a validation error creates no output. A disk-write failure may
+leave an incomplete new directory (do not use it). Review exported metadata
+and relative paths before sharing.

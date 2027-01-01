@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,prepareWorkspaceContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -565,4 +565,62 @@ test('offline memory inspector is metadata-only by default, exposes only opted-i
   assert.equal(missing.report.missing,1);assert.ok(!missing.html.includes('Keep the independent world decoy.'));
   const missingPanel=runMemoryPanel(missing.html);missingPanel.filter('memory-status','missing');assert.equal(missingPanel.cards().length,1);
   assert.ok(unpack(missing.html).memory.notes[0].missingResources.includes('world/decoy'));
+}));
+
+test('one-step workspace preparation captures complete explicit file coverage, optional index subset and guarded bundle',()=>stage(async({dir,modules,workspace})=>{
+  const selected=stages.map((s,i)=>({...s,root:modules[i].root,sourceFiles:selectionFor(s.snapshot)}));
+  // One reviewed TypeScript file among non-code resources; no automatic search.
+  selected[0].sourceFiles.files.find(f=>f.id==='api').path='api.ts';
+  writeFileSync(join(selected[0].root,'api.ts'),'export function chooseRule() { return 4; }\n');
+  writeFileSync(join(selected[0].root,'unselected.ts'),'export const shouldNotAppear = 10;\n');
+  // The core package check also tests this function without optional parsers.
+  // A no-index preparation works unconditionally; explicitly indexed case is
+  // exercised in the source/peer-installed test alongside existing navigation.
+  const out=join(dir,'prepared'),result=await prepareWorkspaceContext(workspace,selected,out);
+  assert.equal(result.checkedFiles,7);assert.equal(result.coveredResources,7);assert.equal(result.verifiedLive,false);
+  const bundle=readFileSync(join(out,result.bundleFile)),parsed=JSON.parse(bundle);
+  assert.equal(parsed.bundleId,result.bundleId);assert.deepEqual(parsed.navigation,[]);
+  assert.ok(!JSON.stringify(result).includes(dir));assert.ok(!bundle.includes(Buffer.from('shouldNotAppear')));
+  const guarded=selected.map(s=>({moduleId:s.moduleId,root:s.root,inventory:JSON.parse(readFileSync(join(out,'module-'+s.moduleId+'.inventory.json')))}));
+  assert.equal((await createGuardedWorkspaceContext(bundle,guarded)).report.ready,true);
+  assert.deepEqual(JSON.parse(readFileSync(join(out,'preparation.json'))),result);
+  assert.ok(!JSON.stringify(JSON.parse(readFileSync(join(out,'freshness.json')))).includes(dir));
+  const planFile=join(dir,'plan.json');writeFileSync(planFile,encode(workspace));
+  const args=selected.flatMap(m=>{const mf=join(dir,m.moduleId+'-manifest.json'),sf=join(dir,m.moduleId+'-files.json');
+    writeFileSync(mf,encode(m.snapshot.manifest));writeFileSync(sf,encode(m.sourceFiles));return [m.moduleId,m.root,mf,sf];});
+  const run=(dest,...tail)=>spawnSync(process.execPath,[cli,'--prepare-workspace-context',planFile,dest,...tail],{cwd:dir,encoding:'utf8',timeout:20000});
+  const cliOut=join(dir,'cli-prepared'),pass=run(cliOut,...args);
+  assert.equal(pass.status,0,pass.stderr);assert.deepEqual(JSON.parse(pass.stdout),result);
+  assert.deepEqual(readFileSync(join(cliOut,result.bundleFile)),bundle);
+  const repeat=run(cliOut,...args);assert.equal(repeat.status,1);assert.deepEqual(readFileSync(join(cliOut,result.bundleFile)),bundle);
+  const partial=structuredClone(selected[1].sourceFiles);partial.files=partial.files.slice(0,2);
+  const absent=join(dir,'partial-refused');
+  await assert.rejects(()=>prepareWorkspaceContext(workspace,[selected[0],{...selected[1],sourceFiles:partial}],absent),/Complete reviewed/);
+  assert.equal(existsSync(absent),false);
+  await assert.rejects(()=>prepareWorkspaceContext(workspace,selected,join(selected[0].root,'forbidden')),/outside every/);
+  assert.equal(existsSync(join(selected[0].root,'forbidden')),false);
+  const invalidGraph={...workspace,links:[...workspace.links,workspace.links[0]]};
+  await assert.rejects(()=>prepareWorkspaceContext(invalidGraph,selected,absent),/reviewed workspace graph/);
+  const unopened=join(dir,'bad-index');
+  assert.equal(run(unopened,...args,'--index-module','logic','not-selected').status,1);assert.equal(existsSync(unopened),false);
+  assert.equal(run(unopened,...args,'--index-module','logic','api','--index-module','logic','api').status,1);assert.equal(existsSync(unopened),false);
+  // Existing installed package checks may deliberately omit TypeScript;
+  // don't silently skip here. The explicit indexing API must either produce
+  // its genuine index or report missing optional peer and leave no output.
+  const indexed=join(dir,'with-index'),indexedRun=run(indexed,...args,'--index-module','logic','api');
+  const parserAvailable=await import('typescript').then(m=>m.default.version==='5.9.3',()=>false);
+  if(parserAvailable){
+    assert.equal(indexedRun.status,0,indexedRun.stderr);
+    const indexedReport=JSON.parse(indexedRun.stdout);assert.equal(indexedReport.modules[0].indexedFiles,1);
+    assert.equal(indexedReport.modules[0].indexedDeclarations,1);
+    const indexedBundle=readFileSync(join(indexed,indexedReport.bundleFile));
+    const checked=await createGuardedWorkspaceContext(indexedBundle,guarded);
+    const search=checked.bundle.view.taskDeclarations({rootIds:['world/view'],query:'chooseRule',category:'prerequisites'});
+    assert.equal(search.search.rows[0].name,'chooseRule');
+    assert.ok(!indexedBundle.includes(Buffer.from('shouldNotAppear')));
+  }else{
+    assert.equal(indexedRun.status,1);assert.match(indexedRun.stderr,/optional TypeScript/);assert.equal(existsSync(indexed),false);
+  }
+  appendFileSync(join(selected[0].root,'api.ts'),'// changed\n');
+  await assert.rejects(()=>createGuardedWorkspaceContext(bundle,guarded),WorkspaceFreshnessError);
 }));

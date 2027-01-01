@@ -73,3 +73,6 @@ export type { ReviewedWorkspaceHandoff } from './project/workspace-handoff.js';
 export { parseUnrealExport, loadUnrealExport, unrealPackageResourceId } from './adapters/unreal/reviewed-export.js';
 
 export { evaluateWorkspaceTaskMemory } from './project/memory-evaluation.js';
+
+export { prepareWorkspaceContext } from './project/prepare-workspace.js';
+export type { WorkspacePreparationSelection } from './project/prepare-workspace.js';
