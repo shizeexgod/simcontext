@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional offline Studio task scope panel for explicitly selected roots, exact shared dependency/impact counts, reviewed index coverage, and keyboard-navigable related rows. Can combine with revision comparison.
+
 - Added opt-in multi-root workspace task scope in CLI, SDK and portable MCP, with deduplicated prerequisite/dependent overlap, exact coverage counts, bounded static rows and invalid-graph withholding.
 
 - Added reproducible independent Godot Foundation Multiplayer Bomber lobby-slice recipe, actual exported metadata and separate provenance, focused known-answer regression checks and installed package coverage without bundling upstream game code.

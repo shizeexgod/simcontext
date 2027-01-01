@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { WorkspaceOutput } from '../contracts/workspace.js';
 import { parseWorkspaceBundle } from '../project/workspace-bundle.js';
 import { compareWorkspaceBundles,type WorkspaceBundleDiff } from '../project/workspace-diff.js';
 import { createWorkspaceInspectorModel, type WorkspaceSelection, type WorkspaceNavigationSelection } from '../project/workspace.js';
@@ -242,6 +243,46 @@ function renderRevision(){
 revisionSelect.addEventListener('change',renderRevision);renderRevision();
 `;
 
+const TASK_STYLES=String.raw`
+.task-panel{margin-bottom:16px}.task-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.task-metric{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:11px;min-width:0}.task-metric b{display:block;font-size:22px}.task-metric small{display:block;color:var(--muted);overflow-wrap:anywhere}.task-roots{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}.task-root{border:1px solid var(--accent);border-radius:8px;background:var(--accent-bg);color:var(--accent);padding:6px 10px;min-width:0;overflow-wrap:anywhere}.task-related{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:310px;overflow:auto;scrollbar-color:var(--border) var(--panel)}.task-row{text-align:left;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:9px 12px;min-width:0;display:block;width:100%}.task-row:hover,.task-root:hover{border-color:var(--accent)}.task-row strong,.task-row small{display:block;overflow-wrap:anywhere}.task-row small{color:var(--muted);font-size:12px}.task-class{color:var(--accent);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}.task-filter{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}.task-filter[hidden]{display:none}.task-filter select{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;min-width:0;max-width:100%}
+@media(max-width:600px){.task-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.task-related{grid-template-columns:1fr;max-height:260px}.task-metric b{font-size:19px}}
+`;
+const TASK_MARKUP=`<section id="task-panel" class="panel section task-panel" aria-label="Reviewed multi-resource task scope">
+<div class="section-head"><h2>Task scope</h2><span class="pill">Reviewed roots</span></div>
+<p class="section-help">Plan a change across the selected graph. Counts are deduplicated; index coverage is reviewed metadata, not live code verification.</p>
+<h3>Selected task roots</h3><div id="task-roots" class="task-roots"></div>
+<div id="task-metrics" class="task-metrics"></div><p id="task-warning" class="warning" role="status" hidden></p>
+<div id="task-controls" class="task-filter"><label class="section-label" for="task-category">Related resources</label><select id="task-category"><option value="all">All related</option><option value="both">Both roles</option><option value="prerequisite">Prerequisites only</option><option value="dependent">Dependents only</option></select></div>
+<p id="task-count" class="result-count" aria-live="polite"></p><div id="task-list" class="task-related"></div>
+</section>`;
+const TASK_SCRIPT=String.raw`
+const taskScope=model.taskScope;
+const taskMetric=(label,value,detail)=>{const box=el('div',undefined,'task-metric');box.append(el('small',label),el('b',String(value)),el('small',detail));return box;};
+function taskButton(id,cls){const b=el('button',undefined,cls);b.type='button';b.addEventListener('click',()=>choose(id,true));return b;}
+replace($('task-roots'),...taskScope.roots.map(root=>{const b=taskButton(root.qualifiedId,'task-root');b.textContent=root.qualifiedId+(root.indexed?' · indexed':'');return b;}));
+const taskCategory=$('task-category');
+function renderTask(){
+ const s=taskScope.scope;
+ if(!s){
+   $('task-warning').hidden=false;set('task-warning','Task scope withheld: the selected graph is invalid. Review graph diagnostics before relying on impact.');
+   $('task-controls').hidden=true;set('task-count','No related-resource prediction available.');replace($('task-list'));return;
+ }
+ const t=s.totals,category=taskCategory.value;
+ replace($('task-metrics'),taskMetric('Unique related',t.uniqueRelated,t.includingRoots+' including roots'),taskMetric('Prerequisites only',t.prerequisiteOnly,t.directPrerequisites+' direct across all roles'),taskMetric('Dependents only',t.dependentOnly,t.directDependents+' direct across all roles'),taskMetric('Both roles',t.both,t.indexedIncludingRoots+' indexed in full scope'));
+ const rows=s.rows.filter(r=>category==='all'||r.relation===category);
+ const total=category==='all'?t.uniqueRelated:category==='both'?t.both:category==='prerequisite'?t.prerequisiteOnly:t.dependentOnly;
+ set('task-count',rows.length+' of '+total+' related resources shown'+(rows.length<total?' · sampled under row/byte/token limits; exact total retained':' · complete for this category'));
+ replace($('task-list'),...(rows.length?rows.map(r=>{
+   const b=taskButton(r.qualifiedId,'task-row');
+   const label=r.relation==='both'?'Both roles':r.relation==='prerequisite'?'Prerequisite':'Dependent';
+   const direct=[r.directPrerequisite?'direct prerequisite':null,r.directDependent?'direct dependent':null].filter(Boolean).join(' · ');
+   b.append(el('span',label,'task-class'),el('strong',r.qualifiedId),el('small',r.kind+' · '+(direct||'transitive')+' · '+(r.indexed?'indexed':'not indexed')));
+   return b;
+ }):[el('p',total?'No sampled rows fit this category.':'No related resources in this category.','empty')]));
+}
+taskCategory.addEventListener('change',renderTask);renderTask();
+`;
+
 const sha=(value:string)=>createHash('sha256').update(value).digest('base64');
 const embeddedJson=(value:unknown)=>JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>('\u005c'+'u'+c.charCodeAt(0).toString(16).padStart(4,'0')));
 
@@ -254,9 +295,16 @@ export function generateWorkspaceRevisionInspectorHtml(before:Uint8Array,after:U
   const revision=compareWorkspaceBundles(before,after),current=parseWorkspaceBundle(after);
   return renderWorkspaceInspectorHtml({...createWorkspaceInspectorModel(current.plan,current.selections,current.navigation),revision});
 }
-function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceInspectorModel>&{revision?:WorkspaceBundleDiff}):string{
-  const revision=!!model.revision;
-  const data=embeddedJson(model),script=SCRIPT+(revision?REVISION_SCRIPT:''),styles=STYLES+(revision?REVISION_STYLES:'');
+/** Show the same pinned task report as CLI/MCP, without browser-side graph recomputation. */
+export function generateWorkspaceTaskInspectorHtml(current:Uint8Array,rootIds:readonly string[],baseline?:Uint8Array):string{
+  const bundle=parseWorkspaceBundle(current);
+  const taskScope=bundle.view.taskScope({rootIds:[...rootIds],maxRows:32,maxBytes:8192,maxTokens:2048});
+  const revision=baseline?compareWorkspaceBundles(baseline,current):undefined;
+  return renderWorkspaceInspectorHtml({...createWorkspaceInspectorModel(bundle.plan,bundle.selections,bundle.navigation),taskScope,...(revision?{revision}:{})});
+}
+function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceInspectorModel>&{revision?:WorkspaceBundleDiff,taskScope?:WorkspaceOutput<'get_workspace_task_scope'>}):string{
+  const revision=!!model.revision,task=!!model.taskScope;
+  const data=embeddedJson(model),script=SCRIPT+(revision?REVISION_SCRIPT:'')+(task?TASK_SCRIPT:''),styles=STYLES+(revision?REVISION_STYLES:'')+(task?TASK_STYLES:'');
   const html=`<!doctype html>
 <html lang="en" data-theme="dark">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -271,7 +319,7 @@ function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceIns
 <div class="stat"><span>Cross-module links</span><b id="links-count"></b><small>Reviewed declarations</small></div>
 <div class="stat"><span>Blocked resources</span><b id="blocked-count"></b><small><span id="health-label" class="pill"></span></small></div>
 </section><div id="warning" class="warning" role="status" hidden></div>
-${revision?REVISION_MARKUP+'\n':''}<div class="layout"><aside class="panel" aria-label="Workspace navigation">
+${revision?REVISION_MARKUP+'\n':''}${task?TASK_MARKUP+'\n':''}<div class="layout"><aside class="panel" aria-label="Workspace navigation">
 <section class="section"><div class="section-head"><h2>Modules</h2><span class="muted">Pinned</span></div><div id="module-list" class="module-list"></div></section>
 <section class="section"><div class="section-head"><h2>Resources</h2></div><div class="controls"><label for="search" class="section-label">Find</label><input id="search" type="search" placeholder="Module / resource" autocomplete="off"><button id="clear" class="small-btn" type="button">Clear</button></div><p id="result-count" class="result-count" aria-live="polite"></p><div id="resource-list" class="resource-list" aria-label="Matching resources"></div></section>
 </aside><article class="panel" aria-label="Selected resource details">

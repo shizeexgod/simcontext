@@ -5,7 +5,7 @@ import {mkdtempSync,readFileSync,writeFileSync,rmSync,realpathSync,existsSync} f
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {parseManifest,parseWorkspacePlanJson,serializeWorkspaceBundle,compareWorkspaceBundles,generateWorkspaceInspectorHtml,generateWorkspaceRevisionInspectorHtml} from '../dist/index.js';
+import {parseManifest,parseWorkspacePlanJson,serializeWorkspaceBundle,compareWorkspaceBundles,generateWorkspaceInspectorHtml,generateWorkspaceRevisionInspectorHtml,generateWorkspaceTaskInspectorHtml,parseWorkspaceBundle} from '../dist/index.js';
 const fixture=fileURLToPath(new URL('../examples/workspace-map/',import.meta.url));
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const plan=parseWorkspacePlanJson(readFileSync(join(fixture,'workspace.json')));
@@ -56,6 +56,38 @@ test('actual optional CLI creates new report only, refuses mismatch/malformed ba
     const bad=join(dir,'bad.json'),unwritten=join(dir,'no.html');
     for(const raw of [Buffer.from('broken'),bundle({...plan,workspace:{...plan.workspace,id:'other'}})]){
       writeFileSync(bad,raw);assert.equal(run(unwritten,bad).status,1);assert.equal(existsSync(unwritten),false);
+    }
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('optional task panel uses the exact bounded workspace task report and does not affect existing modes',()=>{
+  const current=bundle(),roots=['core/events','services/inventory'];
+  const html=generateWorkspaceTaskInspectorHtml(current,roots),data=model(html);
+  const expected=parseWorkspaceBundle(current).view.taskScope({rootIds:roots,maxRows:32,maxBytes:8192,maxTokens:2048});
+  assert.deepEqual(data.taskScope,expected);
+  assert.equal(expected.scope.totals.uniqueRelated,18);
+  assert.deepEqual(data.taskScope.roots.map(r=>r.qualifiedId),roots);
+  assert.ok(html.includes('id="task-panel"')&&html.includes("connect-src 'none'"));
+  assert.ok(!html.includes(fixture));assert.ok(!html.includes('Authored example'));
+  assert.equal(Object.hasOwn(model(generateWorkspaceInspectorHtml(plan,selections)),'taskScope'),false);
+  assert.equal(Object.hasOwn(model(generateWorkspaceRevisionInspectorHtml(current,current)),'taskScope'),false);
+  const both=model(generateWorkspaceTaskInspectorHtml(current,roots,current));
+  assert.deepEqual(both.taskScope,expected);assert.equal(both.revision.impact.roots.count,0);
+  const invalid=structuredClone(plan);invalid.links.push({...invalid.links[0]});
+  const bad=model(generateWorkspaceTaskInspectorHtml(bundle(invalid),roots));assert.equal(bad.taskScope.scope,null);
+  assert.throws(()=>generateWorkspaceTaskInspectorHtml(current,['core/missing']));
+});
+test('task roots CLI combines baseline, rejects invalid root arguments and preserves existing output',()=>{
+  const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-task-inspector-')));
+  try{
+    const path=join(dir,'bundle.json'),out=join(dir,'scope.html'),none=join(dir,'none.html');writeFileSync(path,bundle());
+    const run=(dest,options)=>spawnSync(process.execPath,[cli,'--inspect-workspace-bundle',path,dest,...options],{cwd:dir,encoding:'utf8',timeout:10000});
+    const roots=['--task-roots','core/events','services/inventory'];
+    assert.equal(run(out,[...roots,'--baseline',path]).status,0);
+    const saved=readFileSync(out);assert.equal(model(saved.toString()).taskScope.scope.totals.uniqueRelated,18);
+    assert.equal(run(out,roots).status,1);assert.deepEqual(readFileSync(out),saved);
+    for(const invalid of [['--task-roots'],['--task-roots','core/missing'],['--task-roots','core/events','core/events'],[...roots,'--task-roots','core/clock']]){
+      assert.equal(run(none,invalid).status,1);assert.equal(existsSync(none),false);
     }
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
