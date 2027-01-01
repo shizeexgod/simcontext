@@ -10,6 +10,11 @@ const sorted=(ids:Iterable<string>)=>[...new Set(ids)].sort();
 const sample=<T>(rows:readonly T[])=>({count:rows.length,rows:rows.slice(0,SAMPLE_LIMIT),truncated:rows.length>SAMPLE_LIMIT});
 const difference=(left:Iterable<string>,right:Iterable<string>)=>{const excluded=new Set(right);return sorted([...left].filter(id=>!excluded.has(id)));};
 type Bundle=ReturnType<typeof parseWorkspaceBundle>;
+export interface WorkspaceRevisionInventorySelection {moduleId:string;inventory:unknown}
+export interface WorkspaceRevisionInventories {
+  beforeInventories:readonly WorkspaceRevisionInventorySelection[];
+  afterInventories:readonly WorkspaceRevisionInventorySelection[];
+}
 type SourceStatus='uncovered-both'|'uncovered-before'|'uncovered-after'|'coverage-changed'|'changed'|'matching-selected';
 const sourceStatuses:SourceStatus[]=['changed','coverage-changed','matching-selected','uncovered-before','uncovered-after','uncovered-both'];
 
@@ -18,14 +23,35 @@ function resources(bundle:Bundle):ProjectResource[]{
     id:n.id,kind:n.kind,description:'',version:'',dependencies:n.dependencies,
   }));
 }
-function filesByResource(bundle:Bundle){
-  const map=new Map<string,SourceInventory['files']>();
-  for(const n of bundle.navigation){
-    const snapshot=bundle.selections.find(s=>s.moduleId===n.moduleId)!.snapshot;
-    for(const file of inventoryForSnapshot(snapshot,n.inventory).files){
-      const id=n.moduleId+'/'+file.resourceId;
-      const files=map.get(id)??[];files.push(file);map.set(id,files);
+function fullInventories(bundle:Bundle,selections:readonly WorkspaceRevisionInventorySelection[]){
+  if(!Array.isArray(selections)||selections.length!==bundle.selections.length||
+    new Set(selections.map(s=>s.moduleId)).size!==selections.length)
+    throw new Error('Choose one complete reviewed inventory per module on both revisions.');
+  return bundle.selections.map(({moduleId,snapshot})=>{
+    const selection=selections.find(s=>s.moduleId===moduleId);
+    if(!selection)throw new Error('Missing reviewed module inventory.');
+    const inventory=inventoryForSnapshot(snapshot,selection.inventory);
+    if(new Set(inventory.files.map(f=>f.resourceId)).size!==snapshot.manifest.resources.length)
+      throw new Error('Full reviewed resource coverage is required on both revisions.');
+    const navigation=bundle.navigation.find(n=>n.moduleId===moduleId);
+    if(navigation){
+      const byPath=new Map(inventory.files.map(f=>[f.path,f]));
+      for(const f of inventoryForSnapshot(snapshot,navigation.inventory).files){
+        const full=byPath.get(f.path);
+        if(!full||full.resourceId!==f.resourceId||full.bytes!==f.bytes||full.digest!==f.digest)
+          throw new Error('Full inventory conflicts with its reviewed declaration subset.');
+      }
     }
+    return {moduleId,inventory};
+  });
+}
+function filesByResource(bundle:Bundle,full?:ReturnType<typeof fullInventories>){
+  const map=new Map<string,SourceInventory['files']>();
+  const inventories=full??bundle.navigation.map(n=>({moduleId:n.moduleId,
+    inventory:inventoryForSnapshot(bundle.selections.find(s=>s.moduleId===n.moduleId)!.snapshot,n.inventory)}));
+  for(const n of inventories)for(const file of n.inventory.files){
+    const id=n.moduleId+'/'+file.resourceId;
+    const files=map.get(id)??[];files.push(file);map.set(id,files);
   }
   return map;
 }
@@ -60,7 +86,7 @@ function affected(nodes:readonly ProjectResource[],roots:readonly string[],valid
     totalAffected:directRows.length+transitiveRows.length};
 }
 /** Compare only explicitly supplied bounded portable bundles. No source files, live graph or Git verification. */
-export function compareWorkspaceBundles(beforeBytes:Uint8Array,afterBytes:Uint8Array){
+export function compareWorkspaceBundles(beforeBytes:Uint8Array,afterBytes:Uint8Array,inventories?:WorkspaceRevisionInventories){
   const a=parseWorkspaceBundle(beforeBytes),b=parseWorkspaceBundle(afterBytes);
   if(a.plan.workspace.id!==b.plan.workspace.id||a.plan.workspace.example!==b.plan.workspace.example)
     throw new Error('Choose two reviewed bundles of the same workspace and example status.');
@@ -106,11 +132,16 @@ export function compareWorkspaceBundles(beforeBytes:Uint8Array,afterBytes:Uint8A
     const beforeCount=la.get(key)??0,afterCount=lb.get(key)??0;if(beforeCount===afterCount)return [];
     const [consumer,prerequisite]=JSON.parse(key) as [string,string];return [{consumer,prerequisite,beforeCount,afterCount}];
   });
-  const beforeFiles=filesByResource(a),afterFiles=filesByResource(b);
+  const fullA=inventories?fullInventories(a,inventories.beforeInventories):undefined;
+  const fullB=inventories?fullInventories(b,inventories.afterInventories):undefined;
+  const beforeFiles=filesByResource(a,fullA),afterFiles=filesByResource(b,fullB);
   const source=commonResources.map(id=>({id,...evidence(beforeFiles.get(id)??[],afterFiles.get(id)??[])}));
+  // Selection changes do not prove source edits, but when both sides have
+  // complete reviewed resource coverage they still merit downstream review.
+  const selectionRoots=fullA&&fullB?source.filter(s=>s.beforeOnly>0||s.afterOnly>0).map(s=>s.id):[];
   const knownIds=new Set([...beforeIds,...afterIds]);
   const roots=sorted([...addedResources,...removedResources,...modified.map(r=>r.id),...edges.map(e=>e.consumer),...links.map(l=>l.consumer),
-    ...source.filter(s=>s.contentChanged>0||s.locationChanged>0).map(s=>s.id)]).filter(id=>knownIds.has(id));
+    ...source.filter(s=>s.contentChanged>0||s.locationChanged>0).map(s=>s.id),...selectionRoots]).filter(id=>knownIds.has(id));
   const graphA=createWorkspaceInspectorModel(a.plan,a.selections).report,graphB=createWorkspaceInspectorModel(b.plan,b.selections).report;
   const counts=(changes:readonly {beforeCount:number;afterCount:number}[])=>({
     addedInstances:changes.reduce((n,e)=>n+Math.max(0,e.afterCount-e.beforeCount),0),
@@ -124,6 +155,11 @@ export function compareWorkspaceBundles(beforeBytes:Uint8Array,afterBytes:Uint8A
       knownChangedResources:source.filter(s=>s.contentChanged>0||s.locationChanged>0).length,
       contentChangedFiles:source.reduce((n,s)=>n+s.contentChanged,0),locationChangedFiles:source.reduce((n,s)=>n+s.locationChanged,0),
       groups:sourceStatuses.map(status=>({status,...sample(source.filter(s=>s.status===status))}))},
+    ...(fullA&&fullB?{inventoryEvidence:{scope:'complete-reviewed-resource-coverage' as const,
+      before:fullA.map(n=>({moduleId:n.moduleId,inventoryId:n.inventory.inventoryId,files:n.inventory.files.length})),
+      after:fullB.map(n=>({moduleId:n.moduleId,inventoryId:n.inventory.inventoryId,files:n.inventory.files.length})),
+      selectionReviewRoots:sample(selectionRoots),selectionChangesAreNotSourceEdits:true as const,
+      verifiedLive:false as const}}:{}),
     graph:{beforeValid:graphA.valid,afterValid:graphB.valid,beforeBlocked:graphA.graph.blocked.length,afterBlocked:graphB.graph.blocked.length},
     impact:{roots:sample(roots),before:affected(beforeNodes,roots,graphA.valid),after:affected(afterNodes,roots,graphB.valid)},
   };

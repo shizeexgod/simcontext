@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional complete reviewed before/after inventories to portable workspace revision comparison, including selected non-code assets and files without declaration indexes. Separately flags reviewed coverage changes for downstream review; no source reads or live claim.
+
 - Added opt-in incremental workspace preparation with a trusted prior reviewed bundle. Rechecks every explicitly selected current file, reuses only matching declaration rows, reports reparsed/reused file IDs, and preserves the exact output bundle produced by full recapture.
 
 - Added one-step guarded workspace preparation from reviewed manifests and explicit module file selections, optional file-ID declaration subsets, final byte recheck, and exclusive portable output. No automatic discovery or host changes.

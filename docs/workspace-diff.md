@@ -39,3 +39,34 @@ Generate and review the local host-config preview, then use it as a stdio server
 - `all` (default): roots, current impact, previous impact, then source evidence. Its count is the sum of category row counts, not a count of distinct resource IDs across categories. A resource may occur once per category/side.
 
 Every output includes exact bundle/plan pins, graph validity, resource and root totals, per-side impact counts (or null), source coverage status totals and static `verifiedLive:false`. The CLI comparison itself samples at most 24 complete rows per category/subgroup; `matchedRows` refers to the **full** selected category count, `availableSampleRows` to this comparison's available sample, and `comparisonTruncated` flags any omitted rows. The further MCP projection has `budgetTruncated`, `returnedRows` and overall `truncated`. The usual `maxRows`, `maxBytes` and `maxTokens` bound the exact JSON row projection (not the fixed report metadata or model context); bytes and `cl100k_base` token estimates are measured from returned rows only. Use a specific category to focus the bounded result. See the separate CLI comparison for diagnostics. No paths, source code, config/document text, live refresh or model-backed savings claim.
+
+
+## Compare complete reviewed file evidence (including non-code assets)
+
+The default portable bundle comparison intentionally covers only declaration
+inventories embedded in the bundles. If the two preparation outputs also
+contain complete module inventories, supply both sides explicitly:
+
+```sh
+simcontext --diff-workspace-bundles before/workspace.bundle.json after/workspace.bundle.json --before-inventory logic before/module-logic.inventory.json --before-inventory world before/module-world.inventory.json --after-inventory logic after/module-logic.inventory.json --after-inventory world after/module-world.inventory.json
+```
+
+Provide exactly one complete inventory per module on each side, including
+all reviewed resource IDs; a module added or removed between revisions must
+be represented on its own side. Each inventory must match its particular
+snapshot and any embedded declaration subset by file path, resource,
+size and digest. This is a comparison of two saved pieces of evidence:
+it does not open any source roots or establish present-day freshness.
+
+The same report now includes the optional `inventoryEvidence` section with
+exact per-module inventory IDs/file counts. The source status counts cover
+all common reviewed resources rather than only indexed files. Known matched
+file content/location changes are counted as before. A changed reviewed file
+selection is deliberately **not** counted as a known byte change; the separate
+`selectionReviewRoots` flags those resources for review, and the two prior
+reviewed graphs conservatively propagate their impact. An unchanged bundle ID
+can still have meaningful non-indexed file changes. No paths, raw source
+fingerprints, or source text are emitted. The SDK accepts the same optional
+`{beforeInventories, afterInventories}` lists of moduleId/inventory pairs.
+This option is a local CLI/SDK feature; the existing MCP revision briefing
+still compares the portable bundle's embedded selection only.

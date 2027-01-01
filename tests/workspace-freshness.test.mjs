@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,prepareWorkspaceContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,compareWorkspaceBundles,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,prepareWorkspaceContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -679,4 +679,72 @@ test('one-step refresh reuses only byte-matched prior declaration rows and match
   assert.equal(existsSync(forbidden),false);
   const invalid=join(dir,'invalid-baseline.json');writeFileSync(invalid,'{}');
   assert.equal(run(forbidden,invalid).status,1);assert.equal(existsSync(forbidden),false);
+}));
+
+test('portable revision comparison includes complete reviewed inventories beyond declaration subsets',()=>stage(async({dir,modules,bundle,bundleFile})=>{
+  const before=modules.map(({moduleId,inventory})=>({moduleId,inventory}));
+  appendFileSync(join(modules[0].root,'shared.txt'),'new selected bytes\n');
+  const after=[{moduleId:'logic',inventory:await captureSourceInventory(stages[0].snapshot,modules[0].root,selectionFor(stages[0].snapshot))},before[1]];
+  const old=compareWorkspaceBundles(bundle,bundle);
+  assert.equal(old.source.knownChangedResources,0);assert.equal(old.impact.roots.count,0);
+  const opts={beforeInventories:before,afterInventories:after};
+  const diff=compareWorkspaceBundles(bundle,bundle,opts);
+  assert.equal(diff.beforeBundleId,diff.afterBundleId);
+  assert.equal(diff.source.knownChangedResources,1);assert.equal(diff.source.contentChangedFiles,1);
+  assert.equal(diff.source.groups.find(g=>g.status==='matching-selected').count,6);
+  assert.deepEqual(diff.source.groups.find(g=>g.status==='changed').rows.map(r=>r.id),['logic/shared']);
+  assert.deepEqual(diff.impact.roots.rows,['logic/shared']);
+  assert.deepEqual(diff.impact.after.direct.rows,['logic/api']);
+  assert.deepEqual(diff.impact.after.transitiveOnly.rows,['world/bridge','world/view']);
+  assert.deepEqual(diff.impact.before,diff.impact.after);
+  assert.equal(diff.inventoryEvidence.scope,'complete-reviewed-resource-coverage');
+  assert.equal(diff.inventoryEvidence.selectionReviewRoots.count,0);
+  assert.equal(diff.inventoryEvidence.before.length,2);assert.equal(diff.inventoryEvidence.verifiedLive,false);
+  assert.ok(!JSON.stringify(diff).includes(dir)&&!JSON.stringify(diff).includes('shared.txt')&&!JSON.stringify(diff).includes('new selected bytes'));
+  assert.deepEqual(diff,compareWorkspaceBundles(bundle,bundle,{beforeInventories:[...before].reverse(),afterInventories:[...after].reverse()}));
+  const cliArgs=['--diff-workspace-bundles',bundleFile,bundleFile];
+  for(const [flag,list] of [['--before-inventory',before],['--after-inventory',after]])for(const row of list){
+    const path=join(dir,flag.slice(2)+'-'+row.moduleId+'.json');writeFileSync(path,encode(row.inventory));cliArgs.push(flag,row.moduleId,path);
+  }
+  const run=args=>spawnSync(process.execPath,[cli,...args],{encoding:'utf8',timeout:10000});
+  const out=run(cliArgs);assert.equal(out.status,0,out.stderr);assert.deepEqual(JSON.parse(out.stdout),diff);
+  assert.equal(run(cliArgs.slice(0,-3)).status,1);
+  assert.equal(run([...cliArgs,...cliArgs.slice(-3)]).status,1);
+  assert.throws(()=>compareWorkspaceBundles(bundle,bundle,{beforeInventories:before.slice(0,1),afterInventories:after}),/one complete/);
+  const tampered=structuredClone(after);tampered[0].inventory.files[0].bytes++;
+  assert.throws(()=>compareWorkspaceBundles(bundle,bundle,{beforeInventories:before,afterInventories:tampered}),/invalid baseline/);
+  const partial=selectionFor(stages[0].snapshot);partial.files=partial.files.slice(0,2);
+  const partialInventory=await captureSourceInventory(stages[0].snapshot,modules[0].root,partial);
+  assert.throws(()=>compareWorkspaceBundles(bundle,bundle,{beforeInventories:before,afterInventories:[{moduleId:'logic',inventory:partialInventory},after[1]]}),/Full reviewed resource coverage/);
+  // A new reviewed file ID is a selection change, not claimed as a byte change.
+  const replacement=selectionFor(stages[0].snapshot);replacement.files.find(f=>f.id==='shared').id='shared-v2';
+  const replaced=await captureSourceInventory(stages[0].snapshot,modules[0].root,replacement);
+  const remapped=compareWorkspaceBundles(bundle,bundle,{beforeInventories:after,afterInventories:[{moduleId:'logic',inventory:replaced},after[1]]});
+  assert.equal(remapped.source.knownChangedResources,0);
+  assert.deepEqual(remapped.inventoryEvidence.selectionReviewRoots.rows,['logic/shared']);
+  assert.deepEqual(remapped.impact.roots.rows,['logic/shared']);
+  assert.equal(remapped.inventoryEvidence.selectionChangesAreNotSourceEdits,true);
+  // Prior inventories are portable evidence; no old root access is needed.
+  rmSync(join(modules[0].root,'shared.txt'));
+  assert.deepEqual(compareWorkspaceBundles(bundle,bundle,opts),diff);
+}));
+
+test('full revision inventories cannot contradict reviewed declaration bytes',()=>stage(async({dir,modules,workspace})=>{
+  const parser=await import('typescript').then(m=>m.default.version==='5.9.3',()=>false);
+  const selected=stages.map((s,i)=>({...s,root:modules[i].root,sourceFiles:selectionFor(s.snapshot)}));
+  selected[0].sourceFiles.files.find(f=>f.id==='api').path='api.ts';
+  selected[0].navigationFileIds=['api'];
+  writeFileSync(join(selected[0].root,'api.ts'),'export function apiRule() { return 4; }\n');
+  const prepared=join(dir,'revision-indexed');
+  if(!parser){
+    await assert.rejects(()=>prepareWorkspaceContext(workspace,selected,prepared),/optional TypeScript/);
+    assert.equal(existsSync(prepared),false);
+    return;
+  }
+  const result=await prepareWorkspaceContext(workspace,selected,prepared),bytes=readFileSync(join(prepared,result.bundleFile));
+  const before=selected.map(s=>({moduleId:s.moduleId,inventory:JSON.parse(readFileSync(join(prepared,'module-'+s.moduleId+'.inventory.json')))}));
+  assert.equal(compareWorkspaceBundles(bytes,bytes,{beforeInventories:before,afterInventories:before}).source.knownChangedResources,0);
+  appendFileSync(join(selected[0].root,'api.ts'),'// changed\n');
+  const contradictory=await captureSourceInventory(selected[0].snapshot,selected[0].root,selected[0].sourceFiles);
+  assert.throws(()=>compareWorkspaceBundles(bytes,bytes,{beforeInventories:before,afterInventories:[{moduleId:'logic',inventory:contradictory},before[1]]}),/conflicts with its reviewed declaration subset/);
 }));

@@ -23,7 +23,7 @@ import { parseUnityEditorCapture, compareUnityEvidence } from '../adapters/unity
 import { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson } from '../adapters/unity/asset-revision.js';
 import { createGuardedUnityContext, UnityGuardError } from '../adapters/unity/guarded-context.js';
 import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView, type WorkspaceSelection, type ReviewedWorkspacePlan, type WorkspaceNavigationSelection } from '../project/workspace.js';
-import { compareWorkspaceBundles } from '../project/workspace-diff.js';
+import { compareWorkspaceBundles,type WorkspaceRevisionInventorySelection } from '../project/workspace-diff.js';
 import { checkWorkspaceFreshness, createGuardedWorkspaceContext, WorkspaceFreshnessError, type WorkspaceFreshnessSelection } from '../project/workspace-freshness.js';
 import {prepareWorkspaceContext,type WorkspacePreparationSelection} from '../project/prepare-workspace.js';
 import { evaluateWorkspaceTaskMemory } from '../project/memory-evaluation.js';
@@ -87,7 +87,7 @@ Portable workspaces
   --check-workspace-bundle <bundle.json>
   --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope]
   --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope]
-  --diff-workspace-bundles <before.json> <after.json>
+  --diff-workspace-bundles <before.json> <after.json> [--before-inventory <module> <json> ... --after-inventory <module> <json> ...]
   --workspace-task-scope <bundle.json> <module/resource> ...
   --evaluate-workspace-task-brief <bundle.json> <cases.json>
   --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... [--declarations <category> <query>] [--max-bytes <n>] [--max-tokens <n>]
@@ -285,8 +285,18 @@ try {
     writeFileSync(args[3],JSON.stringify(candidate,null,2)+'\n',{encoding:'utf8',flag:'wx'});
     console.log(JSON.stringify(report,null,2));
     if(!report.graphValid)process.exitCode=2;
-  } else if(args[0]==='--diff-workspace-bundles'&&args[1]&&args[2]&&args.length===3){
-    const report=compareWorkspaceBundles(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),await readExplicitJson(args[2],MAX_WORKSPACE_BUNDLE_BYTES));
+  } else if(args[0]==='--diff-workspace-bundles'&&args[1]&&args[2]){
+    const beforeInventories:WorkspaceRevisionInventorySelection[]=[],afterInventories:WorkspaceRevisionInventorySelection[]=[];
+    if((args.length-3)%3!==0||args.length>51)throw new Error('Choose bounded explicit before/after module inventories.');
+    for(let i=3;i<args.length;i+=3){
+      const [flag,moduleId,file]=args.slice(i,i+3) as [string,string,string];
+      const list=flag==='--before-inventory'?beforeInventories:flag==='--after-inventory'?afterInventories:undefined;
+      if(!list||!moduleId||moduleId.startsWith('--')||!file||file.startsWith('--')||list.length>=8||list.some(row=>row.moduleId===moduleId))
+        throw new Error('Choose distinct explicit before/after module inventories.');
+      list.push({moduleId,inventory:parseSourceInventoryJson(await readExplicitJson(file))});
+    }
+    const report=compareWorkspaceBundles(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),await readExplicitJson(args[2],MAX_WORKSPACE_BUNDLE_BYTES),
+      args.length===3?undefined:{beforeInventories,afterInventories});
     console.log(JSON.stringify(report,null,2));
     if(!report.graph.beforeValid||!report.graph.afterValid)process.exitCode=2;
   } else if(args[0]==='--export-workspace-bundle'&&args[1]&&args[2]&&args.length>=7){
@@ -638,6 +648,8 @@ try {
     console.error('SimContext: memory inspector requires a valid handoff, complete checked module inventories and a new .html output.');
   } else if(args[0]==='--inspect-workspace-freshness'){
     console.error('SimContext: freshness inspector requires one explicit canonical local root and matching inventory per module, and a new .html output.');
+  } else if(args[0]==='--diff-workspace-bundles'){
+    console.error('SimContext: choose matching reviewed workspace bundles and, if supplied, complete matching inventories for every module on both revisions.');
   } else if(args[0]==='--check-workspace-freshness'){
     console.error('SimContext: freshness requires one explicit canonical local root and complete matching inventory for each reviewed bundle module.');
   } else if(args[0]==='--export-workspace-obsidian'){
