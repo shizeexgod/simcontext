@@ -30,3 +30,37 @@ To include reviewed declarations, append one `--module-source <module-id> <inven
 The SDK exposes `serializeWorkspaceBundle(plan, selections, navigation?)`, `parseWorkspaceBundle(bytes)` and `loadWorkspaceBundle(path)`. Parsing returns the existing plan/selections, optional navigation, validated in-memory workspace view, bundle ID and `verifiedLive:false`. This is not a new manifest or MCP contract and has no agent-controlled filesystem operations.
 
 Keep successive reviewed bundles under separate filenames and use [workspace revision comparison](workspace-diff.md) to identify changed resources, edges and reviewed source evidence. Optionally pass `--baseline <before.json>` to the workspace bundle MCP startup or host-config preview to enable a bounded read-only revision briefing. The [local revision inspector](workspace-inspector.md#compare-a-reviewed-workspace-revision) accepts the same baseline explicitly.
+
+
+## Plan a task spanning multiple resources
+
+```sh
+simcontext --workspace-task-scope harbor.bundle.json core/storage client/inventory
+simcontext --workspace-bundle-host-config harbor.bundle.json --task-scope
+simcontext --workspace-bundle-host-config harbor.bundle.json --baseline before.bundle.json --task-scope
+```
+
+The first command returns a read-only report for one to eight explicit
+qualified resource roots. The preview enables the optional
+`get_workspace_task_scope` tool with the same reviewed bundle; it can
+coexist with the revision brief. Default sessions do not gain a tool.
+
+Prerequisites and dependents are unioned across roots; a resource can
+belong to both sets when it is between two selected roots. Selected roots
+are returned in full separately, never counted twice in the related rows.
+Exact totals distinguish prerequisite-only, dependent-only, both, direct
+relations (to any selected root), unique related resources and all scoped
+resources including roots. Rows prioritize overlap then immediate relations,
+with deterministic qualified-ID order. Optional source index coverage
+(`indexed`) says only whether a selected reviewed declaration index covers
+that resource, not whether code is current or fully understood. The
+report carries the reviewed module inventory/index bindings so coverage
+can be reconciled with the exact selected artifacts.
+
+Whole related rows obey independent maxRows (1–32), UTF-8 maxBytes
+(128–8192), and exact `cl100k_base` maxTokens (32–2048) budgets. Totals and
+roots remain complete even when rows are truncated. Budgets measure the
+row projection, not host tokens. If any selected graph is invalid, the
+scope is null and the CLI exits 2; unknown or duplicate root IDs are
+refused. No paths, source bodies, arbitrary commands, or filesystem reads
+are exposed. The SDK method is `parseWorkspaceBundle(bytes).view.taskScope({rootIds,...budgets})`.

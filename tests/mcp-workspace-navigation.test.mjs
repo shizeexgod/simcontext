@@ -68,7 +68,7 @@ function budget(r,maxRows,maxBytes,maxTokens){
 test('workspace declaration search is conditional; default three workspace and ten v1 tools preserved',{timeout:30000},async()=>{
   const f=stage();
   try{
-    assert.deepEqual(OPTIONAL_WORKSPACE_TOOL_NAMES,[tool,'get_workspace_revision_brief']);
+    assert.deepEqual(OPTIONAL_WORKSPACE_TOOL_NAMES,[tool,'get_workspace_revision_brief','get_workspace_task_scope']);
     const view=createWorkspaceView(plan,selections);assert.deepEqual(view.capabilities,WORKSPACE_TOOL_NAMES);
     assert.throws(()=>view.declarations({query:'reserveItem'}));
     await session(f,baseArgs(f),async client=>{
@@ -84,6 +84,25 @@ test('actual stdio locates same reviewed symbol across distinct module namespace
   const f=stage();
   try{
     const data=await prepare(f);
+    const task=createWorkspaceView(plan,selections,data).taskScope({rootIds:['core/storage','client/inventory'],maxRows:32,maxBytes:8192,maxTokens:2048});
+    assert.equal(task.scope.totals.indexedIncludingRoots,2);
+    assert.deepEqual(task.indexBindings.map(b=>b.indexId),[...data].sort((a,b)=>a.moduleId.localeCompare(b.moduleId)).map(b=>b.index.indexId));
+    assert.equal(task.roots.find(r=>r.qualifiedId==='client/inventory').indexed,true);
+    assert.equal(task.roots.find(r=>r.qualifiedId==='core/storage').indexed,false);
+    assert.equal(task.scope.rows.find(r=>r.qualifiedId==='services/inventory').indexed,true);
+    assert.equal(task.scope.rows.find(r=>r.qualifiedId==='services/inventory').relation,'both');
+    // Independent known-answer walk of the shipped 46-resource graph.
+    // core/events is an ancestor of services/inventory, so two non-root
+    // intermediate resources belong to both prerequisite and dependent sets.
+    const harborView=createWorkspaceView(plan,selections,data);
+    const pair={rootIds:['core/events','services/inventory'],maxRows:32,maxBytes:8192,maxTokens:2048};
+    const harbor=harborView.taskScope(pair);
+    assert.deepEqual(harbor.scope.totals,{prerequisiteOnly:7,dependentOnly:9,both:2,directPrerequisites:3,directDependents:6,uniqueRelated:18,includingRoots:20,indexedIncludingRoots:2});
+    assert.deepEqual(harbor.scope.rows.filter(r=>r.relation==='both').map(r=>r.qualifiedId),['core/state','core/storage']);
+    assert.equal(harbor.scope.rows.filter(r=>r.qualifiedId==='client/inventory').length,1);
+    assert.equal(harbor.scope.rows.find(r=>r.qualifiedId==='client/inventory').directDependent,true);
+    assert.deepEqual(harborView.taskScope({...pair,rootIds:[...pair.rootIds].reverse()}),harbor);
+    assert.deepEqual(harborView.taskScope({...pair,maxRows:1}).scope.totals,harbor.scope.totals);
     const preview=run(f,['--workspace-host-config',...baseArgs(f).slice(1),...navArgs(f)]);
     assert.equal(preview.status,0,preview.stderr);
     const entry=JSON.parse(preview.stdout).mcpServers['simcontext-workspace'];

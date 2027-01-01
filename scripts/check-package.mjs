@@ -320,6 +320,11 @@ test('installed optional revision brief finds actual source-only change without 
     .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
   writeFileSync(join(installed,'workspace-revision-inspector.test.mjs'),inspectorRevisionTest);
   execFileSync(process.execPath,['--test','workspace-revision-inspector.test.mjs'],{cwd:installed,stdio:'inherit',timeout:30000});
+  const scopeTest=readFileSync(join(root,'tests','workspace-task-scope.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)");
+  writeFileSync(join(installed,'workspace-task-scope.test.mjs'),scopeTest);
+  execFileSync(process.execPath,['--test','workspace-task-scope.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000});
   const revisionTest=readFileSync(join(root,'tests','workspace-revision-brief.test.mjs'),'utf8')
     .replace("from '../dist/index.js'","from 'simcontext'")
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")

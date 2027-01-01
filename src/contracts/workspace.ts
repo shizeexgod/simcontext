@@ -4,7 +4,7 @@ import { ResourceId, Resource, SourceDeclarationQuery, ReviewedRelativePath, Sou
 /** Separate workspace session contract; never expands manifest v1 or the normal tool list. */
 export const WORKSPACE_CONTRACT_VERSION='1.0.0' as const;
 export const WORKSPACE_TOOL_NAMES=['get_workspace_summary','search_workspace_resources','analyze_workspace_impact'] as const;
-export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations','get_workspace_revision_brief'] as const;
+export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations','get_workspace_revision_brief','get_workspace_task_scope'] as const;
 export const ALL_WORKSPACE_TOOL_NAMES=[...WORKSPACE_TOOL_NAMES,...OPTIONAL_WORKSPACE_TOOL_NAMES] as const;
 export const QualifiedWorkspaceId=z.string().max(97).regex(/^[a-z0-9][a-z0-9_-]{0,47}\/[a-z0-9][a-z0-9_-]{0,47}$/);
 const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
@@ -30,6 +30,10 @@ export const WorkspaceInputs={
   }),
   get_workspace_revision_brief:z.strictObject({category:z.enum(['all','roots','before-impact','after-impact','source']).default('all'),...budgets}),
   analyze_workspace_impact:z.strictObject({resourceId:QualifiedWorkspaceId,...budgets}),
+  get_workspace_task_scope:z.strictObject({
+    rootIds:z.array(QualifiedWorkspaceId).min(1).max(8).refine(ids=>new Set(ids).size===ids.length,'Use distinct task roots.'),
+    ...budgets,
+  }),
 } as const;
 const provenance={
   source:z.literal('reviewed-workspace'),contractVersion:z.literal(WORKSPACE_CONTRACT_VERSION),
@@ -48,6 +52,11 @@ const ModuleRow=z.strictObject({id:ResourceId,projectId:ResourceId,snapshotId:ha
 const ResourceRow=z.strictObject({qualifiedId:QualifiedWorkspaceId,moduleId:ResourceId,resourceId:ResourceId,kind:Resource.shape.kind,blocked:z.boolean()});
 const ImpactRelation=z.enum(['direct-prerequisite','direct-dependent','transitive-prerequisite','transitive-dependent']);
 const ImpactRow=z.strictObject({qualifiedId:QualifiedWorkspaceId,relation:ImpactRelation});
+const TaskScopeRow=z.strictObject({
+  qualifiedId:QualifiedWorkspaceId,kind:Resource.shape.kind,
+  relation:z.enum(['prerequisite','dependent','both']),
+  directPrerequisite:z.boolean(),directDependent:z.boolean(),indexed:z.boolean(),
+});
 const IndexBinding=z.strictObject({moduleId:ResourceId,projectId:ResourceId,snapshotId:hashId,inventoryId:hashId,indexId:hashId,
   parserVersion:z.literal('5.9.3'),fileCount:z.number().int().min(1).max(64),resourceCount:z.number().int().min(1).max(32),
   declarationCount:z.number().int().min(0).max(256)});
@@ -88,6 +97,15 @@ export const WorkspaceOutputs={
     comparisonSampleLimit:z.literal(24),availableSampleRows:z.number().int().min(0).max(640),
     comparisonTruncated:z.boolean(),budgetTruncated:z.boolean(),
     ...projection,matchedRows:z.number().int().min(0).max(640),rows:z.array(RevisionRow).max(32),
+  }),
+  get_workspace_task_scope:z.strictObject({...provenance,evidence:z.literal('reviewed-workspace-multi-root-scope'),
+    roots:z.array(z.strictObject({qualifiedId:QualifiedWorkspaceId,kind:Resource.shape.kind,indexed:z.boolean()})).min(1).max(8),
+    indexBindings:z.array(IndexBinding).max(8),health:GraphHealth,
+    scope:z.strictObject({
+      totals:z.strictObject({prerequisiteOnly:count,dependentOnly:count,both:count,directPrerequisites:count,directDependents:count,
+        uniqueRelated:count,includingRoots:count,indexedIncludingRoots:count}),
+      ...projection,rows:z.array(TaskScopeRow).max(32),
+    }).nullable(),
   }),
   analyze_workspace_impact:z.strictObject({...provenance,resourceId:QualifiedWorkspaceId,health:GraphHealth,
     impact:z.strictObject({
