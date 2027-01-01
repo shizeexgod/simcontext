@@ -220,3 +220,34 @@ SDK: `checkWorkspaceFreshness(bundleBytes, [{moduleId, root, inventory}, ...],
 bundle snapshot; the read-only preflight does not update the original
 workspace launch command. Existing bundle MCP sessions retain their static
 behavior until explicitly restarted.
+
+
+### Guard the actual MCP startup
+
+After reviewing a valid byte preflight, generate a new opt-in launch preview:
+
+```sh
+simcontext --guarded-workspace-bundle-host-config workspace.bundle.json core /canonical/core core.inventory.json services /canonical/services services.inventory.json
+```
+
+The preview performs the same check. Its `simcontext-workspace-guarded`
+entry explicitly invokes `--guarded-workspace-bundle`, which repeats the check
+at actual launch using the same selected artifacts. A failed base graph,
+coverage, changed/missing source or navigation binding refuses startup,
+without a partial launch. Use `--check-workspace-freshness` for diagnostics.
+The optional `--allow-partial-coverage`, `--baseline before.bundle.json` and
+`--task-scope` flags precede module triplets. Historical baseline metadata
+is not checked against current disk bytes. The host preview contains local
+paths; it is neither portable nor automatically installed into host settings.
+
+The successful session uses the existing immutable read-only workspace view;
+it never turns the selected source roots into MCP file tools or watchers.
+Changes after startup require a new reviewed launch. This is not a live or
+atomic cross-module engine check. Original unguarded portable workspace
+commands remain supported, and the opt-in task/revision tools preserve their
+existing protocol shape.
+
+SDK: `createGuardedWorkspaceContext(bundleBytes, selections, options)`
+returns the validated static bundle and the freshness report. Reported blockers
+throw `WorkspaceFreshnessError` carrying the scoped report; invalid input errors
+remain input failures.

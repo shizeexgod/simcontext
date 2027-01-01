@@ -23,7 +23,7 @@ import { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevi
 import { createGuardedUnityContext, UnityGuardError } from '../adapters/unity/guarded-context.js';
 import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView, type WorkspaceSelection, type ReviewedWorkspacePlan, type WorkspaceNavigationSelection } from '../project/workspace.js';
 import { compareWorkspaceBundles } from '../project/workspace-diff.js';
-import { checkWorkspaceFreshness, type WorkspaceFreshnessSelection } from '../project/workspace-freshness.js';
+import { checkWorkspaceFreshness, createGuardedWorkspaceContext, WorkspaceFreshnessError, type WorkspaceFreshnessSelection } from '../project/workspace-freshness.js';
 import { evaluateWorkspaceTaskBrief } from '../project/task-evaluation.js';
 import { createWorkspaceTaskBrief } from '../project/task-brief.js';
 import { createWorkspaceRevisionBrief } from '../project/revision-brief.js';
@@ -72,6 +72,8 @@ Portable workspaces
   --workspace-host-config <plan.json> <module> <manifest> ...
   --inspect-workspace <plan.json> <new-output.html> <module> <manifest> ...
   --export-workspace-bundle <plan.json> <new-bundle.json> <module> <manifest> ...
+  --guarded-workspace-bundle-host-config <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] <module> <root> <inventory.json> ...
+  --guarded-workspace-bundle <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] <module> <root> <inventory.json> ...
   --check-workspace-freshness <bundle.json> [--allow-partial-coverage] <module> <root> <inventory.json> ...
   --check-workspace-bundle <bundle.json>
   --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope]
@@ -304,16 +306,38 @@ try {
     const report=bundle.view.taskScope({rootIds:args.slice(2)});
     console.log(JSON.stringify(report,null,2));
     if(!report.graphValid)process.exitCode=2;
-  } else if(args[0]==='--check-workspace-freshness'&&args[1]){
-    const allowPartialCoverage=args[2]==='--allow-partial-coverage',start=allowPartialCoverage?3:2;
+  } else if((args[0]==='--check-workspace-freshness'||args[0]==='--guarded-workspace-bundle'||args[0]==='--guarded-workspace-bundle-host-config')&&args[1]){
+    const checkOnly=args[0]==='--check-workspace-freshness';
+    let allowPartialCoverage=false,baselinePath:string|undefined,enableTaskScope=false,start=2;
+    while(args[start]?.startsWith('--')){
+      const flag=args[start++];
+      if(flag==='--allow-partial-coverage'&&!allowPartialCoverage)allowPartialCoverage=true;
+      else if(!checkOnly&&flag==='--baseline'&&!baselinePath&&args[start]&&!args[start]!.startsWith('--'))baselinePath=resolve(args[start++]!);
+      else if(!checkOnly&&flag==='--task-scope'&&!enableTaskScope)enableTaskScope=true;
+      else throw new Error('Unexpected guarded workspace option.');
+    }
     const rest=args.slice(start);
     if(rest.length<6||rest.length>24||rest.length%3!==0||rest.some(arg=>!arg||arg.startsWith('--')))
       throw new Error('Select explicit module/root/inventory triplets.');
-    const selections:WorkspaceFreshnessSelection[]=[];
-    for(let i=0;i<rest.length;i+=3)selections.push({moduleId:rest[i]!,root:resolve(rest[i+1]!),
-      inventory:parseSourceInventoryJson(await readExplicitJson(rest[i+2]!))});
-    const result=await checkWorkspaceFreshness(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,{allowPartialCoverage});
-    console.log(JSON.stringify(result,null,2));if(!result.ready)process.exitCode=2;
+    const selections:WorkspaceFreshnessSelection[]=[],paths:string[]=[];
+    for(let i=0;i<rest.length;i+=3){
+      const moduleId=rest[i]!,root=resolve(rest[i+1]!),inventoryPath=resolve(rest[i+2]!);
+      selections.push({moduleId,root,inventory:parseSourceInventoryJson(await readExplicitJson(inventoryPath))});
+      paths.push(moduleId,root,inventoryPath);
+    }
+    const path=resolve(args[1]),bytes=await readExplicitJson(path,MAX_WORKSPACE_BUNDLE_BYTES);
+    if(checkOnly){
+      const result=await checkWorkspaceFreshness(bytes,selections,{allowPartialCoverage});
+      console.log(JSON.stringify(result,null,2));if(!result.ready)process.exitCode=2;
+    }else{
+      const {bundle}=await createGuardedWorkspaceContext(bytes,selections,{allowPartialCoverage});
+      const revision=baselinePath?createWorkspaceRevisionBrief(await readExplicitJson(baselinePath,MAX_WORKSPACE_BUNDLE_BYTES),bytes):undefined;
+      if(args[0]==='--guarded-workspace-bundle')serveStdio(()=>createWorkspaceServer(bundle.view,revision,enableTaskScope));
+      else console.log(JSON.stringify({mcpServers:{'simcontext-workspace-guarded':{command:process.execPath,
+        args:[fileURLToPath(import.meta.url),'--guarded-workspace-bundle',path,
+          ...(allowPartialCoverage?['--allow-partial-coverage']:[]),...(baselinePath?['--baseline',baselinePath]:[]),
+          ...(enableTaskScope?['--task-scope']:[]),...paths]}}},null,2));
+    }
   } else if((args[0]==='--workspace-bundle'||args[0]==='--workspace-bundle-host-config'||args[0]==='--check-workspace-bundle')&&args[1]){
     let baselinePath:string|undefined,enableTaskScope=false;
     for(let i=2;i<args.length;i++){
@@ -482,13 +506,13 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--doctor [--require <feature>] | --demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --diff-workspace-bundles <before.json> <after.json> | --export-workspace-bundle <plan.json> <new-bundle.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ... | --workspace-task-scope <bundle.json> <module/resource> ... | --export-workspace-obsidian <bundle.json> <new-vault-directory> | --evaluate-workspace-task-brief <bundle.json> <cases.json> | --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... | --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope] | --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope] | --check-workspace-freshness <bundle.json> [--allow-partial-coverage] <module> <root> <inventory.json> ... | --check-workspace-bundle <bundle.json> | --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...] | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --prepare-host-evaluation <suite.json> <new-directory> | --check-host-evaluation-artifacts <suite.json> <artifact-id> <file.json> ... | --evaluate-host-receipts <suite.json> <receipt.json> | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --export-godot <canonical-project-directory> <reviewed-selection.json> <new-output.json> | --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory> | --import-unity <reviewed-export.json> | --check-unity-editor-capture <editor-capture.json> | --extract-unity-editor-export <editor-capture.json> | --compare-unity-evidence <editor-capture.json> <reviewed-text.json> | --capture-unity-asset-revision <canonical-root> <reviewed-export.json> | --check-unity-asset-revision <canonical-root> <current-reviewed-export.json> <baseline.json> | --check-guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage] | --guarded-manifest-host-config <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>] | --guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>] | --guarded-unity-host-config <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] | --guarded-unity <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] | --capture-unity-text <canonical-root> <selection.json> <new-reviewed-candidate.json> | --prepare-unity-context <canonical-root> <reviewed-export.json> <new-directory> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--doctor [--require <feature>] | --demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --diff-workspace-bundles <before.json> <after.json> | --export-workspace-bundle <plan.json> <new-bundle.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ... | --workspace-task-scope <bundle.json> <module/resource> ... | --export-workspace-obsidian <bundle.json> <new-vault-directory> | --evaluate-workspace-task-brief <bundle.json> <cases.json> | --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... | --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope] | --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope] | --guarded-workspace-bundle-host-config <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] <module> <root> <inventory.json> ... | --guarded-workspace-bundle <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] <module> <root> <inventory.json> ... | --check-workspace-freshness <bundle.json> [--allow-partial-coverage] <module> <root> <inventory.json> ... | --check-workspace-bundle <bundle.json> | --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...] | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --prepare-host-evaluation <suite.json> <new-directory> | --check-host-evaluation-artifacts <suite.json> <artifact-id> <file.json> ... | --evaluate-host-receipts <suite.json> <receipt.json> | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --export-godot <canonical-project-directory> <reviewed-selection.json> <new-output.json> | --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory> | --import-unity <reviewed-export.json> | --check-unity-editor-capture <editor-capture.json> | --extract-unity-editor-export <editor-capture.json> | --compare-unity-evidence <editor-capture.json> <reviewed-text.json> | --capture-unity-asset-revision <canonical-root> <reviewed-export.json> | --check-unity-asset-revision <canonical-root> <current-reviewed-export.json> <baseline.json> | --check-guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage] | --guarded-manifest-host-config <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>] | --guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>] | --guarded-unity-host-config <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] | --guarded-unity <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] | --capture-unity-text <canonical-root> <selection.json> <new-reviewed-candidate.json> | --prepare-unity-context <canonical-root> <reviewed-export.json> <new-directory> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
   if(error instanceof GodotExportError){
     console.error('SimContext: '+error.message);
-  } else if(error instanceof UnityGuardError||error instanceof ManifestGuardError){
+  } else if(error instanceof UnityGuardError||error instanceof ManifestGuardError||error instanceof WorkspaceFreshnessError){
     console.error('SimContext: '+error.message);
   } else if(error instanceof UnityTextParserUnavailableError){
     console.error('SimContext: '+error.message);

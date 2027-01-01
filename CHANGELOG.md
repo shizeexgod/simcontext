@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+No changes recorded after the development preview below.
+
+## 0.16.0-preview.5 — development candidate (not published to the npm registry)
+
+- Added guarded workspace host-config preview and actual startup, with explicit per-module reviewed inventories, optional historical revision/task scopes, and immutable read-only MCP sessions.
+
 - Added a multi-module workspace freshness preflight with exact module inventory bindings, explicit coverage, optional declaration-inventory consistency, and deduplicated cross-module impact from the prior reviewed graph. No agent/engine launch, scanner, source writes or live-transaction claim.
 
 - Added a local guarded-manifest preflight with changed/missing file rows, coverage and prior reviewed graph impact. It provides actionable refresh diagnostics without launching MCP, scanning the project or inferring current engine dependencies.
