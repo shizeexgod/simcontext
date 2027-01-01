@@ -29,6 +29,8 @@ jobs:
 
   package:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,8 +38,20 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci --ignore-scripts
+      - name: Verify and exercise exact package retention
+        run: npm run test:package -- --retain-tested-package "$RUNNER_TEMP/simcontext-verified-package"
       - run: npm run schema:check
-      - run: npm run test:package
+      - name: Upload verified package only
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: simcontext-verified-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/simcontext-verified-package/simcontext.tgz
+            ${{ runner.temp }}/simcontext-verified-package/verification.json
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
 
   native-godot:
     runs-on: ubuntu-latest
