@@ -1,4 +1,6 @@
 import {parseUnityEditorCapture} from './editor-capture.js';
+import {parseManifest} from '../../project/manifest.js';
+import {compareSnapshots} from '../../project/diff.js';
 
 const prefix='Assets/SimContextNativeFixture/';
 export const UNITY_NATIVE_FIXTURE={
@@ -53,4 +55,69 @@ export function verifyUnityNativeFixture(fullBytes:Uint8Array,partialBytes:Uint8
     selectedAssets:assets.length,partialSelectedAssets:selectedPartial.length,
     requiredDirectEdges:[{consumer:root.guid,prerequisite:middle.guid},{consumer:middle.guid,prerequisite:leaf.guid}],
     missingReferences:partial.report.missingReferences,fullManifest:full.manifest,partialManifest:partial.manifest};
+}
+
+export const UNITY_NATIVE_SCENE_FIXTURE={
+  nodeScript:prefix+'AcceptanceNode.cs', componentScript:prefix+'SceneAcceptanceComponent.cs',
+  value:prefix+'Data/Value.asset',decoy:prefix+'Data/Decoy.asset',
+  prefab:prefix+'Data/Fixture.prefab',scene:prefix+'Data/Fixture.unity',
+} as const;
+export const UNITY_NATIVE_MOVED_PREFAB=prefix+'Data/Moved.prefab';
+const sceneFixtureId='unity-native-scene-acceptance';
+/** Strict required authored edges and identity invariants, without asserting
+ * an exact Unity-specific ancillary imported edge list in advance. */
+export function verifyUnityNativeSceneFixture(fullBytes:Uint8Array,partialBytes:Uint8Array,movedBytes:Uint8Array,expectedVersion:string){
+  const full=parseUnityEditorCapture(fullBytes),partial=parseUnityEditorCapture(partialBytes),moved=parseUnityEditorCapture(movedBytes);
+  for(const capture of [full,partial,moved]){
+    check(capture.editorVersion===expectedVersion,'wrong Editor version');
+    check(capture.reviewedExport.project.id===sceneFixtureId&&capture.reviewedExport.project.example,'wrong scene fixture');
+    check(capture.reviewedExport.documentation.length===0,'unexpected fixture documentation');
+  }
+  const metadata=(capture:typeof full)=>JSON.stringify([capture.reviewedExport.project,capture.reviewedExport.config,capture.reviewedExport.policy]);
+  check(metadata(partial)===metadata(full)&&metadata(moved)===metadata(full),'fixture owner metadata changed');
+  const paths=Object.values(UNITY_NATIVE_SCENE_FIXTURE),assets=full.reviewedExport.assets;
+  check(assets.length===paths.length&&paths.every(path=>assets.some(a=>a.path===path)),'full scene selection must contain all six authored assets');
+  const at=(path:string)=>assets.find(a=>a.path===path)!;
+  const node=at(UNITY_NATIVE_SCENE_FIXTURE.nodeScript),component=at(UNITY_NATIVE_SCENE_FIXTURE.componentScript),
+    value=at(UNITY_NATIVE_SCENE_FIXTURE.value),decoy=at(UNITY_NATIVE_SCENE_FIXTURE.decoy),
+    prefab=at(UNITY_NATIVE_SCENE_FIXTURE.prefab),scene=at(UNITY_NATIVE_SCENE_FIXTURE.scene);
+  check(node.type==='script'&&component.type==='script'&&value.type==='scriptable-object'&&decoy.type==='scriptable-object'&&
+    prefab.type==='prefab'&&scene.type==='scene','unexpected imported fixture asset types');
+  check(full.report.graphValid,'full scene graph is invalid');
+  check(scene.directDependencies.includes(prefab.guid),'scene must reference its authored prefab');
+  check(prefab.directDependencies.includes(component.guid)&&prefab.directDependencies.includes(value.guid),
+    'prefab must reference its component script and serialized value');
+  check(!assets.some(a=>a.directDependencies.includes(decoy.guid)),'unreferenced decoy appears in the authored graph');
+  const same=(a:readonly string[],b:readonly string[])=>JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
+  const expectedMissing=assets.filter(a=>a.guid!==value.guid&&a.directDependencies.includes(value.guid))
+    .map(a=>({resourceId:'unity-'+a.guid,dependencyId:'unity-'+value.guid})).sort((a,b)=>a.resourceId.localeCompare(b.resourceId));
+  const selected=partial.reviewedExport.assets;
+  check(selected.length===assets.length-1&&!selected.some(a=>a.guid===value.guid),'partial scene capture must omit only Value');
+  for(const a of assets.filter(a=>a.guid!==value.guid)){
+    const b=selected.find(x=>x.guid===a.guid);
+    check(b&&b.path===a.path&&b.type===a.type&&same(b.directDependencies,a.directDependencies),'partial scene capture changed a retained asset');
+  }
+  check(!partial.report.graphValid&&partial.report.cycles.length===0&&JSON.stringify([...partial.report.missingReferences].sort((a,b)=>a.resourceId.localeCompare(b.resourceId)))===JSON.stringify(expectedMissing),
+    'partial scene capture missing references do not match authored omission');
+  const after=moved.reviewedExport.assets;
+  check(after.length===assets.length&&moved.report.graphValid,'moved fixture selection or graph changed');
+  for(const a of assets){
+    const b=after.find(x=>x.guid===a.guid);
+    check(b&&b.path===(a.guid===prefab.guid?UNITY_NATIVE_MOVED_PREFAB:a.path)&&b.type===a.type&&same(b.directDependencies,a.directDependencies),
+      'move did not preserve GUID, type and direct graph with only the reviewed path change');
+  }
+  const moveDiff=compareSnapshots(parseManifest(Buffer.from(JSON.stringify(full.manifest))),parseManifest(Buffer.from(JSON.stringify(moved.manifest))));
+  check(moveDiff.resources.added.length===0&&moveDiff.resources.removed.length===0&&moveDiff.resources.modified.length===1&&
+    moveDiff.resources.modified[0]!.id==='unity-'+prefab.guid&&same(moveDiff.resources.modified[0]!.fields,['description']),
+    'portable move diff must contain only the prefab path metadata change');
+  check(moveDiff.impact.affected.includes('unity-'+scene.guid),'portable move impact must retain the consuming scene');
+  const requiredDirectEdges=[{consumer:scene.guid,prerequisite:prefab.guid},{consumer:prefab.guid,prerequisite:component.guid},
+    {consumer:prefab.guid,prerequisite:value.guid}];
+  return {schema:'simcontext-unity-native-scene-fixture-oracle/v1' as const,verifiedEditor:false as const,verifiedLive:false as const,
+    evidence:'validated-authored-scene-fixture-captures-not-execution-attestation' as const,
+    editorVersion:full.editorVersion,fullCaptureId:full.report.captureId,partialCaptureId:partial.report.captureId,
+    movedCaptureId:moved.report.captureId,fullSnapshotId:full.report.snapshotId,partialSnapshotId:partial.report.snapshotId,
+    movedSnapshotId:moved.report.snapshotId,selectedAssets:assets.length,partialSelectedAssets:selected.length,
+    requiredDirectEdges,missingReferences:expectedMissing,moveDiff,movedPrefab:{guid:prefab.guid,before:prefab.path,after:UNITY_NATIVE_MOVED_PREFAB},
+    fullManifest:full.manifest,partialManifest:partial.manifest,movedManifest:moved.manifest};
 }

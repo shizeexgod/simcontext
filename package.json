@@ -1,6 +1,6 @@
 {
   "name": "simcontext",
-  "version": "0.16.0-preview.6",
+  "version": "0.16.0-preview.7",
   "description": "Provider-neutral development context SDK for simulation, game server, and multiplayer projects. Versioned manifests, deterministic resource graphs, adaptive context, and a safe read-only MCP gateway.",
   "type": "module",
   "license": "MIT",
@@ -63,6 +63,7 @@
     "schema:check": "npm run build && node scripts/generate-schema.mjs --check",
     "benchmark": "npm run build && node scripts/benchmark-context.mjs",
     "test:unity-native": "npm run build && node examples/unity-editor/native-acceptance/run.mjs",
+    "test:unity-native-scene": "npm run build && node examples/unity-editor/native-acceptance/run-scene.mjs",
     "test:godot-native": "npm run build && node scripts/check-godot-native.mjs --source",
     "test:godot-native-package": "npm run build && node scripts/check-godot-native.mjs --package"
   },

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {verifyUnityNativeFixture,UNITY_NATIVE_FIXTURE,Outputs} from '../dist/index.js';
+import {verifyUnityNativeFixture,UNITY_NATIVE_FIXTURE,verifyUnityNativeSceneFixture,UNITY_NATIVE_SCENE_FIXTURE,UNITY_NATIVE_MOVED_PREFAB,Outputs} from '../dist/index.js';
 const example=new URL('../examples/unity-editor/',import.meta.url);
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const runner=new URL('native-acceptance/run.mjs',example);
@@ -67,6 +67,76 @@ test('fixture oracle output round-trips selected missing GUID via official MCP c
   const report=verifyUnityNativeFixture(bytes(f),bytes(partial(f)),version);
   const c=new Client({name:'native-fixture-oracle-test',version:'1.0.0'});
   try{
+    writeFileSync(file,JSON.stringify(report.partialManifest));
+    await c.connect(new StdioClientTransport({command:process.execPath,args:[cli,'--manifest',file]}));
+    const result=await c.callTool({name:'analyze_resource_graph',arguments:{}});
+    assert.equal(result.isError??false,false);
+    assert.deepEqual(Outputs.analyze_resource_graph.parse(result.structuredContent).data.missing,report.missingReferences);
+  }finally{await c.close();rmSync(root,{recursive:true,force:true});}
+});
+
+
+const sceneIds=Object.fromEntries(Object.keys(UNITY_NATIVE_SCENE_FIXTURE).map((key,i)=>[key,(i+1).toString(16).repeat(32)]));
+const sceneAsset=(key,type,deps)=>({guid:sceneIds[key],path:UNITY_NATIVE_SCENE_FIXTURE[key],type,directDependencies:deps.map(dep=>sceneIds[dep])});
+function sceneCaptures(){
+  const before=full();
+  before.reviewedExport.project.id='unity-native-scene-acceptance';
+  before.reviewedExport.assets=[sceneAsset('nodeScript','script',[]),sceneAsset('componentScript','script',['nodeScript']),
+    sceneAsset('value','scriptable-object',['nodeScript']),sceneAsset('decoy','scriptable-object',['nodeScript']),
+    sceneAsset('prefab','prefab',['componentScript','value']),sceneAsset('scene','scene',['prefab','value'])];
+  const omitted=structuredClone(before);omitted.reviewedExport.assets=omitted.reviewedExport.assets.filter(a=>a.guid!==sceneIds.value);
+  const moved=structuredClone(before);moved.reviewedExport.assets.find(a=>a.guid===sceneIds.prefab).path=UNITY_NATIVE_MOVED_PREFAB;
+  return [before,omitted,moved];
+}
+test('scene/prefab oracle requires authored references, exact missing edges and preserved moved GUID, never claims an Editor run',()=>{
+  const captures=sceneCaptures();
+  const report=verifyUnityNativeSceneFixture(...captures.map(bytes),version);
+  assert.equal(report.verifiedEditor,false);assert.equal(report.verifiedLive,false);assert.equal(report.selectedAssets,6);assert.equal(report.partialSelectedAssets,5);
+  assert.deepEqual(report.requiredDirectEdges,[{consumer:sceneIds.scene,prerequisite:sceneIds.prefab},
+    {consumer:sceneIds.prefab,prerequisite:sceneIds.componentScript},{consumer:sceneIds.prefab,prerequisite:sceneIds.value}]);
+  assert.deepEqual(report.missingReferences,[{resourceId:'unity-'+sceneIds.prefab,dependencyId:'unity-'+sceneIds.value},
+    {resourceId:'unity-'+sceneIds.scene,dependencyId:'unity-'+sceneIds.value}]);
+  assert.deepEqual(report.movedPrefab,{guid:sceneIds.prefab,before:UNITY_NATIVE_SCENE_FIXTURE.prefab,after:UNITY_NATIVE_MOVED_PREFAB});
+  assert.notEqual(report.fullSnapshotId,report.movedSnapshotId);
+  assert.deepEqual(report.moveDiff.resources.modified,[{id:'unity-'+sceneIds.prefab,fields:['description'],addedDependencies:[],removedDependencies:[]}]);
+  assert.deepEqual(report.moveDiff.impact.affected,['unity-'+sceneIds.scene]);
+  for(const mutate of [
+    c=>{c[0].reviewedExport.assets.at(-1).directDependencies=[];},
+    c=>{c[0].reviewedExport.assets.find(a=>a.guid===sceneIds.prefab).directDependencies=[sceneIds.componentScript];},
+    c=>{c[0].reviewedExport.assets.at(-1).directDependencies.push(sceneIds.decoy);},
+    c=>{c[1].reviewedExport.assets.at(-1).directDependencies=[sceneIds.prefab];},
+    c=>{c[2].reviewedExport.assets.find(a=>a.guid===sceneIds.prefab).guid='f'.repeat(32);},
+    c=>{c[2].reviewedExport.assets.find(a=>a.guid===sceneIds.prefab).path='Assets/Wrong.prefab';},
+    c=>{c[2].reviewedExport.assets.at(-1).directDependencies=[sceneIds.prefab];},
+    c=>{c[2].reviewedExport.config.name='different';},
+    c=>{c[2].editorVersion='6000.0.2f1';},
+  ]){
+    const broken=sceneCaptures();mutate(broken);assert.throws(()=>verifyUnityNativeSceneFixture(...broken.map(bytes),version));
+  }
+});
+test('second fixture prepares only authored files and portable scene graph round-trips through real MCP; existing destination refuses',async()=>{
+  const runner=new URL('native-acceptance/run-scene.mjs',example);
+  const {prepareSceneProject}=await import(runner.href);
+  const {cliCheck}=await import(new URL('native-acceptance/run.mjs',example).href);
+  const root=mkdtempSync(join(tmpdir(),'unity-scene-fixture-test-'));
+  const c=new Client({name:'unity-scene-oracle-test',version:'1.0.0'});
+  try{
+    prepareSceneProject(root,version,'synthetic-marker');
+    assert.deepEqual(readdirSync(join(root,'Assets','SimContextNativeFixture')).sort(),['AcceptanceNode.cs','Editor','SceneAcceptanceComponent.cs']);
+    assert.deepEqual(readdirSync(join(root,'Assets','SimContextNativeFixture','Editor')).sort(),['AcceptanceBatch.cs','SceneAcceptanceBatch.cs','SimContextCaptureWindow.cs']);
+    const denied=spawnSync(process.execPath,[fileURLToPath(runner),'--unity',process.execPath,'--version',version,'--output',root],{encoding:'utf8',timeout:10000});
+    assert.equal(denied.status,1);assert.equal(existsSync(join(root,'native-scene-report.json')),false); // no fake Editor launched
+    const captures=sceneCaptures(),report=verifyUnityNativeSceneFixture(...captures.map(bytes),version),file=join(root,'manifest.json');
+    const manifests=[report.fullManifest,report.partialManifest,report.movedManifest];
+    for(let i=0;i<captures.length;i++){
+      const capture=join(root,'capture-'+i+'.json'),portable=join(root,'reviewed-'+i+'.json'),manifest=join(root,'manifest-'+i+'.json');
+      const expected=i===1?2:0;writeFileSync(capture,bytes(captures[i]));
+      assert.equal(cliCheck(['--check-unity-editor-capture',capture],expected).graphValid,i!==1);
+      writeFileSync(portable,JSON.stringify(cliCheck(['--extract-unity-editor-export',capture],expected)));
+      const imported=cliCheck(['--import-unity',portable],expected);
+      assert.deepEqual(imported,manifests[i]);writeFileSync(manifest,JSON.stringify(imported));
+    }
+    assert.deepEqual(cliCheck(['--diff',join(root,'manifest-0.json'),join(root,'manifest-2.json')],0),report.moveDiff);
     writeFileSync(file,JSON.stringify(report.partialManifest));
     await c.connect(new StdioClientTransport({command:process.execPath,args:[cli,'--manifest',file]}));
     const result=await c.callTool({name:'analyze_resource_graph',arguments:{}});

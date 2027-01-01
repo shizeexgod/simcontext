@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.16.0-preview.7 — development candidate (not published to the npm registry)
+
+- Added an opt-in Unity 6 authored scene/prefab acceptance candidate: serialized component reference, omitted-value diagnostic, GUID-preserving prefab move, exact portable revision diff and CLI round-trip. Source syntax and synthetic oracle tested; actual Editor compilation and run pending.
 
 - Native Godot v2 can review explicitly declared C# script references, record the worker-reported engine version, fingerprint existing selected script UID companions and optionally create a byte-matched C# declaration subset in one preparation. Actual pinned Pong Lobby scene and official MCP navigation verified, without Mono/game/model execution.
 

@@ -59,7 +59,7 @@ export { parseUnityEditorCapture, compareUnityEvidence } from './adapters/unity/
 export { prepareHostEvaluation, checkHostEvaluationArtifacts, evaluateHostReceipts } from './context/host-evaluation.js';
 export { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson } from './adapters/unity/asset-revision.js';
 export { createGuardedUnityContext, UnityGuardError } from './adapters/unity/guarded-context.js';
-export { verifyUnityNativeFixture, UNITY_NATIVE_FIXTURE } from './adapters/unity/native-acceptance.js';
+export { verifyUnityNativeFixture, UNITY_NATIVE_FIXTURE, verifyUnityNativeSceneFixture, UNITY_NATIVE_SCENE_FIXTURE, UNITY_NATIVE_MOVED_PREFAB } from './adapters/unity/native-acceptance.js';
 export { checkGuardedManifest, createGuardedManifestContext, ManifestGuardError } from './adapters/guarded.js';
 export { prepareGodotContext } from './adapters/godot/prepare-context.js';
 export type { GuardedManifestCheck } from './adapters/guarded.js';

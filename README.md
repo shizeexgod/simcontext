@@ -4,7 +4,7 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It exposes a standard MCP interface intended for compatible clients, including Claude Code and Codex. No proprietary engine, no paid cloud, no LLM of its own.
 
-**Current development candidate: 0.16.0-preview.6.** Install the verified CI archive when available; this is not a claim of npm registry publication.
+**Current development candidate: 0.16.0-preview.7.** Install the verified CI archive when available; this is not a claim of npm registry publication.
 
 The current source provides:
 - Versioned **Project Context Manifests**, deterministic graphs, local adaptive context and reviewed known-answer quality gates.
@@ -163,3 +163,5 @@ Optional [Editor-only C# bridge candidate](examples/unity-editor/README.md) prov
 [Offline Studio freshness inspector](docs/workspace-inspector.md#inspect-selected-file-freshness-before-handing-off-a-task) shows explicit byte-check coverage, blockers and the prior graph review queue without an MCP session.
 
 [Godot native C# context](docs/godot-pong-csharp-review.md#native-lobby-scene-and-c-syntax-in-one-step) combines selected scene metadata, script UID fingerprints and optional static declaration navigation; no Mono or gameplay run required.
+
+[Unity scene/prefab move acceptance candidate](examples/unity-editor/README.md#additional-native-sceneprefab-and-guid-move-acceptance-candidate): optional native fixture and portable oracle; actual Editor run still pending.

@@ -23,6 +23,8 @@
 
 - 0.16.0-preview.6 development candidate — incremental reviewed source declaration refresh and guarded portable task context handoff; exact selected-byte evidence and budgets, no real-time or host savings claim.
 
+- 0.16.0-preview.7 development candidate — offline freshness inspector, selected native Godot C# scene references and optional syntax index with UID coverage, opt-in Unity scene/prefab/move native fixture candidate (actual Editor execution pending).
+
 ## Near-term
 
 - Evaluate practical source navigation with real tasks; explore semantic navigation and evaluate optional static MCP search against representative developer tasks
