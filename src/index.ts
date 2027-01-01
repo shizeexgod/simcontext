@@ -50,3 +50,4 @@ export { createWorkspaceRevisionBrief } from './project/revision-brief.js';
 
 export { createWorkspaceTaskBrief } from './project/task-brief.js';
 export { evaluateWorkspaceTaskBrief } from './project/task-evaluation.js';
+export { exportWorkspaceObsidianVault } from './obsidian/workspace.js';

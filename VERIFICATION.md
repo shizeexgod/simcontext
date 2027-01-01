@@ -39,6 +39,7 @@ views. This does not establish native Godot on Windows/macOS.
   declaration search exercised through actual official MCP clients.
   These are protocol tests, not interaction with Claude Code, Codex or
   other model-backed hosts.
+- Workspace Obsidian vault export is structurally tested with a real reviewed C# slice, cross-module dependency links, duplicated reserved-name IDs, existing/symlink/invalid destination refusal. No actual Obsidian UI or live synchronization is asserted.
 - Portable task brief source and installed package tests enforce actual whole-file byte/token limits, exact counts and identities, static C# selection, invalid graph/budget rejection and non-overwrite.
 - Four pinned Pong/Harbor task-brief cases exercise required graph/declaration metadata and negative span/budget regressions in the source and parser-free installed package.
 - Local known-answer evaluation reports measured projection bytes and
