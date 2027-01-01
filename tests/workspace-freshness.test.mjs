@@ -624,3 +624,59 @@ test('one-step workspace preparation captures complete explicit file coverage, o
   appendFileSync(join(selected[0].root,'api.ts'),'// changed\n');
   await assert.rejects(()=>createGuardedWorkspaceContext(bundle,guarded),WorkspaceFreshnessError);
 }));
+
+test('one-step refresh reuses only byte-matched prior declaration rows and matches a complete recapture',()=>stage(async({dir,modules,workspace})=>{
+  const selected=stages.map((s,i)=>({...s,root:modules[i].root,sourceFiles:selectionFor(s.snapshot)}));
+  for(const id of ['shared','api']){
+    selected[0].sourceFiles.files.find(f=>f.id===id).path=id+'.ts';
+    writeFileSync(join(selected[0].root,id+'.ts'),'export function '+id+'Rule() { return 4; }\n');
+  }
+  selected[0].navigationFileIds=['shared','api'];
+  const baseline=join(dir,'baseline'),fresh=join(dir,'refreshed'),recaptured=join(dir,'recaptured');
+  const parser=await import('typescript').then(m=>m.default.version==='5.9.3',()=>false);
+  if(!parser){
+    await assert.rejects(()=>prepareWorkspaceContext(workspace,selected,baseline),/optional TypeScript/);
+    assert.equal(existsSync(baseline),false);
+    // The parser-free path still supports explicit refresh with no indexes.
+    delete selected[0].navigationFileIds;
+  }
+  const prior=await prepareWorkspaceContext(workspace,selected,baseline);
+  const previousBundleBytes=readFileSync(join(baseline,prior.bundleFile));
+  const planFile=join(dir,'refresh-plan.json');writeFileSync(planFile,encode(workspace));
+  const args=selected.flatMap(m=>{const mf=join(dir,m.moduleId+'-refresh-manifest.json'),sf=join(dir,m.moduleId+'-refresh-files.json');
+    writeFileSync(mf,encode(m.snapshot.manifest));writeFileSync(sf,encode(m.sourceFiles));return [m.moduleId,m.root,mf,sf];});
+  const run=(dest,old=join(baseline,prior.bundleFile))=>spawnSync(process.execPath,[cli,'--prepare-workspace-context',planFile,dest,'--previous-bundle',old,...args,...(parser?['--index-module','logic','shared','api']:[])],{cwd:dir,encoding:'utf8',timeout:20000});
+  const unchanged=await prepareWorkspaceContext(workspace,selected,join(dir,'unchanged'),{previousBundleBytes});
+  assert.equal(unchanged.bundleId,prior.bundleId);
+  assert.equal(unchanged.navigationRefresh.reusedFiles,parser?2:0);
+  assert.equal(unchanged.navigationRefresh.parsedFiles,0);
+  writeFileSync(join(selected[0].root,'api.ts'),'export function apiRuleUpdated() { return 8; }\n');
+  const result=await prepareWorkspaceContext(workspace,selected,fresh,{previousBundleBytes});
+  const full=await prepareWorkspaceContext(workspace,selected,recaptured);
+  assert.equal(result.bundleId,full.bundleId);
+  assert.deepEqual(readFileSync(join(fresh,result.bundleFile)),readFileSync(join(recaptured,full.bundleFile)));
+  assert.deepEqual(result.navigationRefresh,{previousBundleId:prior.bundleId,reusedFiles:parser?1:0,parsedFiles:parser?1:0,
+    modules:parser?[{moduleId:'logic',reusedFileIds:['shared'],parsedFileIds:['api'],removedFileIds:[]}]:[]});
+  assert.deepEqual(readFileSync(join(baseline,prior.bundleFile)),previousBundleBytes);
+  assert.ok(!JSON.stringify(result).includes(dir));
+  if(parser){
+    assert.notEqual(result.bundleId,prior.bundleId);
+    const guarded=selected.map(m=>({moduleId:m.moduleId,root:m.root,inventory:JSON.parse(readFileSync(join(fresh,'module-'+m.moduleId+'.inventory.json')))}));
+    const {bundle}=await createGuardedWorkspaceContext(readFileSync(join(fresh,result.bundleFile)),guarded);
+    const search=bundle.view.taskDeclarations({rootIds:['world/view'],query:'apiRuleUpdated',category:'prerequisites'});
+    assert.equal(search.search.rows[0].name,'apiRuleUpdated');
+    const reduced=[{...selected[0],navigationFileIds:['shared']},selected[1]];
+    const narrow=await prepareWorkspaceContext(workspace,reduced,join(dir,'narrow'),{previousBundleBytes});
+    assert.deepEqual(narrow.navigationRefresh.modules[0].removedFileIds,['api']);
+    assert.deepEqual(narrow.navigationRefresh.modules[0].parsedFileIds,[]);
+  }
+  const cliOut=join(dir,'refreshed-cli'),cliRun=run(cliOut);assert.equal(cliRun.status,0,cliRun.stderr);
+  assert.deepEqual(JSON.parse(cliRun.stdout),result);
+  assert.deepEqual(readFileSync(join(cliOut,result.bundleFile)),readFileSync(join(fresh,result.bundleFile)));
+  const different={...workspace,workspace:{...workspace.workspace,id:'other-workspace'}};
+  const forbidden=join(dir,'wrong-workspace');
+  await assert.rejects(()=>prepareWorkspaceContext(different,selected,forbidden,{previousBundleBytes}),/same workspace/);
+  assert.equal(existsSync(forbidden),false);
+  const invalid=join(dir,'invalid-baseline.json');writeFileSync(invalid,'{}');
+  assert.equal(run(forbidden,invalid).status,1);assert.equal(existsSync(forbidden),false);
+}));
