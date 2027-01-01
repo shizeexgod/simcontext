@@ -44,7 +44,7 @@ export { generateWorkspaceInspectorHtml, generateWorkspaceRevisionInspectorHtml,
 export { serializeWorkspaceBundle, parseWorkspaceBundle, loadWorkspaceBundle, MAX_WORKSPACE_BUNDLE_BYTES } from './project/workspace-bundle.js';
 
 export { compareWorkspaceBundles } from './project/workspace-diff.js';
-export type { WorkspaceBundleDiff } from './project/workspace-diff.js';
+export type { WorkspaceBundleDiff, WorkspaceRevisionInventories, WorkspaceRevisionInventorySelection } from './project/workspace-diff.js';
 
 export { createWorkspaceRevisionBrief } from './project/revision-brief.js';
 
