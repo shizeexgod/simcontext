@@ -5,7 +5,7 @@ import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writ
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {parseManifest,captureSourceInventory,captureSourceNavigation,searchSourceNavigation,parseSourceNavigationJson} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,captureSourceNavigation,refreshSourceNavigation,searchSourceNavigation,parseSourceNavigationJson} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const fixture=fileURLToPath(new URL('../examples/source-navigation/',import.meta.url));
 const snapshot=parseManifest(readFileSync(new URL('../examples/harbor-project.json',import.meta.url)));
@@ -149,5 +149,77 @@ test('actual CLI captures and searches selected artifacts; source not executed, 
     const stale=run(['--index-source',manifest,f.root,inv]);assert.equal(stale.status,1,stale.stderr);assert.equal(stale.stdout,'');
     const tamper=JSON.parse(indexed.stdout);tamper.files[0].symbols[0].name='altered';writeFileSync(out,bytes(tamper));
     const invalid=run(['--search-source',manifest,inv,out,'altered']);assert.equal(invalid.status,1);assert.equal(invalid.stdout,'');
+  }finally{f.cleanup();}
+});
+
+
+test('incremental TS/JS refresh checks all selected bytes and exactly matches full recapture',async()=>{
+  const f=stage();
+  try{
+    const before=await capture(f),prior=await index(f,before);
+    const unchanged=await refreshSourceNavigation(snapshot,before,prior,snapshot,f.root,before);
+    assert.deepEqual(unchanged.index,prior);assert.equal(unchanged.report.checkedFiles,2);
+    assert.deepEqual(unchanged.report.reusedFileIds,[tsFile.id,jsFile.id].sort());assert.deepEqual(unchanged.report.parsedFileIds,[]);
+    const original=readFileSync(join(f.root,tsFile.path),'utf8');
+    writeFileSync(join(f.root,tsFile.path),'// new comment\n'+original);
+    const current=await capture(f);
+    const refreshed=await refreshSourceNavigation(snapshot,before,prior,snapshot,f.root,current);
+    assert.deepEqual(refreshed.index,await index(f,current));
+    assert.deepEqual(refreshed.report.reusedFileIds,[jsFile.id]);assert.deepEqual(refreshed.report.parsedFileIds,[tsFile.id]);
+    assert.equal(refreshed.report.verifiedLive,false);
+    assert.equal(match(search(current,refreshed.index,'addItem'),'addItem').startLine,20);
+    // Even fully reused metadata requires rechecking every current selected byte.
+    await assert.rejects(()=>refreshSourceNavigation(snapshot,before,prior,snapshot,f.root,before));
+    const bad={...prior,indexId:'sha256:'+'0'.repeat(64)};
+    await assert.rejects(()=>refreshSourceNavigation(snapshot,before,bad,snapshot,f.root,current));
+    // New snapshot identity with the same reviewed files preserves reused rows but not old snapshot pins.
+    const renamed=structuredClone(snapshot.manifest);renamed.project.name='Revised project label';
+    const after=parseManifest(bytes(renamed)),afterInventory=await capture(f,selection,after);
+    const metadataRefresh=await refreshSourceNavigation(snapshot,current,refreshed.index,after,f.root,afterInventory);
+    assert.deepEqual(metadataRefresh.index,await captureSourceNavigation(after,f.root,afterInventory));
+    assert.deepEqual(metadataRefresh.report.parsedFileIds,[]);assert.notEqual(metadataRefresh.index.snapshotId,prior.snapshotId);
+  }finally{f.cleanup();}
+});
+test('refresh reparses moved/rebound/new selection, excludes removed rows, preserves exact index and refuses overwrite',async()=>{
+  const f=stage();
+  try{
+    const before=await capture(f),prior=await index(f,before);
+    const moved={...tsFile,path:'src/moved.ts'};copyFileSync(join(f.root,tsFile.path),join(f.root,moved.path));
+    const extra={id:'new-file',resourceId:jsFile.resourceId,path:'src/extra.js'};
+    writeFileSync(join(f.root,extra.path),'export const NewItem=1;');
+    const current=await capture(f,{...selection,files:[moved,extra]});
+    const report=await refreshSourceNavigation(snapshot,before,prior,snapshot,f.root,current);
+    assert.deepEqual(report.index,await index(f,current));
+    assert.deepEqual(report.report.reusedFileIds,[]);assert.deepEqual(report.report.parsedFileIds,[moved.id,extra.id].sort());
+    assert.deepEqual(report.report.removedFileIds,[jsFile.id]);
+    const paths=['manifest.json','before.json','old-index.json','current.json','new-index.json'].map(p=>join(f.dir,p));
+    for(const [path,value] of [[paths[0],snapshot.manifest],[paths[1],before],[paths[2],prior],[paths[3],current]])writeFileSync(path,bytes(value));
+    const args=['--refresh-source-index',paths[0],paths[1],paths[2],paths[0],f.root,paths[3],paths[4]];
+    const run=()=>spawnSync(process.execPath,[cli,...args],{encoding:'utf8',timeout:15000});
+    const first=run();assert.equal(first.status,0,first.stderr);assert.deepEqual(JSON.parse(first.stdout),report.report);
+    assert.deepEqual(JSON.parse(readFileSync(paths[4],'utf8')),report.index);
+    const saved=readFileSync(paths[4]);const again=run();assert.equal(again.status,1);assert.equal(again.stdout,'');assert.deepEqual(readFileSync(paths[4]),saved);
+    // A source check cannot be replaced with an index consistency hash.
+    rmSync(join(f.root,moved.path));await assert.rejects(()=>refreshSourceNavigation(snapshot,before,prior,snapshot,f.root,current));
+  }finally{f.cleanup();}
+});
+
+test('one edited file among 48 reviewed files reparses one, rehashes 48, and equals full capture',async()=>{
+  const f=stage();
+  try{
+    const files=Array.from({length:48},(_,i)=>({id:'module-'+i,resourceId:tsFile.resourceId,path:'src/module'+i+'.ts'}));
+    for(let i=0;i<files.length;i++)writeFileSync(join(f.root,files[i].path),'export const value'+i+'='+i+';\n');
+    const chosen={...selection,files},before=await capture(f,chosen),prior=await index(f,before);
+    writeFileSync(join(f.root,files[17].path),'export const changedValue=42;\n');
+    const after=await capture(f,chosen),incremental=await refreshSourceNavigation(snapshot,before,prior,snapshot,f.root,after);
+    assert.equal(incremental.report.checkedFiles,48);assert.equal(incremental.report.reusedFileIds.length,47);
+    assert.deepEqual(incremental.report.parsedFileIds,[files[17].id]);
+    assert.deepEqual(incremental.index,await index(f,after));
+    assert.equal(search(after,incremental.index,'changedValue').matched,1);
+    assert.equal(search(after,incremental.index,'value17').matched,0);
+    const different=structuredClone(snapshot.manifest);different.project.id='different-project';
+    const other=parseManifest(bytes(different)),otherSelection={...chosen,project:{id:'different-project',example:true}};
+    const foreign=await capture(f,otherSelection,other);
+    await assert.rejects(()=>refreshSourceNavigation(snapshot,before,prior,other,f.root,foreign));
   }finally{f.cleanup();}
 });

@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,parseUnityExport,captureSourceInventory,captureSourceNavigation,searchSourceNavigation,serializeWorkspaceBundle,createWorkspaceView,WorkspaceOutputs,Outputs} from '../dist/index.js';
+import {parseManifest,parseUnityExport,captureSourceInventory,captureSourceNavigation,refreshSourceNavigation,searchSourceNavigation,serializeWorkspaceBundle,createWorkspaceView,WorkspaceOutputs,Outputs} from '../dist/index.js';
 const unityRoot=fileURLToPath(new URL('../examples/unity-reviewed/',import.meta.url));
 const tsRoot=fileURLToPath(new URL('../examples/source-navigation/',import.meta.url));
 const harborPath=fileURLToPath(new URL('../examples/harbor-project.json',import.meta.url));
@@ -124,4 +124,18 @@ test('C# and TS modules federate through task scope and static official MCP afte
     const r=await single.callTool({name:'search_source_declarations',arguments:{query:'ReadWalkSpeed'}});
     assert.equal(r.isError??false,false);assert.equal(Outputs.search_source_declarations.parse(r.structuredContent).data.matches[0].language,'csharp');
   }finally{await single.close();}
+});
+
+
+test('incremental C# syntax refresh retains exact full-capture spans and old rows only for unchanged bytes',async t=>{
+  const f=stage(t),before=await capture(f.root);
+  const file=unityFiles.files[0],other=unityFiles.files[1];
+  const path=join(f.root,file.path);writeFileSync(path,'// new line\n'+readFileSync(path,'utf8'));
+  const current=await capture(f.root),refreshed=await refreshSourceNavigation(unity,before.inventory,before.index,unity,f.root,current.inventory);
+  assert.deepEqual(refreshed.index,current.index);
+  assert.deepEqual(refreshed.report.parsedFileIds,[file.id]);assert.deepEqual(refreshed.report.reusedFileIds,[other.id]);
+  assert.equal(refreshed.index.indexVersion,2);
+  const method=searchSourceNavigation(unity,current.inventory,refreshed.index,'Movement.ReadWalkSpeed').matches[0];
+  assert.equal(method.startLine,8);assert.equal(method.endLine,11);
+  await assert.rejects(()=>refreshSourceNavigation(unity,before.inventory,before.index,unity,f.root,before.inventory));
 });

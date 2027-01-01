@@ -29,7 +29,7 @@ export type { ContextEvaluationReport, ContextComparisonReport } from './context
 export { captureSourceInventory, checkSourceInventory, parseSourceInventoryJson } from './source/inventory.js';
 export type { SourceInventory, SourceInventoryCheck } from './source/inventory.js';
 
-export { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError, CSharpParserUnavailableError } from './source/navigation.js';
+export { captureSourceNavigation, refreshSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError, CSharpParserUnavailableError } from './source/navigation.js';
 export type { SourceNavigationIndex, SourceNavigationSearch } from './source/navigation.js';
 
 export { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView } from './project/workspace.js';

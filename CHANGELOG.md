@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-No changes recorded after the development preview below.
+- Added explicit incremental static declaration refresh: rehash all reviewed current files, reuse only exact matching validated prior rows, parse changed selections and produce exactly the same index as full capture. Parser-free unchanged refresh and TS/JS, C# equivalence tested.
 
 ## 0.16.0-preview.5 — development candidate (not published to the npm registry)
 

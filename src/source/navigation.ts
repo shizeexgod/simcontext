@@ -94,33 +94,73 @@ export function parseSourceNavigationJson(bytes:Uint8Array):unknown{
   if(!bytes.length||bytes.length>MAX_MANIFEST_BYTES)throw new Error('Source navigation artifact must be bounded JSON.');
   try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw new Error('Invalid source navigation JSON.');}
 }
+/** Build the current static index after hashing every selected file. Reused
+ * rows come only from an independently validated previous index and exact
+ * selected file identity. The parser is never loaded for a fully reused index. */
+async function buildReviewedIndex(snapshot:Snapshot,root:string,expected:SourceInventory,reused:ReadonlyMap<string,IndexedFile>){
+  const isCSharp=expected.files.every(f=>language(f.path)==='csharp');
+  if(!isCSharp&&expected.files.some(f=>language(f.path)==='csharp'))throw new Error('Mixed C# and TS/JS inventories are not supported in one index.');
+  const files:IndexedFile[]=[...reused.values()];
+  const requiresParser=files.length!==expected.files.length;
+  const ts=requiresParser&&!isCSharp?await parser():undefined,cs=requiresParser&&isCSharp?await createCSharpParser():undefined;
+  let remaining=MAX_SYMBOLS-files.reduce((n,f)=>n+f.symbols.length,0);
+  const captureDeadline=Date.now()+15000;
+  try{
+    const actual=await inspectReviewedInventory(snapshot,root,expected,(choice,content)=>{
+      const symbols=cs?readCSharpDeclarations(cs,content,remaining,captureDeadline):declarations(ts!,choice.path,content,remaining);
+      remaining-=symbols.length;
+      const reviewed=expected.files.find(f=>f.id===choice.id)!;
+      files.push(File.parse({id:choice.id,resourceId:choice.resourceId,language:language(choice.path),digest:reviewed.digest,bytes:reviewed.bytes,symbols}));
+    },choice=>!reused.has(choice.id));
+    const body=Body.parse({indexVersion:isCSharp?2:1,project:actual.project,snapshotId:actual.snapshotId,inventoryId:actual.inventoryId,
+      parserVersion:isCSharp?CSHARP_PARSER_VERSION:PARSER_VERSION,files:sorted(files)});
+    assertSize(body.files);
+    const index={...body,indexId:bodyIdentity(body)};
+    if(Buffer.byteLength(JSON.stringify(index,null,2),'utf8')>MAX_MANIFEST_BYTES)throw new Error('Index byte limit exceeded.');
+    return index;
+  }finally{cs?.delete();}
+}
 /** Local-only syntax declarations from exact, guarded, reviewed source bytes. No module resolution or execution. */
 export async function captureSourceNavigation(snapshot:Snapshot,root:string,inventory:unknown):Promise<SourceNavigationIndex>{
-  try{
-    const expected=inventoryForSnapshot(snapshot,inventory);
-    const isCSharp=expected.files.every(f=>language(f.path)==='csharp');
-    if(!isCSharp&&expected.files.some(f=>language(f.path)==='csharp'))throw new Error('Mixed C# and TS/JS inventories are not supported in one index.');
-    const ts=isCSharp?undefined:await parser(),cs=isCSharp?await createCSharpParser():undefined,files:IndexedFile[]=[];
-    let remaining=MAX_SYMBOLS;const captureDeadline=Date.now()+15000;
-    try{
-      const actual=await inspectReviewedInventory(snapshot,root,expected,(choice,content)=>{
-        const symbols=cs?readCSharpDeclarations(cs,content,remaining,captureDeadline):declarations(ts!,choice.path,content,remaining);remaining-=symbols.length;
-        const reviewed=expected.files.find(f=>f.id===choice.id)!;
-        files.push(File.parse({id:choice.id,resourceId:choice.resourceId,language:language(choice.path),digest:reviewed.digest,bytes:reviewed.bytes,symbols}));
-      });
-      const body=Body.parse({indexVersion:isCSharp?2:1,project:actual.project,snapshotId:actual.snapshotId,inventoryId:actual.inventoryId,
-        parserVersion:isCSharp?CSHARP_PARSER_VERSION:PARSER_VERSION,files:sorted(files)});
-      assertSize(body.files);
-      const index={...body,indexId:bodyIdentity(body)};
-      if(Buffer.byteLength(JSON.stringify(index,null,2),'utf8')>MAX_MANIFEST_BYTES)throw new Error('Index byte limit exceeded.');
-      return index;
-    }finally{cs?.delete();}
-  }catch(error){
+  try{return await buildReviewedIndex(snapshot,root,inventoryForSnapshot(snapshot,inventory),new Map());}
+  catch(error){
     if(error instanceof SourceParserUnavailableError||error instanceof CSharpParserUnavailableError)throw error;
     throw new Error('Cannot index reviewed source: use a matching complete homogeneous C# or TS/JS inventory, stable canonical files, valid UTF-8 syntax and declaration limits.');
   }
-
 }
+
+/** Refingerprint all selected current source bytes, reparse only nonmatching
+ * reviewed file identities, and generate the same index shape as capture.
+ * No old filesystem roots are read. The caller must trust the old reviewed
+ * artifacts; identity hashes are consistency checks, not signatures. */
+export async function refreshSourceNavigation(before:Snapshot,beforeInventory:unknown,beforeIndex:unknown,
+  current:Snapshot,root:string,currentInventory:unknown){
+  try{
+    const previous=inventoryForSnapshot(before,beforeInventory),old=validatedIndex(previous,beforeIndex);
+    const expected=inventoryForSnapshot(current,currentInventory);
+    if(previous.project.id!==expected.project.id||previous.project.example!==expected.project.example)
+      throw new Error('Reviewed source refresh requires the same project.');
+    const oldFiles=new Map(previous.files.map(f=>[f.id,f])),oldRows=new Map(old.files.map(f=>[f.id,f]));
+    const newIds=new Set(expected.files.map(f=>f.id)),reused=new Map<string,IndexedFile>();
+    for(const file of expected.files){
+      const prior=oldFiles.get(file.id),row=oldRows.get(file.id);
+      if(prior&&row&&prior.path===file.path&&prior.resourceId===file.resourceId&&prior.digest===file.digest&&prior.bytes===file.bytes&&
+        row.language===language(file.path))reused.set(file.id,row);
+    }
+    const index=await buildReviewedIndex(current,root,expected,reused);
+    return {index,report:{schema:'simcontext-source-navigation-refresh/v1' as const,
+      evidence:'reviewed-index-row-reuse-and-current-selected-byte-check' as const,
+      verifiedLive:false as const,beforeIndexId:old.indexId,indexId:index.indexId,
+      beforeInventoryId:previous.inventoryId,inventoryId:expected.inventoryId,
+      checkedFiles:expected.files.length,reusedFileIds:[...reused.keys()].sort(),
+      parsedFileIds:expected.files.filter(f=>!reused.has(f.id)).map(f=>f.id).sort(),
+      removedFileIds:previous.files.filter(f=>!newIds.has(f.id)).map(f=>f.id).sort()}};
+  }catch(error){
+    if(error instanceof SourceParserUnavailableError||error instanceof CSharpParserUnavailableError)throw error;
+    throw new Error('Cannot refresh reviewed source index: use valid same-project prior artifacts, matching complete current reviewed inventory and stable canonical selected files.');
+  }
+}
+
 function validatedIndex(expected:SourceInventory,raw:unknown):SourceNavigationIndex{
   const index=Index.parse(raw);
   const {indexId,...body}=index;
