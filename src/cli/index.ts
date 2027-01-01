@@ -25,6 +25,7 @@ import { createGuardedUnityContext, UnityGuardError } from '../adapters/unity/gu
 import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView, type WorkspaceSelection, type ReviewedWorkspacePlan, type WorkspaceNavigationSelection } from '../project/workspace.js';
 import { compareWorkspaceBundles } from '../project/workspace-diff.js';
 import { checkWorkspaceFreshness, createGuardedWorkspaceContext, WorkspaceFreshnessError, type WorkspaceFreshnessSelection } from '../project/workspace-freshness.js';
+import {prepareWorkspaceContext,type WorkspacePreparationSelection} from '../project/prepare-workspace.js';
 import { evaluateWorkspaceTaskMemory } from '../project/memory-evaluation.js';
 import { evaluateWorkspaceTaskBrief } from '../project/task-evaluation.js';
 import { createWorkspaceTaskBrief, createGuardedWorkspaceTaskBrief, createGuardedWorkspaceMemoryTaskBrief } from '../project/task-brief.js';
@@ -76,6 +77,7 @@ Portable workspaces
   --workspace-host-config <plan.json> <module> <manifest> ...
   --inspect-workspace <plan.json> <new-output.html> <module> <manifest> ...
   --export-workspace-bundle <plan.json> <new-bundle.json> <module> <manifest> ...
+  --prepare-workspace-context <plan.json> <new-directory> <module> <root> <manifest> <source-files> ... [--index-module <module> <file-id> ...]
   --guarded-workspace-bundle-host-config <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] [--memory <handoff.json>] <module> <root> <inventory.json> ...
   --guarded-workspace-bundle <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] [--memory <handoff.json>] <module> <root> <inventory.json> ...
   --capture-workspace-handoff <bundle.json> <reviewed-notes.json> <new-handoff.json> <module> <root> <inventory> ...
@@ -293,6 +295,27 @@ try {
     if(!args[2].toLowerCase().endsWith('.json'))throw new Error('Choose a new bundle JSON filename.');
     writeFileSync(args[2],serializeWorkspaceBundle(plan,selections,navigation),{encoding:'utf8',flag:'wx'});
     console.log('Wrote reviewed workspace bundle.');
+  } else if(args[0]==='--prepare-workspace-context'&&args[1]&&args[2]){
+    const plan=parseWorkspacePlanJson(await readExplicitJson(args[1]));
+    const tail=args.slice(3),flag=tail.indexOf('--index-module'),pairs=flag<0?tail:tail.slice(0,flag),indexArgs=flag<0?[]:tail.slice(flag);
+    if(pairs.length<8||pairs.length>32||pairs.length%4!==0||pairs.some(a=>!a||a.startsWith('--')))throw new Error('Choose explicit module/root/manifest/source-files groups.');
+    const ids=pairs.filter((_,i)=>i%4===0);
+    if(ids.length!==plan.modules.length||new Set(ids).size!==ids.length||ids.some(id=>!plan.modules.some(m=>m.id===id)))throw new Error('Choose exactly the reviewed modules.');
+    const selectedIndexes=new Map<string,string[]>();
+    for(let i=0;i<indexArgs.length;){
+      if(indexArgs[i++]!=='--index-module')throw new Error('Invalid navigation option.');
+      const module=indexArgs[i++];if(!module||!ids.includes(module)||selectedIndexes.has(module))throw new Error('Choose a distinct known module to index.');
+      const files:string[]=[];while(indexArgs[i]&&!indexArgs[i]!.startsWith('--'))files.push(indexArgs[i++]!);
+      if(!files.length||files.length>64)throw new Error('Choose one to 64 reviewed file IDs.');
+      selectedIndexes.set(module,files);
+    }
+    const selections:WorkspacePreparationSelection[]=[];
+    for(let i=0;i<pairs.length;i+=4){
+      const [moduleId,root,manifest,files]=pairs.slice(i,i+4) as [string,string,string,string];
+      selections.push({moduleId,root:resolve(root),snapshot:await loadManifest(manifest),sourceFiles:parseSourceInventoryJson(await readExplicitJson(files)),
+        ...(selectedIndexes.has(moduleId)?{navigationFileIds:selectedIndexes.get(moduleId)!}:{})});
+    }
+    console.log(JSON.stringify(await prepareWorkspaceContext(plan,selections,args[2]),null,2));
   } else if(args[0]==='--export-workspace-obsidian'&&args[1]&&args[2]&&args.length===3){
     const result=exportWorkspaceObsidianVault(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),args[2]);
     console.log(JSON.stringify(result,null,2));
@@ -603,6 +626,8 @@ try {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
   } else if(args[0]==='--capture-workspace-handoff'||args[0]==='--check-workspace-handoff'){
     console.error('SimContext: workspace handoff requires complete checked module inventories, valid scoped notes and matching reviewed artifacts. Existing outputs are never overwritten.');
+  } else if(args[0]==='--prepare-workspace-context'&&!(error instanceof SourceParserUnavailableError)&&!(error instanceof CSharpParserUnavailableError)){
+    console.error('SimContext: preparation requires exact reviewed module snapshots, complete file selections and a new canonical output outside all project roots.');
   } else if(args[0]==='--inspect-workspace-memory'){
     console.error('SimContext: memory inspector requires a valid handoff, complete checked module inventories and a new .html output.');
   } else if(args[0]==='--inspect-workspace-freshness'){

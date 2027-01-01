@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added one-step guarded workspace preparation from reviewed manifests and explicit module file selections, optional file-ID declaration subsets, final byte recheck, and exclusive portable output. No automatic discovery or host changes.
+
 - Added an offline Studio memory inspector with note status, qualified scope and graph navigation, metadata-only by default and explicit fresh-prose opt-in. Stale/missing text is always withheld.
 
 - Added a guarded task-memory known-answer evaluation gate with exact bundle, handoff and inventory pins, row recall/order and local serialization comparison. No note prose or host/model claims.
