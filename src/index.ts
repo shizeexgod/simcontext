@@ -59,3 +59,4 @@ export { parseUnityEditorCapture, compareUnityEvidence } from './adapters/unity/
 export { prepareHostEvaluation, checkHostEvaluationArtifacts, evaluateHostReceipts } from './context/host-evaluation.js';
 export { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson } from './adapters/unity/asset-revision.js';
 export { createGuardedUnityContext, UnityGuardError } from './adapters/unity/guarded-context.js';
+export { verifyUnityNativeFixture, UNITY_NATIVE_FIXTURE } from './adapters/unity/native-acceptance.js';

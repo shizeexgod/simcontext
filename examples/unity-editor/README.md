@@ -94,3 +94,43 @@ provided by this repository.
 ## Local freshness before starting the agent
 
 After extracting the reviewed export, [capture/check the selected local asset and .meta bytes](../../docs/unity-asset-revision.md) to detect edits that do not change the dependency graph. This does not replace a fresh Editor capture or native acceptance.
+
+## Explicit native Unity 6 acceptance (fixture, not yet executed here)
+
+The optional runner creates a fresh disposable project containing four
+authored ScriptableObjects (Root → Middle → Leaf, Decoy unrelated) and one
+script. It imports them with a **trusted already installed, licensed Unity
+6 Editor** that the operator selects. It creates full and omit-Leaf
+captures through the same bridge used by the Editor window, validates
+direct vs transitive edges, stable GUIDs, complete vs partial selected
+graph, and round-trips both through the local installed CLI. The
+ScriptableObject fixture avoids renderer/scene default assets; a full
+scene/prefab/material and real-project import are separate next tests.
+
+Source checkout (example path/version; substitute your exact installed Editor):
+
+```sh
+npm run test:unity-native -- --unity /absolute/path/to/Unity --version 6000.0.1f1 --output /absolute/new-output
+```
+
+Installed package, from the consumer directory:
+
+```sh
+node node_modules/simcontext/examples/unity-editor/native-acceptance/run.mjs --unity /absolute/path/to/Unity --version 6000.0.1f1 --output /absolute/new-output
+```
+
+On macOS the executable inside Unity.app is typically
+`Unity.app/Contents/MacOS/Unity`; Windows selects the installed Unity.exe.
+No installer, license activation, user project modification or provider
+request is performed by the runner. Unity itself performs its normal
+startup/import and may need an existing licensed session. Existing output
+directories are rejected. Failure retains a local diagnostic project and
+log; do not share raw logs that may contain system paths or account data.
+Only a completed process with two valid captures and exact CLI round-trip
+creates native-report.json. It is local evidence, not a signed attestation.
+
+Without an installed Editor, the automated Node tests exercise a synthetic
+oracle, prepare a fresh minimal fixture, verify refusal of malformed inputs,
+and round-trip the partial graph through the official MCP stdio client.
+C# syntax is tested with the pinned grammar; no claim of Editor compilation,
+native run or Unity scene compatibility follows from those tests.

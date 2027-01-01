@@ -37,3 +37,31 @@
 ## Product direction
 
 See [Product vision and roadmap toward 1.0](docs/product-vision.md) for independent SDK, Studio, integrations, and measurable developer outcomes.
+
+## Engine coverage and Studio direction
+
+SimContext remains a standalone MIT-licensed SDK/MCP product in the wider
+FloV product family, independently downloadable and useful without FloV:MP,
+an existing hosted model or a multiplayer project. The future **SimContext
+Studio** is a local-first visual shell over the same verified SDK, with a
+cross-platform target of macOS, Windows and Linux. The Products website is
+a separate workstream; no website or proprietary FloV code belongs here.
+
+Engine parity is staged, not an assumption:
+- **Godot:** actual native 4.8 metadata exporter is the verified foundation;
+  extend independent project pilots and freshness-aware workflows.
+- **Unity:** static reviewed text and C# navigation work; optional native
+  acceptance runner is prepared, but must pass on a real authorized Editor.
+  Start with the authored direct-dependency fixture, then scene/prefab
+  coverage, imported identity changes and a real project. Keep syntax
+  navigation distinct from semantic C# references.
+- **Unreal Engine:** later separate opt-in reviewed metadata adapter,
+  after the Unity and Godot flows are stable. Start from officially
+  supported Editor/Asset Registry export interfaces, not undocumented
+  binary assets, and require an independent authored fixture and
+  real installed-engine proof before claiming support.
+- Compare actual external agent task outcomes on identical source,
+  prompts, settings and controlled connector availability; local
+  projection counts alone are not host savings. Quality and usefulness to
+  independent developers outrank project size, publicity or provider
+  sponsorship.

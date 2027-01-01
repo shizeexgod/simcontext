@@ -13,8 +13,9 @@ test('bundled Editor candidate parses with the pinned C# grammar, not a Unity co
   await module.Parser.init({locateFile:()=>require.resolve('@vscode/tree-sitter-wasm/wasm/tree-sitter.wasm')});
   const language=await module.Language.load(new Uint8Array(grammar));
   const parser=new module.Parser();parser.setLanguage(language);
-  const text=readFileSync(new URL('Editor/SimContextCaptureWindow.cs',example),'utf8');
-  const tree=parser.parse(text);
-  try{assert.ok(tree);assert.equal(tree.rootNode.hasError,false,tree.rootNode.toString());}
-  finally{tree?.delete();parser.delete();}
+  try{for(const file of ['Editor/SimContextCaptureWindow.cs','native-acceptance/AcceptanceNode.cs','native-acceptance/AcceptanceBatch.cs']){
+    const text=readFileSync(new URL(file,example),'utf8');
+    const tree=parser.parse(text);
+    try{assert.ok(tree);assert.equal(tree.rootNode.hasError,false,file+': '+tree.rootNode.toString());}finally{tree?.delete();}
+  }}finally{parser.delete();}
 });
