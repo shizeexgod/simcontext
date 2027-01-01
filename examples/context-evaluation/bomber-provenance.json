@@ -1,0 +1,30 @@
+{
+  "schema": "simcontext-godot-export-report/v1",
+  "selectionVersion": 2,
+  "snapshotId": "sha256:70b82fd0284c2d3bd5c47c290fb51cd129aa3f7264af1ad1d06c050d6cf677aa",
+  "projectId": "godot-bomber-review",
+  "verifiedLive": false,
+  "engineEnumeratedResources": 1,
+  "ownerDeclaredScriptResources": 2,
+  "rows": [
+    {
+      "resourceId": "game-state",
+      "evidence": "owner-declared-script-dependencies",
+      "dependencies": []
+    },
+    {
+      "resourceId": "lobby",
+      "evidence": "engine-external-dependency-metadata",
+      "dependencies": [
+        "lobby-script"
+      ]
+    },
+    {
+      "resourceId": "lobby-script",
+      "evidence": "owner-declared-script-dependencies",
+      "dependencies": [
+        "game-state"
+      ]
+    }
+  ]
+}

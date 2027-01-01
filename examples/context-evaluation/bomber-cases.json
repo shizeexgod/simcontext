@@ -1,0 +1,10 @@
+{
+  "evaluationVersion":1,
+  "suiteId":"godot-bomber-reviewed-lobby",
+  "project":{"id":"godot-bomber-review","example":true},
+  "cases":[
+    {"id":"lobby-keywords","request":{"query":"Lobby scene","language":"en","method":"keyword-overlap","maxResources":3,"maxDocs":1,"maxBytes":1400},"maxProjectionTokens":280,"expected":{"resources":["lobby"],"prerequisites":["lobby-script","game-state"],"documentation":[{"id":"reviewed-lobby","language":"en"}]}},
+    {"id":"lobby-tfidf","request":{"query":"Lobby scene","language":"en","method":"tfidf-lite","maxResources":3,"maxDocs":1,"maxBytes":1400},"maxProjectionTokens":280,"expected":{"resources":["lobby"],"prerequisites":["lobby-script","game-state"],"documentation":[{"id":"reviewed-lobby","language":"en"}]}},
+    {"id":"game-state-only","request":{"query":"game-state","language":"en","method":"keyword-overlap","maxResources":1,"maxDocs":1,"maxBytes":1200},"maxProjectionTokens":240,"expected":{"resources":["game-state"],"prerequisites":[],"documentation":[],"excludedResources":["lobby","lobby-script"]}}
+  ]
+}

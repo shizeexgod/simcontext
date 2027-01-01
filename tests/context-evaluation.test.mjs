@@ -5,7 +5,7 @@ import {mkdtempSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {parseManifest,parseUnityExport,evaluateContext,formatContextEvaluation,parseContextEvaluationJson,selectAdaptiveContext} from '../dist/index.js';
+import {parseManifest,parseUnityExport,evaluateContext,formatContextEvaluation,parseContextEvaluationJson,selectAdaptiveContext,compareContextEvaluations} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const evaluations=fileURLToPath(new URL('../examples/context-evaluation/',import.meta.url));
 const unityExport=fileURLToPath(new URL('../examples/unity-reviewed/reviewed-export.json',import.meta.url));
@@ -161,4 +161,28 @@ test('CLI JSON/text gates work on selected native Godot evidence and reviewed Un
     assert.deepEqual(readFileSync(manifest),before);assert.deepEqual(readFileSync(cases),beforeCases);
     assert.deepEqual(readdirSync(dir).sort(),['cases.json','unity-context.json']);
   }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('pinned independent Bomber lobby slice preserves native and reviewed provenance and rejects a removed prerequisite',()=>{
+  const snap=parseManifest(readFileSync(join(evaluations,'bomber-context.json')));
+  const suite=readCases('bomber-cases.json');
+  const provenance=readCases('bomber-provenance.json');
+  assert.equal(snap.snapshotId,'sha256:70b82fd0284c2d3bd5c47c290fb51cd129aa3f7264af1ad1d06c050d6cf677aa');
+  assert.equal(provenance.snapshotId,snap.snapshotId);
+  assert.equal(provenance.verifiedLive,false);
+  assert.deepEqual(provenance.rows,[
+    {resourceId:'game-state',evidence:'owner-declared-script-dependencies',dependencies:[]},
+    {resourceId:'lobby',evidence:'engine-external-dependency-metadata',dependencies:['lobby-script']},
+    {resourceId:'lobby-script',evidence:'owner-declared-script-dependencies',dependencies:['game-state']},
+  ]);
+  const before=evaluateContext(snap,suite);
+  assert.equal(before.passedCases,3);
+  const changed=copy(snap.manifest);changed.resources.find(r=>r.id==='lobby').dependencies=[];
+  const after=snapshot(changed);
+  assert.equal(after.snapshotId,'sha256:d26d199589acd8d55e0d5d19594fac1bbf899318e58fc2bbf3aaed7347b60b09');
+  const failed=evaluateContext(after,suite);
+  assert.equal(failed.passedCases,1);
+  for(const id of ['lobby-keywords','lobby-tfidf'])assert.ok(failed.cases.find(c=>c.id===id).issues.includes('prerequisite-ground-truth'));
+  const compare=compareContextEvaluations(snap,after,suite);
+  assert.equal(compare.cases.filter(c=>c.transition==='regressed').length,2);
 });

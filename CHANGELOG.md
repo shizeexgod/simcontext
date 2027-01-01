@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added reproducible independent Godot Foundation Multiplayer Bomber lobby-slice recipe, actual exported metadata and separate provenance, focused known-answer regression checks and installed package coverage without bundling upstream game code.
+
 - Added opt-in retention of the exact checked npm archive with source commit/tree and SHA-256/npm integrity, and short-lived successful main CI package artifacts for independent installation. No npm publication.
 
 - Added optional offline workspace revision comparison panel for two reviewed portable bundles, with exact change/coverage counts, sampled rows, current-only graph navigation, and invalid-side impact withholding.
