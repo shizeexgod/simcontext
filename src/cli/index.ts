@@ -26,6 +26,7 @@ import { compareWorkspaceBundles } from '../project/workspace-diff.js';
 import { checkWorkspaceFreshness, createGuardedWorkspaceContext, WorkspaceFreshnessError, type WorkspaceFreshnessSelection } from '../project/workspace-freshness.js';
 import { evaluateWorkspaceTaskBrief } from '../project/task-evaluation.js';
 import { createWorkspaceTaskBrief, createGuardedWorkspaceTaskBrief } from '../project/task-brief.js';
+import {captureWorkspaceHandoff,checkWorkspaceHandoff} from '../project/workspace-handoff.js';
 import { createWorkspaceRevisionBrief } from '../project/revision-brief.js';
 import { MAX_WORKSPACE_BUNDLE_BYTES,serializeWorkspaceBundle,loadWorkspaceBundle,parseWorkspaceBundle } from '../project/workspace-bundle.js';
 import { analyzeGraph } from '../project/graph.js';
@@ -75,6 +76,8 @@ Portable workspaces
   --export-workspace-bundle <plan.json> <new-bundle.json> <module> <manifest> ...
   --guarded-workspace-bundle-host-config <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] <module> <root> <inventory.json> ...
   --guarded-workspace-bundle <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] <module> <root> <inventory.json> ...
+  --capture-workspace-handoff <bundle.json> <reviewed-notes.json> <new-handoff.json> <module> <root> <inventory> ...
+  --check-workspace-handoff <bundle.json> <handoff.json> <module> <root> <inventory> ...
   --check-workspace-freshness <bundle.json> [--allow-partial-coverage] <module> <root> <inventory.json> ...
   --check-workspace-bundle <bundle.json>
   --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope]
@@ -323,6 +326,18 @@ try {
     const report=bundle.view.taskScope({rootIds:args.slice(2)});
     console.log(JSON.stringify(report,null,2));
     if(!report.graphValid)process.exitCode=2;
+  } else if(args[0]==='--capture-workspace-handoff'&&args[1]&&args[2]&&args[3]){
+    if(!args[3].toLowerCase().endsWith('.json'))throw new Error('Choose a new handoff JSON output.');
+    const {selections}=await workspaceByteSelections(args.slice(4));
+    const bytes=await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES);
+    const reviewed=parseHandoffJson(await readExplicitJson(args[2]));
+    const result=await captureWorkspaceHandoff(bytes,selections,reviewed);
+    writeFileSync(args[3],JSON.stringify(result,null,2)+'\n',{encoding:'utf8',flag:'wx'});
+    console.log(JSON.stringify({handoffId:result.handoffId,basedOn:result.basedOn,notes:result.notes.length,verifiedLive:false}));
+  } else if(args[0]==='--check-workspace-handoff'&&args[1]&&args[2]){
+    const {selections}=await workspaceByteSelections(args.slice(3));
+    const result=await checkWorkspaceHandoff(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,parseHandoffJson(await readExplicitJson(args[2])));
+    console.log(JSON.stringify(result,null,2));if(!result.allFresh)process.exitCode=2;
   } else if((args[0]==='--check-workspace-freshness'||args[0]==='--guarded-workspace-bundle'||args[0]==='--guarded-workspace-bundle-host-config')&&args[1]){
     const checkOnly=args[0]==='--check-workspace-freshness';
     let allowPartialCoverage=false,baselinePath:string|undefined,enableTaskScope=false,start=2;
@@ -554,6 +569,8 @@ try {
     console.error('SimContext: choose a new directory for this workspace snapshot. Existing destinations were not modified.');
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
+  } else if(args[0]==='--capture-workspace-handoff'||args[0]==='--check-workspace-handoff'){
+    console.error('SimContext: workspace handoff requires complete checked module inventories, valid scoped notes and matching reviewed artifacts. Existing outputs are never overwritten.');
   } else if(args[0]==='--inspect-workspace-freshness'){
     console.error('SimContext: freshness inspector requires one explicit canonical local root and matching inventory per module, and a new .html output.');
   } else if(args[0]==='--check-workspace-freshness'){

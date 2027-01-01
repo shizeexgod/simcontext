@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,generateWorkspaceFreshnessInspectorHtml,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -285,4 +285,78 @@ test('freshness inspector shows explicit partial coverage without falsely certif
   const partial=join(dir,'partial.json'),out=join(dir,'partial.html');writeFileSync(partial,encode(inventory));
   const result=spawnSync(process.execPath,[cli,'--inspect-workspace-freshness',bundleFile,out,'--allow-partial-coverage',args[0],args[1],partial,...args.slice(3)],{encoding:'utf8',timeout:15000});
   assert.equal(result.status,0,result.stderr);assert.equal(readFileSync(out,'utf8'),checked.html);
+}));
+
+
+const memoryNotes={workspaceNotesVersion:1,workspace:{id:'review-lab',example:true},notes:[
+  {id:'world-note',kind:'decision',title:'World integration',summary:'Reviewed world view and shared service prerequisite.',rootIds:['world/view']},
+  {id:'logic-note',kind:'handoff',title:'Logic scoped',summary:'Independent logic decision.',rootIds:['logic/shared']},
+  {id:'decoy-note',kind:'handoff',title:'Unrelated scope',summary:'Keep the independent world decoy.',rootIds:['world/decoy']},
+]};
+test('workspace memory binds qualified prerequisite closures and byte evidence; only scoped fresh notes return',()=>stage(async({dir,modules,bundle})=>{
+  const saved=await captureWorkspaceHandoff(bundle,modules,memoryNotes);
+  const world=saved.notes.find(n=>n.id==='world-note');
+  assert.deepEqual(world.references.map(r=>r.qualifiedId),['logic/api','logic/shared','world/bridge','world/shared','world/view']);
+  assert.deepEqual(saved,await captureWorkspaceHandoff(bundle,[...modules].reverse(),{...memoryNotes,notes:[...memoryNotes.notes].reverse()}));
+  assert.ok(!JSON.stringify(saved).includes(dir));assert.ok(!JSON.stringify(saved).includes('shared.txt'));
+  const fresh=await checkWorkspaceHandoff(bundle,modules,saved);
+  assert.equal(fresh.allFresh,true);assert.equal(fresh.checkedFiles,7);assert.equal(fresh.verifiedLive,false);
+  assert.deepEqual(fresh.freshNotes.map(n=>n.id),['decoy-note','logic-note','world-note']);
+  const original=readFileSync(join(modules[0].root,'shared.txt'));appendFileSync(join(modules[0].root,'shared.txt'),'drift');
+  await assert.rejects(()=>checkWorkspaceHandoff(bundle,modules,saved),WorkspaceFreshnessError);
+  const current=[{...modules[0],inventory:await captureSourceInventory(stages[0].snapshot,modules[0].root,selectionFor(stages[0].snapshot))},modules[1]];
+  const changed=await checkWorkspaceHandoff(bundle,current,saved);
+  assert.equal(changed.allFresh,false);
+  assert.deepEqual(changed.notes.map(n=>[n.id,n.status,n.changedResources]),[
+    ['decoy-note','fresh',[]],['logic-note','stale',['logic/shared']],['world-note','stale',['logic/shared']]]);
+  assert.deepEqual(changed.freshNotes.map(n=>n.id),['decoy-note']);
+  assert.ok(!JSON.stringify(changed).includes('Reviewed world view'));assert.ok(!JSON.stringify(changed).includes('Independent logic decision'));
+  writeFileSync(join(modules[0].root,'shared.txt'),original);
+  assert.equal((await checkWorkspaceHandoff(bundle,modules,saved)).allFresh,true);
+  appendFileSync(join(modules[1].root,'shared.txt'),'world change');
+  const w=[modules[0],{...modules[1],inventory:await captureSourceInventory(stages[1].snapshot,modules[1].root,selectionFor(stages[1].snapshot))}];
+  const distinct=await checkWorkspaceHandoff(bundle,w,saved);
+  assert.deepEqual(distinct.notes.map(n=>[n.id,n.status]),[['decoy-note','fresh'],['logic-note','fresh'],['world-note','stale']]);
+  assert.deepEqual(distinct.notes.at(-1).changedResources,['world/shared']);
+}));
+test('workspace memory notices qualified graph rewiring and missing reviewed roots while refusing tampered artifacts',()=>stage(async({modules,bundle,workspace})=>{
+  const saved=await captureWorkspaceHandoff(bundle,modules,memoryNotes);
+  const disconnected=Buffer.from(serializeWorkspaceBundle({...workspace,links:[]},stages));
+  const changed=await checkWorkspaceHandoff(disconnected,modules,saved);
+  assert.equal(changed.notes.at(-1).status,'stale');assert.equal(changed.notes.at(-1).scopeChanged,true);
+  assert.deepEqual(changed.notes.at(-1).changedResources,['world/bridge']);
+  assert.deepEqual(changed.freshNotes.map(n=>n.id),['decoy-note','logic-note']);
+  const modified=structuredClone(stages[1].snapshot.manifest);
+  modified.resources=modified.resources.filter(r=>r.id!=='decoy');modified.config.resources=modified.config.resources.filter(id=>id!=='decoy');
+  const next={moduleId:'world',snapshot:parseManifest(encode(modified))};
+  const chosen=[stages[0],next],revised=Buffer.from(serializeWorkspaceBundle(plan(chosen,[cross]),chosen));
+  const selected=[modules[0],{...modules[1],inventory:await captureSourceInventory(next.snapshot,modules[1].root,selectionFor(next.snapshot))}];
+  const missing=await checkWorkspaceHandoff(revised,selected,saved);
+  assert.deepEqual(missing.notes[0].missingResources,['world/decoy']);assert.equal(missing.notes[0].status,'missing');
+  assert.ok(!JSON.stringify(missing).includes('Keep the independent world decoy.'));
+  assert.deepEqual(missing.freshNotes.map(n=>n.id),['logic-note']);
+  const tampered=structuredClone(saved);tampered.notes[0].summary='tampered';
+  await assert.rejects(()=>checkWorkspaceHandoff(bundle,modules,tampered),/identity mismatch/);
+  await assert.rejects(()=>captureWorkspaceHandoff(bundle,modules,{...memoryNotes,notes:[memoryNotes.notes[0],memoryNotes.notes[0]]}),/Duplicate/);
+  await assert.rejects(()=>captureWorkspaceHandoff(bundle,modules,{...memoryNotes,notes:[{...memoryNotes.notes[0],rootIds:['world/absent']}]}),/missing or invalid/);
+  await assert.rejects(()=>captureWorkspaceHandoff(bundle,modules,{...memoryNotes,workspace:{id:'other',example:true}}),/same reviewed workspace/);
+  await assert.rejects(()=>captureWorkspaceHandoff(bundle,[modules[0]],memoryNotes),/one local root/);
+}));
+test('actual workspace handoff CLI is exclusive, byte-gated, and withholds stale prose after explicit inventory refresh',()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const input=join(dir,'notes.json'),out=join(dir,'handoff.json');writeFileSync(input,encode(memoryNotes));
+  const run=(...flags)=>spawnSync(process.execPath,[cli,...flags],{cwd:dir,encoding:'utf8',timeout:15000});
+  const capture=['--capture-workspace-handoff',bundleFile,input,out,...args];
+  const made=run(...capture);assert.equal(made.status,0,made.stderr);
+  assert.equal(JSON.parse(made.stdout).notes,3);const saved=readFileSync(out);
+  assert.deepEqual(JSON.parse(saved),await captureWorkspaceHandoff(bundle,modules,memoryNotes));
+  assert.equal(run(...capture).status,1);assert.deepEqual(readFileSync(out),saved);
+  const check=run('--check-workspace-handoff',bundleFile,out,...args);assert.equal(check.status,0,check.stderr);
+  appendFileSync(join(modules[0].root,'shared.txt'),'drift');
+  const refused=run('--check-workspace-handoff',bundleFile,out,...args);assert.equal(refused.status,1);assert.equal(refused.stdout,'');
+  const newOutput=join(dir,'new.json');assert.equal(run('--capture-workspace-handoff',bundleFile,input,newOutput,...args).status,1);assert.equal(existsSync(newOutput),false);
+  const newInventory=await captureSourceInventory(stages[0].snapshot,modules[0].root,selectionFor(stages[0].snapshot));
+  const file=join(dir,'logic-now.json');writeFileSync(file,encode(newInventory));
+  const stale=run('--check-workspace-handoff',bundleFile,out,args[0],args[1],file,...args.slice(3));
+  assert.equal(stale.status,2,stale.stderr);assert.deepEqual(JSON.parse(stale.stdout).freshNotes.map(n=>n.id),['decoy-note']);
+  assert.equal(stale.stdout.includes('Reviewed world view'),false);
 }));
