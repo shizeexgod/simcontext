@@ -48,7 +48,7 @@ export type { WorkspaceBundleDiff } from './project/workspace-diff.js';
 
 export { createWorkspaceRevisionBrief } from './project/revision-brief.js';
 
-export { createWorkspaceTaskBrief } from './project/task-brief.js';
+export { createWorkspaceTaskBrief, createGuardedWorkspaceTaskBrief } from './project/task-brief.js';
 export { evaluateWorkspaceTaskBrief } from './project/task-evaluation.js';
 export { exportWorkspaceObsidianVault } from './obsidian/workspace.js';
 export { captureUnityTextExport, UnityTextParserUnavailableError } from './adapters/unity/text-capture.js';

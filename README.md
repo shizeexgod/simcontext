@@ -4,7 +4,7 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It exposes a standard MCP interface intended for compatible clients, including Claude Code and Codex. No proprietary engine, no paid cloud, no LLM of its own.
 
-**Current development candidate: 0.16.0-preview.5.** Install the verified CI archive when available; this is not a claim of npm registry publication.
+**Current development candidate: 0.16.0-preview.6.** Install the verified CI archive when available; this is not a claim of npm registry publication.
 
 The current source provides:
 - Versioned **Project Context Manifests**, deterministic graphs, local adaptive context and reviewed known-answer quality gates.
@@ -140,7 +140,7 @@ MIT. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 
 ### Portable task handoffs
 
-Export a bounded task-specific Markdown/JSON note without an MCP session: see [workspace task briefs](docs/workspace-bundle.md#export-a-compact-handoff-without-an-mcp-session). The complete file is measured with UTF-8 bytes and cl100k_base, not provider billing.
+Export a bounded task-specific Markdown/JSON note without an MCP session: see [workspace task briefs](docs/workspace-bundle.md#export-a-compact-handoff-without-an-mcp-session). The complete file is measured with UTF-8 bytes and cl100k_base, not provider billing. Opt in to [guarded task handoff](docs/workspace-bundle.md#require-current-selected-bytes-before-portable-handoff) to require complete selected file bytes to match the reviewed module inventories before export.
 
 Export a [reviewed workspace vault and Canvas](docs/workspace-bundle.md#export-the-reviewed-workspace-to-obsidian) with module-qualified resource links and static declaration metadata. No live sync.
 

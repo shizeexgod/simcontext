@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.16.0-preview.6 — development candidate (not published to the npm registry)
+
+- Added opt-in guarded portable task handoff: checks complete explicitly selected byte inventories for every reviewed module before JSON/Markdown export, includes bounded evidence identities and coverage, and refuses stale or partial inputs. No live/atomic claim or agent-controlled file access.
 
 - Added explicit incremental static declaration refresh: rehash all reviewed current files, reuse only exact matching validated prior rows, parse changed selections and produce exactly the same index as full capture. Parser-free unchanged refresh and TS/JS, C# equivalence tested.
 

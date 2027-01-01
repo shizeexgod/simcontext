@@ -251,3 +251,28 @@ SDK: `createGuardedWorkspaceContext(bundleBytes, selections, options)`
 returns the validated static bundle and the freshness report. Reported blockers
 throw `WorkspaceFreshnessError` carrying the scoped report; invalid input errors
 remain input failures.
+
+
+### Require current selected bytes before portable handoff
+
+Append the explicit module/root/inventory triplets **last** to the existing
+task-brief command (one complete inventory for every selected module):
+
+```sh
+simcontext --export-workspace-task-brief harbor.bundle.json task-current.md core/events services/inventory --max-bytes 8192 --max-tokens 2048 --guarded-modules core /canonical/core core.inventory.json services /canonical/services services.inventory.json client /canonical/client client.inventory.json
+```
+
+The SDK equivalent is `await createGuardedWorkspaceTaskBrief(bundleBytes,
+selections, options)`. It uses the same complete coverage requirement as
+guarded workspace startup, without the partial-coverage opt-in. It refuses
+changed or missing selected files, mismatched module and navigation
+inventories, and invalid graphs before writing. The added `freshness`
+section records checked-file and resource counts and each module's reviewed
+inventory ID, within the same whole-file budgets; if mandatory metadata
+does not fit, no file is written. Normal unguarded brief output is unchanged.
+No local root paths or source bodies are copied.
+
+The evidence describes the selected byte check at export, **not** live
+state, an atomic snapshot, current engine semantics or a signature.
+Re-export after edits; review before sharing. No MCP launch or model call
+is needed.
