@@ -40,6 +40,7 @@ views. This does not establish native Godot on Windows/macOS.
   These are protocol tests, not interaction with Claude Code, Codex or
   other model-backed hosts.
 - Portable task brief source and installed package tests enforce actual whole-file byte/token limits, exact counts and identities, static C# selection, invalid graph/budget rejection and non-overwrite.
+- Four pinned Pong/Harbor task-brief cases exercise required graph/declaration metadata and negative span/budget regressions in the source and parser-free installed package.
 - Local known-answer evaluation reports measured projection bytes and
   `cl100k_base` tokens, not actual host usage, model answer quality,
   independent adoption, financial savings or live game performance.

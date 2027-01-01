@@ -1,0 +1,60 @@
+{
+  "evaluationVersion": 1,
+  "suiteId": "pong-reviewed-task-briefs",
+  "bundleId": "sha256:e5a515e803a6fe294e97ce17da09325e86432644e6c9cd2f5d89ea03e5992afe",
+  "cases": [
+    {
+      "id": "ball-reset",
+      "rootIds": ["game/ball", "game/pong"],
+      "maxBytes": 4096,
+      "maxTokens": 1000,
+      "declaration": {"category": "all", "query": "Ball.ResetBall"},
+      "expected": {
+        "relatedTotal": 2,
+        "related": ["core/core", "game/paddle"],
+        "excludedRelated": ["game/lobby"],
+        "declarationMatches": 1,
+        "declarations": [{"qualifiedResourceId":"game/ball","name":"ResetBall","startLine":90,"endLine":96}]
+      }
+    },
+    {
+      "id": "paddle-prerequisite",
+      "rootIds": ["game/pong"],
+      "maxBytes": 4096,
+      "maxTokens": 1000,
+      "declaration": {"category":"prerequisites","query":"Paddle._Ready"},
+      "expected": {
+        "relatedTotal": 2,
+        "related": ["game/paddle"],
+        "excludedRelated": ["game/ball","game/lobby"],
+        "declarationMatches": 1,
+        "declarations":[{"qualifiedResourceId":"game/paddle","name":"_Ready","startLine":14,"endLine":17}]
+      }
+    },
+    {
+      "id": "shared-entrypoints",
+      "rootIds": ["game/ball","game/pong"],
+      "maxBytes": 4096,
+      "maxTokens": 1000,
+      "declaration":{"category":"all","query":"_Ready"},
+      "expected":{
+        "relatedTotal":2,
+        "related":["game/paddle","core/core"],
+        "declarationMatches":3,
+        "declarations":[
+          {"qualifiedResourceId":"game/ball","name":"_Ready","startLine":14,"endLine":17},
+          {"qualifiedResourceId":"game/paddle","name":"_Ready","startLine":14,"endLine":17},
+          {"qualifiedResourceId":"game/pong","name":"_Ready","startLine":19,"endLine":41}
+        ],
+        "excludedDeclarations":[{"qualifiedResourceId":"game/lobby","name":"_Ready","startLine":17,"endLine":33}]
+      }
+    },
+    {
+      "id":"graph-only",
+      "rootIds":["game/paddle"],
+      "maxBytes":4096,
+      "maxTokens":1000,
+      "expected":{"relatedTotal":1,"related":["game/pong"],"excludedRelated":["game/lobby","core/core"]}
+    }
+  ]
+}
