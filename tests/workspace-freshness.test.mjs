@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {Script} from 'node:vm';
+import {createHash} from 'node:crypto';
 import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,realpathSync,appendFileSync,existsSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -7,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,generateWorkspaceFreshnessInspectorHtml,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -210,4 +212,77 @@ test('guarded portable task handoff binds reviewed byte coverage, respects budge
   const refused=run(absent,'--guarded-modules',...args);assert.equal(refused.status,1);assert.equal(refused.stdout,'');
   assert.match(refused.stderr,/freshness gate failed/);assert.equal(existsSync(absent),false);
   assert.equal(readFileSync(output,'utf8'),brief.text);
+}));
+
+// Execute the new panel's event handlers against a minimal DOM contract.
+// This checks state and navigation callbacks without asserting visual rendering.
+function runFreshPanel(html){
+  const model=JSON.parse(html.match(/<script type="application\/json" id="workspace-data">([\s\S]*?)<\/script>/)[1]);
+  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const start=script.indexOf('const fresh=model.freshness;');assert.ok(start>0);
+  const el=(tag,text,cls)=>({tag,textContent:text??'',className:cls??'',children:[],hidden:true,events:{},
+    append(...rows){this.children.push(...rows)},addEventListener(event,fn){this.events[event]=fn;},
+    classList:{add(value){assert.ok(value);}}});
+  const nodes=new Map(),selected=[];
+  const $=id=>{if(!nodes.has(id))nodes.set(id,el('div'));return nodes.get(id);};$('fresh-category').value='files';
+  new Script(script.slice(start)).runInNewContext({model,el,$,set:(id,text)=>{$(id).textContent=String(text)},replace:(node,...rows)=>{node.children=rows;},choose:(id,focus)=>selected.push([id,focus])});
+  return {$,selected,category(value){$('fresh-category').value=value;$('fresh-category').events.change();}};
+}
+
+test('offline freshness inspector preserves the exact check report and qualified impact, with safe static rendering',()=>stage(async({dir,modules,bundle,bundleFile,args,workspace})=>{
+  const unpack=html=>JSON.parse(html.match(/<script type="application\/json" id="workspace-data">([\s\S]*?)<\/script>/)[1]);
+  const verify=({html,report})=>{
+    assert.deepEqual(unpack(html).freshness,report);
+    assert.ok(html.includes('id="freshness-panel"')&&html.includes("connect-src 'none'"));
+    assert.equal(html.includes(dir),false);
+    const script=html.match(/<script>([\s\S]*?)<\/script>/)[1],styles=html.match(/<style>([\s\S]*?)<\/style>/)[1];
+    new Script(script); // syntax check, not a browser rendering claim
+    for(const content of [script,styles])assert.ok(html.includes('sha256-'+createHash('sha256').update(content).digest('base64')));
+    assert.ok(Buffer.byteLength(html)<512*1024);
+  };
+  const intact=await generateWorkspaceFreshnessInspectorHtml(bundle,modules);
+  verify(intact);assert.equal(intact.report.ready,true);
+  assert.deepEqual(intact.report,await checkWorkspaceFreshness(bundle,modules));
+  assert.deepEqual(await generateWorkspaceFreshnessInspectorHtml(bundle,[...modules].reverse()),intact);
+  const normal=generateWorkspaceInspectorHtml(workspace,stages);
+  assert.equal(Object.hasOwn(unpack(normal),'freshness'),false);assert.equal(normal.includes('id="freshness-panel"'),false);
+  const run=(out,...flags)=>spawnSync(process.execPath,[cli,'--inspect-workspace-freshness',bundleFile,out,...flags],{cwd:dir,encoding:'utf8',timeout:15000});
+  const out=join(dir,'fresh.html'),blocked=join(dir,'blocked.html'),bad=join(dir,'bad.html');
+  assert.equal(run(out,...args).status,0);assert.equal(readFileSync(out,'utf8'),intact.html);
+  appendFileSync(join(modules[0].root,'shared.txt'),'changed');
+  rmSync(join(modules[1].root,'decoy.txt'));
+  const changed=await generateWorkspaceFreshnessInspectorHtml(bundle,modules);verify(changed);
+  assert.equal(changed.report.ready,false);
+  assert.deepEqual(changed.report.changedResourceIds,['logic/shared','world/decoy']);
+  assert.deepEqual(changed.report.impact.directlyAffected,['logic/api']);
+  assert.deepEqual(changed.report.impact.transitivelyAffected,['world/bridge','world/view']);
+  const panel=runFreshPanel(changed.html);
+  assert.equal(panel.$('fresh-state').textContent,'Refresh required');
+  assert.equal(panel.$('fresh-list').children.length,2);
+  panel.$('fresh-list').children[0].events.click();assert.deepEqual(panel.selected,[['logic/shared',true]]);
+  panel.category('direct');assert.equal(panel.$('fresh-list').children[0].children[1].textContent,'logic/api');
+  panel.category('transitive');assert.equal(panel.$('fresh-list').children[1].children[1].textContent,'world/view');
+  panel.category('unmapped');assert.match(panel.$('fresh-list').children[0].textContent,/No rows/);
+  assert.equal(run(blocked,...args).status,2);assert.equal(readFileSync(blocked,'utf8'),changed.html);
+  assert.equal(run(out,...args).status,1);assert.equal(readFileSync(out,'utf8'),intact.html);
+  assert.equal(run(bad,...args.slice(0,3)).status,1);assert.equal(existsSync(bad),false);
+  const invalid={...workspace,links:[...workspace.links,{...workspace.links[0]}]};
+  const invalidResult=await generateWorkspaceFreshnessInspectorHtml(Buffer.from(serializeWorkspaceBundle(invalid,stages)),modules);
+  assert.equal(invalidResult.report.graphValid,false);assert.equal(invalidResult.report.impact,null);verify(invalidResult);
+}));
+
+test('freshness inspector shows explicit partial coverage without falsely certifying all selected resources',()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const fileSelection=selectionFor(stages[0].snapshot);fileSelection.files=fileSelection.files.slice(0,2);
+  const inventory=await captureSourceInventory(stages[0].snapshot,modules[0].root,fileSelection);
+  const chosen=[{...modules[0],inventory},modules[1]];
+  const checked=await generateWorkspaceFreshnessInspectorHtml(bundle,chosen,{allowPartialCoverage:true});
+  assert.equal(checked.report.ready,true);assert.deepEqual(checked.report.coverage.unmappedQualifiedIds,['logic/decoy']);
+  assert.ok(checked.html.includes('Partial coverage was explicitly allowed.'));
+  const panel=runFreshPanel(checked.html);assert.equal(panel.$('fresh-state').textContent,'Partial selection matches');
+  panel.category('unmapped');assert.equal(panel.$('fresh-list').children[0].children[1].textContent,'logic/decoy');
+  panel.$('fresh-list').children[0].events.click();assert.deepEqual(panel.selected,[['logic/decoy',true]]);
+  assert.equal((await generateWorkspaceFreshnessInspectorHtml(bundle,chosen)).report.ready,false);
+  const partial=join(dir,'partial.json'),out=join(dir,'partial.html');writeFileSync(partial,encode(inventory));
+  const result=spawnSync(process.execPath,[cli,'--inspect-workspace-freshness',bundleFile,out,'--allow-partial-coverage',args[0],args[1],partial,...args.slice(3)],{encoding:'utf8',timeout:15000});
+  assert.equal(result.status,0,result.stderr);assert.equal(readFileSync(out,'utf8'),checked.html);
 }));

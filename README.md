@@ -159,3 +159,5 @@ Optional [Editor-only C# bridge candidate](examples/unity-editor/README.md) prov
 [Prepare identical task prompts, verify exact artifact identities, and score operator-supplied observations](docs/host-evaluation.md). Includes independent Godot C# navigation and source-verification tasks. Reports correct answers separately from availability/use of SimContext and whole-session counters; actual host experiments are pending. No model invocation or payment.
 
 [Guarded manifest startup and one-step native Godot preparation](docs/guarded-manifest.md) bind an explicitly reviewed dependency snapshot to selected local file fingerprints; stale bytes refuse a new session. An already running session remains static.
+
+[Offline Studio freshness inspector](docs/workspace-inspector.md#inspect-selected-file-freshness-before-handing-off-a-task) shows explicit byte-check coverage, blockers and the prior graph review queue without an MCP session.
