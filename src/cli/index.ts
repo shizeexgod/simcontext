@@ -5,7 +5,7 @@ import { createServer } from '../mcp/server.js';
 import { DemoAdapter } from '../adapters/demo.js';
 import { SnapshotAdapter } from '../adapters/snapshot.js';
 import { loadManifest, readExplicitJson } from '../project/manifest.js';
-import { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError } from '../source/navigation.js';
+import { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError, CSharpParserUnavailableError } from '../source/navigation.js';
 import { captureSourceInventory, checkSourceInventory, parseSourceInventoryJson } from '../source/inventory.js';
 import { captureHandoff, checkHandoff, parseHandoffJson } from '../handoff/reviewed.js';
 import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from '../context/evaluation.js';
@@ -282,10 +282,10 @@ try {
     console.error('SimContext: cannot create reviewed workspace inspector. Select matching explicit plan/module snapshots and a new writable .html filename; existing output is never overwritten.');
   } else if(args[0]==='--check-workspace'||args[0]==='--workspace-impact'||args[0]==='--workspace'||args[0]==='--workspace-host-config'){
     console.error('SimContext: invalid reviewed workspace inputs. Select complete explicit pinned module/manifest pairs with matching project, snapshot and example status; select matching complete inventory/index pairs for distinct reviewed modules and a present qualified module/resource ID for impact.');
-  } else if(error instanceof SourceParserUnavailableError) {
+  } else if(error instanceof SourceParserUnavailableError||error instanceof CSharpParserUnavailableError) {
     console.error('SimContext: '+error.message);
   } else if(args[0]==='--index-source'||args[0]==='--search-source'){
-    console.error('SimContext: invalid reviewed source navigation inputs. Use complete matching selected TS/JS source inventory and bounded index; refresh after edits.');
+    console.error('SimContext: invalid reviewed source navigation inputs. Use complete matching selected homogeneous C# or TS/JS source inventory and bounded index; refresh after edits.');
   } else if (args[0] === '--capture-source' || args[0] === '--check-source') {
     console.error('SimContext: cannot validate reviewed source inventory inputs. Select a same-project manifest, canonical root and bounded regular-file list; checking requires a complete valid baseline.');
   } else if (args[0] === '--evaluate-context' || args[0] === '--compare-context') {

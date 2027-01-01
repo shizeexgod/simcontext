@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional actual C# syntax declaration indexing with separate v2 reviewed index provenance and pinned Microsoft Tree-sitter WASM grammar; exact TS/JS v1 artifacts preserved. Static C# search, workspace federation and task-context navigation work without the optional parser. No Unity Editor execution.
+
 - Added optional task-scoped declaration search over the complete reviewed root/prerequisite/dependent sets (not a sampled impact list), globally ranked bounded matches, explicit index coverage and per-row task role.
 
 - Added optional offline Studio task scope panel for explicitly selected roots, exact shared dependency/impact counts, reviewed index coverage, and keyboard-navigable related rows. Can combine with revision comparison.

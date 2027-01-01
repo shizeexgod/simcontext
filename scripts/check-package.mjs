@@ -20,7 +20,7 @@ const temp = mkdtempSync(join(tmpdir(), 'simcontext-pack-'));
 const required = [
   'package.json', 'README.md', 'LICENSE', 'CHANGELOG.md',
   'schemas/project-manifest.v1.json',
-  'examples/harbor-project.json', 'examples/harbor-handoff-notes.json', 'examples/context-evaluation/godot-native-context.json', 'examples/context-evaluation/godot-cases.json', 'examples/context-evaluation/unity-cases.json', 'docs/context-evaluation.md', 'dist/context/evaluation.js', 'dist/context/evaluation.d.ts', 'dist/handoff/reviewed.js', 'dist/handoff/reviewed.d.ts', 'dist/handoff/projection.js', 'dist/handoff/projection.d.ts', 'docs/handoff.md', 'examples/unity-reviewed/reviewed-export.json', 'examples/unity-reviewed/Assets/Scenes/Arena.unity', 'examples/unity-reviewed/Assets/Scenes/Arena.unity.meta', 'examples/unity-reviewed/Assets/Scenes/Training.unity', 'examples/unity-reviewed/Assets/Scenes/Training.unity.meta', 'examples/unity-reviewed/source-files.json', 'examples/unity-reviewed/source-handoff-notes.json', 'dist/source/inventory.js', 'dist/source/inventory.d.ts', 'dist/source/navigation.js', 'dist/source/navigation.d.ts', 'docs/source-navigation.md', 'examples/source-navigation/source-files.json', 'examples/source-navigation/src/inventory.ts', 'examples/source-navigation/src/jobs.js', 'docs/source-inventory.md', 'dist/adapters/unity/reviewed-export.js',
+  'examples/harbor-project.json', 'examples/harbor-handoff-notes.json', 'examples/context-evaluation/godot-native-context.json', 'examples/context-evaluation/godot-cases.json', 'examples/context-evaluation/unity-cases.json', 'docs/context-evaluation.md', 'dist/context/evaluation.js', 'dist/context/evaluation.d.ts', 'dist/handoff/reviewed.js', 'dist/handoff/reviewed.d.ts', 'dist/handoff/projection.js', 'dist/handoff/projection.d.ts', 'docs/handoff.md', 'examples/unity-reviewed/reviewed-export.json', 'examples/unity-reviewed/Assets/Scenes/Arena.unity', 'examples/unity-reviewed/Assets/Scenes/Arena.unity.meta', 'examples/unity-reviewed/Assets/Scenes/Training.unity', 'examples/unity-reviewed/Assets/Scenes/Training.unity.meta', 'examples/unity-reviewed/source-files.json', 'examples/unity-reviewed/source-handoff-notes.json', 'dist/source/inventory.js', 'dist/source/inventory.d.ts', 'dist/source/navigation.js', 'dist/source/navigation.d.ts','dist/source/csharp-navigation.js','dist/source/csharp-navigation.d.ts','examples/unity-reviewed/Assets/Scripts/Movement.cs','examples/unity-reviewed/Assets/Scripts/ArenaSpawner.cs', 'docs/source-navigation.md', 'examples/source-navigation/source-files.json', 'examples/source-navigation/src/inventory.ts', 'examples/source-navigation/src/jobs.js', 'docs/source-inventory.md', 'dist/adapters/unity/reviewed-export.js',
   'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd', 'examples/godot-native/export_reviewed_context.gd','examples/godot-native/reviewed-selection.json','examples/godot-native/bomber-review-selection.json','examples/context-evaluation/bomber-context.json','examples/context-evaluation/bomber-cases.json','examples/context-evaluation/bomber-provenance.json','docs/godot-bomber-review.md','dist/adapters/godot/native.js','dist/adapters/godot/native.d.ts',
   'examples/godot-native/Arena.tscn', 'examples/godot-native/SpawnRules.tres',
   'examples/godot-native/Decor.tres', 'examples/godot-native/README.md',
@@ -151,6 +151,7 @@ try {
   writeFileSync(join(installed,'workspace-inspector-navigation.test.mjs'),inspectorNavSmoke);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit',tarball,'@modelcontextprotocol/client@2.6.0'],installed);
   assert.ok(!existsSync(join(installed,'node_modules','typescript')), 'Optional parser was unexpectedly installed.');
+  assert.ok(!existsSync(join(installed,'node_modules','@vscode','tree-sitter-wasm')), 'Optional C# parser was unexpectedly installed.');
   // Verify the actionable missing-parser error on a valid captured inventory, not invalid placeholder input.
   const {realpathSync}=await import('node:fs');
   const installedCli=join(installed,'node_modules','simcontext','dist','cli','index.js');
@@ -189,6 +190,39 @@ test('installed MCP navigation does not need the optional parser',async()=>{
     assert.equal(data.matches[0].startLine,19);
     assert.equal(data.matches[0].endLine,24);
     assert.equal(data.exactTokens,countTokens(JSON.stringify(data.matches)));
+  }finally{await client.close();}
+});
+`);
+  // A real C# syntax index captured by the source checkout; the installed
+  // consumer must search it via CLI and official MCP without the WASM peer.
+  const unityRoot=realpathSync.native(join(installed,'node_modules','simcontext','examples','unity-reviewed'));
+  const csManifest=join(installed,'csharp-manifest.json'),csInventory=join(installed,'csharp-inventory.json'),csIndex=join(installed,'csharp-index.json');
+  const importUnity=spawnSync(process.execPath,[installedCli,'--import-unity',join(unityRoot,'reviewed-export.json')],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(importUnity.status,0,importUnity.stderr);writeFileSync(csManifest,importUnity.stdout);
+  const csCaptured=spawnSync(process.execPath,[installedCli,'--capture-source',csManifest,unityRoot,join(unityRoot,'source-files.json')],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(csCaptured.status,0,csCaptured.stderr);writeFileSync(csInventory,csCaptured.stdout);
+  const noCsParser=spawnSync(process.execPath,[installedCli,'--index-source',csManifest,unityRoot,csInventory],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(noCsParser.status,1);assert.equal(noCsParser.stdout,'');assert.match(noCsParser.stderr,/requires optional @vscode\/tree-sitter-wasm 0\.3\.1/);
+  const csIndexed=spawnSync(process.execPath,[join(root,'dist','cli','index.js'),'--index-source',csManifest,unityRoot,csInventory],{cwd:installed,encoding:'utf8',timeout:15000});
+  assert.equal(csIndexed.status,0,csIndexed.stderr);writeFileSync(csIndex,csIndexed.stdout);
+  const csSearch=spawnSync(process.execPath,[installedCli,'--search-source',csManifest,csInventory,csIndex,'Movement.ReadWalkSpeed'],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(csSearch.status,0,csSearch.stderr);assert.equal(JSON.parse(csSearch.stdout).matches[0].language,'csharp');assert.equal(JSON.parse(csSearch.stdout).matches[0].startLine,7);
+  writeFileSync(join(installed,'parser-free-csharp-navigation.test.mjs'),`
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import {Outputs,countTokens} from 'simcontext';
+test('installed C# navigation searches v2 artifacts without optional parser',async()=>{
+  const client=new Client({name:'parser-free-csharp',version:'1.0.0'});
+  try{
+    await client.connect(new StdioClientTransport({command:process.execPath,args:${JSON.stringify([installedCli,'--manifest',csManifest,'--source-navigation',csInventory,csIndex])}}));
+    const r=await client.callTool({name:'search_source_declarations',arguments:{query:'Movement.ReadWalkSpeed'}});
+    assert.equal(r.isError??false,false);
+    const data=Outputs.search_source_declarations.parse(r.structuredContent).data;
+    assert.equal(data.parserVersion,'csharp-wasm-0.3.1');
+    assert.deepEqual(data.matches.map(m=>[m.language,m.startLine,m.endLine]),[['csharp',7,10]]);
+    assert.equal(data.verifiedLive,false);assert.equal(data.exactTokens,countTokens(JSON.stringify(data.matches)));
   }finally{await client.close();}
 });
 `);
@@ -236,7 +270,7 @@ test('installed workspace MCP declaration federation needs no optional parser',a
   assert.deepEqual(inspectorData.sourceNavigation.bindings.map(b=>b.moduleId),['client','services']);
   assert.deepEqual(inspectorData.sourceNavigation.files.flatMap(f=>f.symbols.filter(s=>s.name==='reserveItem').map(s=>[f.moduleId,s.startLine,s.endLine])),[['client',6,8],['services',4,8]]);
   console.log('Verified parser-free installed Workspace Inspector with reviewed module declaration metadata.');
-  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs','unity-reviewed.test.mjs','reviewed-handoff.test.mjs','mcp-handoff.test.mjs','context-evaluation.test.mjs','context-comparison.test.mjs','source-inventory.test.mjs','source-handoff.test.mjs','parser-free-navigation.test.mjs','workspace-map.test.mjs','mcp-workspace.test.mjs','parser-free-workspace-navigation.test.mjs','workspace-inspector.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  execFileSync(process.execPath,['--test','smoke.test.mjs','manifest.test.mjs','snapshot-diff.test.mjs','host-config.test.mjs','unity-reviewed.test.mjs','reviewed-handoff.test.mjs','mcp-handoff.test.mjs','context-evaluation.test.mjs','context-comparison.test.mjs','source-inventory.test.mjs','source-handoff.test.mjs','parser-free-navigation.test.mjs','parser-free-csharp-navigation.test.mjs','workspace-map.test.mjs','mcp-workspace.test.mjs','parser-free-workspace-navigation.test.mjs','workspace-inspector.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   console.log('Optional parser absent: normal SDK/MCP suite passed; index command returned actionable refusal.');
   // One portable bundle suffices for the installed consumer with no parser or input pair paths.
   const portable=join(installed,'workspace-bundle.json'),portableHtml=join(installed,'bundle-inspector.html');
@@ -330,8 +364,15 @@ test('installed optional revision brief finds actual source-only change without 
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
   writeFileSync(join(installed,'workspace-revision-brief.test.mjs'),revisionTest);
-  runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3'],installed);
-  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs','workspace-revision-brief.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  const csharpTests=readFileSync(join(root,'tests','csharp-navigation.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/unity-reviewed/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-reviewed/',import.meta.url)")
+    .replace("new URL('../examples/source-navigation/',import.meta.url)","new URL('./node_modules/simcontext/examples/source-navigation/',import.meta.url)")
+    .replace("new URL('../examples/harbor-project.json',import.meta.url)","new URL('./node_modules/simcontext/examples/harbor-project.json',import.meta.url)");
+  writeFileSync(join(installed,'csharp-navigation.test.mjs'),csharpTests);
+  runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3','@vscode/tree-sitter-wasm@0.3.1'],installed);
+  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs','workspace-revision-brief.test.mjs','csharp-navigation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:90000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   // Native execution is optional; exercise the installed worker from an empty
   // consumer where a trusted local Godot binary is actually available.
   if(probeGodot())runInstalledNativeTests(root,installed);

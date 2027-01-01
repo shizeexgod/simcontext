@@ -61,10 +61,10 @@ const TaskScopeRow=z.strictObject({
   directPrerequisite:z.boolean(),directDependent:z.boolean(),indexed:z.boolean(),
 });
 const IndexBinding=z.strictObject({moduleId:ResourceId,projectId:ResourceId,snapshotId:hashId,inventoryId:hashId,indexId:hashId,
-  parserVersion:z.literal('5.9.3'),fileCount:z.number().int().min(1).max(64),resourceCount:z.number().int().min(1).max(32),
+  parserVersion:z.enum(['5.9.3','csharp-wasm-0.3.1']),fileCount:z.number().int().min(1).max(64),resourceCount:z.number().int().min(1).max(32),
   declarationCount:z.number().int().min(0).max(256)});
 const declarationFields={moduleId:ResourceId,qualifiedResourceId:QualifiedWorkspaceId,fileId:ResourceId,resourceId:ResourceId,
-  path:ReviewedRelativePath,language:z.enum(['typescript','javascript']),...SourceDeclarationSymbol.shape};
+  path:ReviewedRelativePath,language:z.enum(['typescript','javascript','csharp']),...SourceDeclarationSymbol.shape};
 const DeclarationRow=z.strictObject(declarationFields).refine(s=>s.endLine>=s.startLine,'Invalid declaration span.');
 const TaskDeclarationRow=z.strictObject({...declarationFields,relation:z.enum(['root','prerequisite','dependent','both'])})
   .refine(s=>s.endLine>=s.startLine,'Invalid declaration span.');

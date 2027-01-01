@@ -5,19 +5,28 @@ import { ResourceId, SourceDeclarationSymbol, SourceDeclarationQuery } from '../
 import { MAX_MANIFEST_BYTES, type Snapshot } from '../project/manifest.js';
 import { countTokens } from '../context/tokens.js';
 import { inspectReviewedInventory, inventoryForSnapshot, type SourceInventory } from './inventory.js';
+import {createCSharpParser,readCSharpDeclarations,CSHARP_PARSER_VERSION,CSharpParserUnavailableError} from './csharp-navigation.js';
+export {CSharpParserUnavailableError} from './csharp-navigation.js';
 
 const PARSER_VERSION='5.9.3';
 const MAX_SYMBOLS=256, MAX_FILE_SYMBOLS=64, MAX_RESULTS=20, MAX_RESULT_BYTES=8192;
 const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
-const File=z.strictObject({
-  id:ResourceId,resourceId:ResourceId,language:z.enum(['typescript','javascript']),
-  digest:hashId,bytes:z.number().int().min(0).max(1024*1024),symbols:z.array(SourceDeclarationSymbol).max(MAX_FILE_SYMBOLS),
-});
-const Body=z.strictObject({
+const fileFields={id:ResourceId,resourceId:ResourceId,digest:hashId,bytes:z.number().int().min(0).max(1024*1024),symbols:z.array(SourceDeclarationSymbol).max(MAX_FILE_SYMBOLS)};
+const FileV1=z.strictObject({id:fileFields.id,resourceId:fileFields.resourceId,language:z.enum(['typescript','javascript']),
+  digest:fileFields.digest,bytes:fileFields.bytes,symbols:fileFields.symbols});
+const FileV2=z.strictObject({id:fileFields.id,resourceId:fileFields.resourceId,language:z.literal('csharp'),
+  digest:fileFields.digest,bytes:fileFields.bytes,symbols:fileFields.symbols});
+const File=z.discriminatedUnion('language',[FileV1,FileV2]);
+const BodyV1=z.strictObject({
   indexVersion:z.literal(1),project:z.strictObject({id:ResourceId,example:z.boolean()}),
-  snapshotId:hashId,inventoryId:hashId,parserVersion:z.literal(PARSER_VERSION),files:z.array(File).min(1).max(64),
+  snapshotId:hashId,inventoryId:hashId,parserVersion:z.literal(PARSER_VERSION),files:z.array(FileV1).min(1).max(64),
 });
-const Index=Body.extend({indexId:hashId});
+const BodyV2=z.strictObject({
+  indexVersion:z.literal(2),project:z.strictObject({id:ResourceId,example:z.boolean()}),
+  snapshotId:hashId,inventoryId:hashId,parserVersion:z.literal(CSHARP_PARSER_VERSION),files:z.array(FileV2).min(1).max(64),
+});
+const Body=z.discriminatedUnion('indexVersion',[BodyV1,BodyV2]);
+const Index=z.discriminatedUnion('indexVersion',[BodyV1.extend({indexId:hashId}),BodyV2.extend({indexId:hashId})]);
 export type SourceNavigationIndex=z.output<typeof Index>;
 type IndexedFile=z.output<typeof File>;
 type SymbolEntry=z.output<typeof SourceDeclarationSymbol>;
@@ -29,7 +38,7 @@ function syntaxKind(path:string):'TS'|'TSX'|'JS'|'JSX'{
   if(/\.jsx$/.test(path))return 'JSX';if(/\.(js|mjs|cjs)$/.test(path))return 'JS';
   throw new Error('Unsupported reviewed source extension.');
 }
-function language(path:string):'typescript'|'javascript'{return syntaxKind(path).startsWith('TS')?'typescript':'javascript';}
+function language(path:string):'typescript'|'javascript'|'csharp'{return path.endsWith('.cs')?'csharp':syntaxKind(path).startsWith('TS')?'typescript':'javascript';}
 export class SourceParserUnavailableError extends Error {
   constructor(){super('Source indexing requires optional TypeScript 5.9.3. Install it explicitly alongside SimContext.');}
 }
@@ -80,7 +89,7 @@ function declarations(ts:Parser,path:string,content:Buffer,remaining:number):Sym
 function assertSize(files:readonly IndexedFile[]){
   if(files.reduce((n,f)=>n+f.symbols.length,0)>MAX_SYMBOLS)throw new Error('Selected declaration limit exceeded.');
 }
-function bodyIdentity(body:z.output<typeof Body>):string{return digest({...body,files:sorted(body.files)});}
+function bodyIdentity(body:z.output<typeof Body>):string{return digest({...body,files:sorted<IndexedFile>(body.files)});}
 export function parseSourceNavigationJson(bytes:Uint8Array):unknown{
   if(!bytes.length||bytes.length>MAX_MANIFEST_BYTES)throw new Error('Source navigation artifact must be bounded JSON.');
   try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{throw new Error('Invalid source navigation JSON.');}
@@ -89,20 +98,28 @@ export function parseSourceNavigationJson(bytes:Uint8Array):unknown{
 export async function captureSourceNavigation(snapshot:Snapshot,root:string,inventory:unknown):Promise<SourceNavigationIndex>{
   try{
     const expected=inventoryForSnapshot(snapshot,inventory);
-    for(const f of expected.files)syntaxKind(f.path);
-    const ts=await parser(), files:IndexedFile[]=[];
-    let remaining=MAX_SYMBOLS;
-    const actual=await inspectReviewedInventory(snapshot,root,expected,(choice,content)=>{
-      const symbols=declarations(ts,choice.path,content,remaining);remaining-=symbols.length;
-      const reviewed=expected.files.find(f=>f.id===choice.id)!;
-      files.push(File.parse({id:choice.id,resourceId:choice.resourceId,language:language(choice.path),digest:reviewed.digest,bytes:reviewed.bytes,symbols}));
-    });
-    const body=Body.parse({indexVersion:1,project:actual.project,snapshotId:actual.snapshotId,inventoryId:actual.inventoryId,parserVersion:PARSER_VERSION,files:sorted(files)});
-    assertSize(body.files);
-    const index={...body,indexId:bodyIdentity(body)};
-    if(Buffer.byteLength(JSON.stringify(index,null,2),'utf8')>MAX_MANIFEST_BYTES)throw new Error('Index byte limit exceeded.');
-    return index;
-  }catch(error){if(error instanceof SourceParserUnavailableError)throw error;throw new Error('Cannot index reviewed source: use a matching complete TS/JS inventory, stable canonical files, valid UTF-8 syntax and declaration limits.');}
+    const isCSharp=expected.files.every(f=>language(f.path)==='csharp');
+    if(!isCSharp&&expected.files.some(f=>language(f.path)==='csharp'))throw new Error('Mixed C# and TS/JS inventories are not supported in one index.');
+    const ts=isCSharp?undefined:await parser(),cs=isCSharp?await createCSharpParser():undefined,files:IndexedFile[]=[];
+    let remaining=MAX_SYMBOLS;const captureDeadline=Date.now()+15000;
+    try{
+      const actual=await inspectReviewedInventory(snapshot,root,expected,(choice,content)=>{
+        const symbols=cs?readCSharpDeclarations(cs,content,remaining,captureDeadline):declarations(ts!,choice.path,content,remaining);remaining-=symbols.length;
+        const reviewed=expected.files.find(f=>f.id===choice.id)!;
+        files.push(File.parse({id:choice.id,resourceId:choice.resourceId,language:language(choice.path),digest:reviewed.digest,bytes:reviewed.bytes,symbols}));
+      });
+      const body=Body.parse({indexVersion:isCSharp?2:1,project:actual.project,snapshotId:actual.snapshotId,inventoryId:actual.inventoryId,
+        parserVersion:isCSharp?CSHARP_PARSER_VERSION:PARSER_VERSION,files:sorted(files)});
+      assertSize(body.files);
+      const index={...body,indexId:bodyIdentity(body)};
+      if(Buffer.byteLength(JSON.stringify(index,null,2),'utf8')>MAX_MANIFEST_BYTES)throw new Error('Index byte limit exceeded.');
+      return index;
+    }finally{cs?.delete();}
+  }catch(error){
+    if(error instanceof SourceParserUnavailableError||error instanceof CSharpParserUnavailableError)throw error;
+    throw new Error('Cannot index reviewed source: use a matching complete homogeneous C# or TS/JS inventory, stable canonical files, valid UTF-8 syntax and declaration limits.');
+  }
+
 }
 function validatedIndex(expected:SourceInventory,raw:unknown):SourceNavigationIndex{
   const index=Index.parse(raw);
@@ -116,7 +133,11 @@ function validatedIndex(expected:SourceInventory,raw:unknown):SourceNavigationIn
     const entry=expected.files.find(e=>e.id===f.id);
     if(!entry||entry.resourceId!==f.resourceId||entry.digest!==f.digest||entry.bytes!==f.bytes||language(entry.path)!==f.language||
       f.symbols.some(s=>s.endLine>f.bytes+1||s.startLine>f.bytes+1||
-        ((s.kind==='method'||s.kind==='constructor'||s.kind==='getter'||s.kind==='setter')?(s.container===null||s.exported):s.container!==null)))
+        (index.indexVersion===1?
+          (!['function','class','interface','type','enum','variable','method','constructor','getter','setter'].includes(s.kind)||
+          ((s.kind==='method'||s.kind==='constructor'||s.kind==='getter'||s.kind==='setter')?(s.container===null||s.exported):s.container!==null)):
+          (!['class','struct','record','interface','enum','delegate','method','constructor','property','field'].includes(s.kind)||
+          (['method','constructor','property','field'].includes(s.kind)&&s.container===null)))))
       throw new Error('Invalid source index file mapping or declaration.');
   }
   return index;

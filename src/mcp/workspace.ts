@@ -33,7 +33,7 @@ export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView
     inputSchema:WorkspaceInputs.analyze_workspace_impact,outputSchema:WorkspaceOutputs.analyze_workspace_impact,annotations,
   },args=>response('analyze_workspace_impact',()=>view.impact(args)));
   if(view.capabilities.includes('search_workspace_declarations'))server.registerTool('search_workspace_declarations',{
-    description:'Search named TypeScript/JavaScript declarations in the selected reviewed module indexes. Optional known module and qualified resource filters, global bounded ranked rows with reviewed relative paths and line spans; no body, semantic references, or live verification.',
+    description:'Search named TypeScript/JavaScript or C# declarations in the selected reviewed module indexes. Optional known module and qualified resource filters, global bounded ranked rows with reviewed relative paths and line spans; no body, semantic references, or live verification.',
     inputSchema:WorkspaceInputs.search_workspace_declarations,outputSchema:WorkspaceOutputs.search_workspace_declarations,annotations,
   },args=>response('search_workspace_declarations',()=>view.declarations(args)));
   if(revision)server.registerTool('get_workspace_revision_brief',{
