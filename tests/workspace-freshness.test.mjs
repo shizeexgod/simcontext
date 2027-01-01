@@ -5,7 +5,9 @@ import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness} from '../dist/index.js';
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -117,8 +119,60 @@ test('portable reviewed declaration artifacts must be a byte-matched subset of l
     assert.equal(report.ready,false);assert.equal(report.modules[0].navigationMatchesReviewedInventory,false);
     assert.deepEqual(report.modules[0].blockers,['navigation-inventory-mismatch']);
     assert.deepEqual(report.changedResourceIds,[]);
+    await assert.rejects(()=>createGuardedWorkspaceContext(bundle,base),WorkspaceFreshnessError);
     const matching=await checkWorkspaceFreshness(bundle,[{...base[0],inventory:oldInventory},base[1]]);
     assert.equal(matching.modules[0].navigationMatchesReviewedInventory,true);assert.equal(matching.ready,false);
     assert.ok(matching.modules[0].blockers.includes('reviewed-files-changed'));
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+
+test('guarded workspace host config and actual MCP launch check every explicit module; running session stays static',()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const guarded=await createGuardedWorkspaceContext(bundle,modules);
+  assert.equal(guarded.report.ready,true);assert.equal(guarded.bundle.verifiedLive,false);
+  assert.deepEqual(guarded.bundle.view.capabilities,WORKSPACE_TOOL_NAMES);
+  const run=(command,...flags)=>spawnSync(process.execPath,[cli,command,bundleFile,...flags],{cwd:dir,encoding:'utf8',timeout:15000});
+  const preview=run('--guarded-workspace-bundle-host-config','--baseline',bundleFile,'--task-scope',...args);
+  assert.equal(preview.status,0,preview.stderr);
+  const endpoint=JSON.parse(preview.stdout).mcpServers['simcontext-workspace-guarded'];
+  assert.deepEqual(endpoint,{command:process.execPath,args:[cli,'--guarded-workspace-bundle',bundleFile,'--baseline',bundleFile,'--task-scope',...args]});
+  const client=new Client({name:'guarded-workspace-test',version:'1.0.0'});
+  try{
+    await client.connect(new StdioClientTransport(endpoint));
+    const names=(await client.listTools()).tools.map(t=>t.name);
+    assert.ok(names.includes('get_workspace_revision_brief'));assert.ok(names.includes('get_workspace_task_scope'));
+    const summary=await client.callTool({name:'get_workspace_summary',arguments:{}});
+    assert.equal(WorkspaceOutputs.get_workspace_summary.parse(summary.structuredContent).selectedResources,7);
+    appendFileSync(join(modules[0].root,'shared.txt'),'changed');
+    const refused=run('--guarded-workspace-bundle',...args);
+    assert.equal(refused.status,1);assert.equal(refused.stdout,'');assert.match(refused.stderr,/freshness gate failed/);
+    const noPreview=run('--guarded-workspace-bundle-host-config',...args);
+    assert.equal(noPreview.status,1);assert.equal(noPreview.stdout,'');
+    await assert.rejects(()=>createGuardedWorkspaceContext(bundle,modules),error=>{
+      assert.ok(error instanceof WorkspaceFreshnessError);
+      assert.deepEqual(error.report.changedResourceIds,['logic/shared']);return true;
+    });
+    // Removing the source tree and bundle after successful startup does not
+    // give the running session a new file read or change its static graph.
+    rmSync(modules[0].root,{recursive:true});rmSync(bundleFile);
+    const still=await client.callTool({name:'get_workspace_summary',arguments:{}});
+    assert.deepEqual(WorkspaceOutputs.get_workspace_summary.parse(still.structuredContent),WorkspaceOutputs.get_workspace_summary.parse(summary.structuredContent));
+  }finally{await client.close();}
+}));
+test('guarded workspace launch rejects partial coverage without explicit opt-in, stale bytes even with opt-in, and malformed flags',()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const fileSelection=selectionFor(stages[0].snapshot);fileSelection.files=fileSelection.files.slice(0,2);
+  const inventory=await captureSourceInventory(stages[0].snapshot,modules[0].root,fileSelection);
+  const selected=[{...modules[0],inventory},modules[1]];
+  await assert.rejects(()=>createGuardedWorkspaceContext(bundle,selected),WorkspaceFreshnessError);
+  assert.equal((await createGuardedWorkspaceContext(bundle,selected,{allowPartialCoverage:true})).report.ready,true);
+  const partial=join(dir,'partial.json');writeFileSync(partial,encode(inventory));
+  const partialArgs=[args[0],args[1],partial,...args.slice(3)];
+  const preview=(...flags)=>spawnSync(process.execPath,[cli,'--guarded-workspace-bundle-host-config',bundleFile,...flags],{encoding:'utf8',timeout:15000});
+  assert.equal(preview(...partialArgs).status,1);
+  const allowed=preview('--allow-partial-coverage',...partialArgs);assert.equal(allowed.status,0,allowed.stderr);
+  assert.ok(JSON.parse(allowed.stdout).mcpServers['simcontext-workspace-guarded'].args.includes('--allow-partial-coverage'));
+  assert.equal(preview('--task-scope','--task-scope',...args).status,1);
+  assert.equal(preview('--baseline',...args).status,1);
+  appendFileSync(join(modules[0].root,'shared.txt'),'changed');
+  assert.equal(preview('--allow-partial-coverage',...partialArgs).status,1);
+}));

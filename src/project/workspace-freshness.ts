@@ -16,9 +16,8 @@ const MAX_FRESHNESS_REPORT_BYTES=512*1024;
 /** Explicit local preflight over each reviewed module. Never discovers files,
  * reads sources through an MCP session, or asserts a live/atomic workspace
  * snapshot. Impact derives solely from the prior reviewed qualified graph. */
-export async function checkWorkspaceFreshness(bundleBytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],
-  options:{allowPartialCoverage?:boolean}={}){
-  const bundle=parseWorkspaceBundle(bundleBytes);
+async function inspectWorkspaceFreshness(bundle:ReturnType<typeof parseWorkspaceBundle>,selections:readonly WorkspaceFreshnessSelection[],
+  options:{allowPartialCoverage?:boolean}){
   const workspace=createWorkspaceInspectorModel(bundle.plan,bundle.selections);
   if(selections.length!==bundle.selections.length||new Set(selections.map(s=>s.moduleId)).size!==selections.length)
     throw new Error('Select one local root and complete inventory for each reviewed module.');
@@ -86,4 +85,25 @@ export async function checkWorkspaceFreshness(bundleBytes:Uint8Array,selections:
     throw new Error('Reviewed workspace freshness report exceeds its bounded output limit.');
   return report;
 }
+export async function checkWorkspaceFreshness(bundleBytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],
+  options:{allowPartialCoverage?:boolean}={}){
+  return inspectWorkspaceFreshness(parseWorkspaceBundle(bundleBytes),selections,options);
+}
 export type WorkspaceFreshnessReport=Awaited<ReturnType<typeof checkWorkspaceFreshness>>;
+
+export class WorkspaceFreshnessError extends Error {
+  constructor(public readonly report:WorkspaceFreshnessReport){
+    super('Reviewed workspace freshness gate failed. Run --check-workspace-freshness for scoped diagnostics.');
+    this.name='WorkspaceFreshnessError';
+  }
+}
+/** Parse the bundle exactly once into an owned static view, validate each
+ * declared local byte scope and refuse startup on a reported blocker.
+ * No source roots or file capabilities are retained by the MCP view. */
+export async function createGuardedWorkspaceContext(bundleBytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],
+  options:{allowPartialCoverage?:boolean}={}){
+  const bundle=parseWorkspaceBundle(bundleBytes);
+  const report=await inspectWorkspaceFreshness(bundle,selections,options);
+  if(!report.ready)throw new WorkspaceFreshnessError(report);
+  return {bundle,report};
+}

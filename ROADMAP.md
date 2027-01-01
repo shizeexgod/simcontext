@@ -18,6 +18,9 @@
 
 - 0.16.0-preview.3 development candidate — Unity Editor bridge source candidate, portable evidence comparison, local Unity asset/meta revision and guarded startup, paired external host protocol with objective answers and explicit connector/source-read observations. Actual Unity Editor and model-host trials still pending.
 
+- 0.16.0-preview.4 development candidate — native Unity acceptance harness (actual Editor run pending), local engine-neutral guarded context, one-step native Godot context preparation with exact selected byte fingerprints.
+- 0.16.0-preview.5 development candidate — selected local-file preflight, qualified workspace freshness and guarded immutable workspace MCP startup (including optional review scopes). No live or atomic workspace claim; actual external model evaluation remains pending.
+
 ## Near-term
 
 - Evaluate practical source navigation with real tasks; explore semantic navigation and evaluate optional static MCP search against representative developer tasks

@@ -64,5 +64,5 @@ export { checkGuardedManifest, createGuardedManifestContext, ManifestGuardError 
 export { prepareGodotContext } from './adapters/godot/prepare-context.js';
 export type { GuardedManifestCheck } from './adapters/guarded.js';
 
-export { checkWorkspaceFreshness } from './project/workspace-freshness.js';
+export { checkWorkspaceFreshness, createGuardedWorkspaceContext, WorkspaceFreshnessError } from './project/workspace-freshness.js';
 export type { WorkspaceFreshnessReport, WorkspaceFreshnessSelection } from './project/workspace-freshness.js';
