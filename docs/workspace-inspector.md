@@ -70,3 +70,31 @@ Both selected artifacts are validated using the existing same-workspace comparis
 If a graph side is invalid its aggregate impact is withheld, while the valid side and declared change counts remain visible. Missing selected-source coverage is not evidence that source is unchanged or changed; matching selected files are not whole-project verification. The revision panel embeds only the existing safe comparison data; no baseline paths, source bodies, documentation excerpts or config values. Existing current declaration-index behavior is unchanged. Report generation obeys the existing 512 KiB local HTML cap, fails before writing on invalid input or excessive output, and never overwrites an existing file. The ordinary workspace inspector is unchanged without a baseline. The SDK can likewise generate from two explicit byte artifacts with `generateWorkspaceRevisionInspectorHtml(beforeBytes, afterBytes)`.
 
 Optional actual browser smoke: after building locally and installing Python Playwright + a trusted local Chromium runtime, run `python scripts/smoke-workspace-revision.py` (set `SIMCONTEXT_CHROMIUM_EXECUTABLE` if needed). It stages only authored fixtures, edits a real method body, exercises keyboard graph selection, source coverage/sample counts, removed resources, invalid side withholding and desktop/mobile offline layout.
+
+
+## Review a multi-resource task
+
+```sh
+simcontext --inspect-workspace-bundle harbor.bundle.json task.html --task-roots core/events services/inventory
+simcontext --inspect-workspace-bundle harbor.bundle.json task-with-revision.html --baseline before.bundle.json --task-roots core/events services/inventory
+```
+
+This opt-in local panel displays the same bounded report as the task-scope
+CLI/SDK/MCP tool, built from the selected bundle at generation time, not by
+recomputing the graph in the browser. Full root list, exact totals, reviewed
+index coverage counts, related-role filter, and sampled related rows are
+visible. Click a root or related row to inspect it on the existing graph.
+The invalid-graph case withholds the related scope. Counts describe the
+full selected snapshot, while displayed rows are limited by the report's
+row/byte/token caps. No new machine paths or source bodies, no network,
+and no change to the default or revision-only inspector.
+
+For an optional real local Chromium check from a source checkout with
+Python Playwright, a trusted Chromium build and the optional TypeScript
+parser installed, run `npm run build` followed by
+`python3 scripts/smoke-workspace-task-inspector.py`. The test uses only the
+authored Harbor fixture and verifies role filtering, keyboard navigation,
+index coverage, revision combination, invalid scope, 1440px desktop and
+390px mobile, and local-file-only requests. Use
+`SIMCONTEXT_CHROMIUM_EXECUTABLE` to select an installed browser and
+`--screenshots <new-directory>` to retain the resulting images.
