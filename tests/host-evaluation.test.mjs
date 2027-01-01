@@ -19,6 +19,8 @@ function observations(s=suite()){
   return {...plan.receiptTemplate,runs:plan.slots.map((slot,i)=>({...slot,runId:'synthetic-'+i,freshSession:true,
     environment:{host:'synthetic-host',hostVersion:'example',model:'synthetic-model',settingsDigest:hash('synthetic settings')},
     answers:s.tasks.find(t=>t.id===slot.taskId).questions.map(q=>({key:q.key,value:q.accepted[0]})),
+    connector:slot.mode==='baseline'?{state:'absent'}:{state:'available',successfulCalls:[{tool:'search_source_declarations',count:1}]},
+    sourceRead:slot.taskId==='body-verification'?'observed':'unknown',
     usage:{source:'host-reported',scope:'whole-session',countingMethod:'synthetic counter',inputTokens:slot.mode==='baseline'?1000:600,
       outputTokens:90},toolCalls:slot.mode==='baseline'?5:3,elapsedMs:slot.mode==='baseline'?2000:1500,
   }))};
@@ -26,6 +28,7 @@ function observations(s=suite()){
 test('frozen paired plan uses byte-identical prompts, counterbalanced order and no rubric values',()=>{
   const s=suite(),p=prepareHostEvaluation(s);
   assert.equal(p.slots.length,16);assert.equal(p.prompts.length,4);assert.equal(p.example,true);
+  assert.deepEqual(p.smokePair,{taskId:'ball-reset',trial:1});
   for(const task of p.prompts){
     assert.equal(task.promptDigest,hash(task.prompt));
     assert.ok(!task.prompt.includes('logic/Ball.cs'));assert.ok(!task.prompt.includes('90-96'));assert.ok(!task.prompt.includes('"accepted"'));
@@ -41,7 +44,7 @@ test('frozen paired plan uses byte-identical prompts, counterbalanced order and 
 test('objective answer gate and synthetic whole-session counters remain explicitly unverified',()=>{
   const s=suite(),result=evaluateHostReceipts(s,observations(s));
   assert.equal(result.example,true);assert.equal(result.verifiedHost,false);assert.equal(result.verifiedLive,false);
-  assert.equal(result.expectedPairs,8);assert.equal(result.comparablePairs,8);assert.equal(result.qualityGatePassed,true);
+  assert.equal(result.connectorUseCounts.used,8);assert.equal(result.expectedPairs,8);assert.equal(result.comparablePairs,8);assert.equal(result.qualityGatePassed,true);
   assert.equal(result.expectedAnswerCount,28);assert.equal(result.totalBaselineCorrect,28);assert.equal(result.totalCandidateCorrect,28);
   const input=result.aggregates.find(x=>x.measure==='inputTokens');
   assert.deepEqual([input.pairs,input.baseline,input.candidate,input.delta],[8,8000,4800,-3200]);
@@ -99,4 +102,29 @@ test('installed CLI verifies exact artifacts, prepares safe new files, grades re
     writeFileSync(receipt,readFileSync(join(out,'receipt-template.json')));
     const empty=exec(['--evaluate-host-receipts',suitePath,receipt]);assert.equal(empty.status,2,empty.stderr);assert.equal(JSON.parse(empty.stdout).comparablePairs,0);
   }finally{rmSync(temp,{recursive:true,force:true});}
+});
+
+test('connector availability, actual use and source-read are distinct operator observations',()=>{
+  const s=suite(),r=observations(s);
+  const first=r.runs.find(o=>o.mode==='candidate');first.connector.successfulCalls=[];
+  const second=r.runs.filter(o=>o.mode==='candidate')[1];second.connector.successfulCalls=null;
+  const offered=evaluateHostReceipts(s,r);
+  assert.equal(offered.qualityGatePassed,true);
+  assert.deepEqual(offered.connectorUseCounts,{used:6,notUsed:1,traceUnavailable:1,setupFailed:0,setupUnconfirmed:0,notRun:0});
+  const metrics=offered.aggregates.find(a=>a.measure==='inputTokens');
+  assert.deepEqual([metrics.pairs,metrics.usedPairs,metrics.unusedPairs,metrics.traceUnknownPairs],[8,6,1,1]);
+  // A tool offered but unused remains in the original comparison, not cherry-picked away.
+  first.connector={state:'failed',reason:'startup-failed'};
+  const unavailable=evaluateHostReceipts(s,r);
+  assert.equal(unavailable.qualityGatePassed,false);assert.equal(unavailable.comparablePairs,7);
+  assert.equal(unavailable.connectorUseCounts.setupFailed,1);assert.equal(unavailable.pairs[0].inputTokens,null);
+  const old=observations(s);delete old.runs.find(o=>o.mode==='baseline').connector;
+  assert.equal(evaluateHostReceipts(s,old).qualityGatePassed,false);
+  const noRead=observations(s);noRead.runs.find(o=>o.mode==='candidate'&&o.taskId==='body-verification').sourceRead='unknown';
+  const unverified=evaluateHostReceipts(s,noRead);assert.equal(unverified.qualityGatePassed,false);
+  assert.ok(unverified.pairs.some(p=>p.issues.includes('required-source-read-unconfirmed')));
+  // Perfect strings do not prove the method body was actually checked.
+  assert.equal(unverified.totalCandidateCorrect,28);
+  const contradictory=observations(s);contradictory.runs.find(o=>o.mode==='candidate').connector.successfulCalls[0].count=999;
+  assert.throws(()=>evaluateHostReceipts(s,contradictory),/Contradictory/);
 });

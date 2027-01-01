@@ -4,7 +4,7 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It exposes a standard MCP interface intended for compatible clients, including Claude Code and Codex. No proprietary engine, no paid cloud, no LLM of its own.
 
-**Current development candidate: 0.16.0-preview.2.** Install the verified CI archive when available; this is not a claim of npm registry publication.
+**Current development candidate: 0.16.0-preview.3.** Install the verified CI archive when available; this is not a claim of npm registry publication.
 
 The current source provides:
 - Versioned **Project Context Manifests**, deterministic graphs, local adaptive context and reviewed known-answer quality gates.
@@ -148,14 +148,12 @@ For offline Unity setup see [prepare C# navigation](examples/unity-reviewed/READ
 
 Run `simcontext --doctor` for [local parser readiness](docs/host-setup.md#check-local-installation-readiness-first) before selecting a workflow. Portable tools do not need optional parsers.
 
-### Unity Editor bridge candidate
+### Unity Editor workflow
 
-Optional [Editor-only C# source and instructions](examples/unity-editor/README.md) add explicit selected-asset preview and a versioned direct-dependency capture envelope. Use the CLI to validate, extract, compare with raw text evidence and round-trip to MCP; the portable contract and C# syntax are tested, not Unity compilation or runtime behavior.
+Optional [Editor-only C# bridge candidate](examples/unity-editor/README.md) provides reviewed selected-asset preview, direct imported dependency capture, validation and comparison with serialized text evidence. C# syntax and portable contract are tested, not an Editor build/run.
+
+[Unity asset revision checks](docs/unity-asset-revision.md) track reviewed local asset/.meta byte drift separately from dependency metadata; an independent real Mirror slice verified declared impact. Opt-in [guarded Unity MCP startup](docs/unity-asset-revision.md#guarded-mcp-startup-reject-stale-agent-inputs) rejects stale asset revisions or incompatible C# indexes. A running MCP stays immutable.
 
 ### Paired external host evaluation
 
-[Prepare identical task prompts, verify artifact identities, and score paired operator-supplied observations](docs/host-evaluation.md). Includes independent Godot C# navigation and source-verification tasks. Nothing invokes or pays a model; actual host experiments are separate.
-
-[Unity asset revision checks](docs/unity-asset-revision.md) track reviewed local asset and .meta byte drift, independently of dependency metadata, and report declared graph impact. Includes an independent real Mirror slice proof.
-
-Optional [guarded Unity MCP startup](docs/unity-asset-revision.md#guarded-mcp-startup-reject-stale-agent-inputs) refuses stale asset revisions or mismatched C# navigation before accepting a session.
+[Prepare identical task prompts, verify exact artifact identities, and score operator-supplied observations](docs/host-evaluation.md). Includes independent Godot C# navigation and source-verification tasks. Reports correct answers separately from availability/use of SimContext and whole-session counters; actual host experiments are pending. No model invocation or payment.

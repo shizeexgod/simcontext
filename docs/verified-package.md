@@ -33,7 +33,7 @@ game or a particular AI client.
 
    - TS/JS syntax capture: `npm install --ignore-scripts typescript@5.9.3`
    - C# capture / Unity context preparation: `npm install --ignore-scripts @vscode/tree-sitter-wasm@0.3.1`
-   - Unity text candidate capture: `npm install --ignore-scripts yaml@2.8.3`
+   - Unity text capture / local asset revision / guarded startup: `npm install --ignore-scripts yaml@2.8.3`
 
    Run `npm exec --offline -- simcontext --doctor --require unity-context` (or
    another feature from the report) before capture. The diagnostic tests

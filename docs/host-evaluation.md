@@ -47,7 +47,7 @@ re-reviewed. This is identity verification, not proof of the host's actual
 loaded config. The second command creates a genuinely new directory with
 `trial-plan.json`, empty `receipt-template.json`, and one UTF-8 prompt file per
 task. The same prompt bytes/digest are used for baseline and candidate.
-Counterbalanced order alternates which mode runs first across task/trial.
+Counterbalanced order alternates which mode runs first across task/trial. The plan names a prespecified first smoke pair (first task, trial 1); validate both actual setups and the receipt shape on that pair before spending quota on the full 16 sessions. Do not treat a smoke pair as the complete experiment.
 No rubric answers are written to this output; the suite is a private scoring
 input for the duration of a trial. The plan is for an operator, not a prompt.
 No model, network, provider credential or host configuration is invoked.
@@ -90,13 +90,15 @@ Do not enter the illustrative values as actual observations.
     "settingsDigest": "sha256:<hash of reviewed nonsecret common settings>"
   },
   "answers": [],
+  "connector": { "state": "absent" },
+  "sourceRead": "unknown",
   "usage": { "source": "unavailable" },
   "toolCalls": null,
   "elapsedMs": null
 }
 ```
 
-For candidate, use its planned context ID, not null, and exact slot order.
+For candidate, use its planned context ID, not null, and exact slot order. A context ID is only a declared setup pin; it is not evidence that the host actually loaded or used the MCP. Check the baseline connector is absent and the candidate exact setup is available before the task.
 Include the structured answer array returned by the host: `[{ "key": "...",
 "value": "..." }]`. An omitted question is missing; do not auto-complete from
 the answer key. Each observed session needs a unique local run ID. A fresh
@@ -105,6 +107,39 @@ nonsecret metadata. SettingsDigest represents a stable canonical description of
 common nonsecret settings; do not hash API keys or export private configuration.
 An unknown model, version or incompatible controls should not be passed off as
 matched. If the actual model or settings changed, record that mismatch.
+
+### Availability, use and source verification
+
+Record the minimal redacted observation, not whole prompts, arguments, source
+or session logs:
+
+- Baseline: `connector: {"state":"absent"}` only if the operator confirmed
+  SimContext is not connected.
+- Candidate: `connector: {"state":"available","successfulCalls":[{"tool":"search_source_declarations","count":1}]}`
+  only after confirming the exact reviewed SimContext config is available.
+  The tool name/count example is illustrative; use the actual successful MCP
+  calls observed in local traces. Use an empty array when a complete trace
+  confirms no calls, or null if the call trace is unavailable. Do not drop a
+  candidate that did not use the offered tool after seeing its answer.
+- Broken/unavailable setup: `{"state":"failed","reason":"startup-failed"}`
+  (other reason values: missing-server, tool-call-failed, unknown). An
+  unconfirmed setup can be `{"state":"unverified"}`; older receipts without
+  this field parse as unverified, never silently comparable.
+- `sourceRead` is the operator's observation of actual pinned source access:
+  observed, not-observed, or unknown. A task explicitly requiring source
+  verification (the method-body question) cannot pass on exact strings alone
+  if source access was not observed. Keep the redacted local trace privately.
+  This is an operator observation, not a verified attestation.
+
+If available and unused, retain the pair in the offered-tool comparison;
+its delta cannot be attributed to MCP. Failed or unconfirmed setup is a
+separate noncomparable result, not an excluded success. The report separates
+used, not used, unknown trace, failed setup, unconfirmed setup and not run.
+Check whole-session counter definitions in the exact host; consult [Codex
+non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode)
+or [Claude headless usage](https://code.claude.com/docs/en/headless) for
+available structured event outputs. Do not pretend these APIs have identical
+token semantics or establish subscription quota savings.
 
 Use `usage: {"source":"unavailable"}` when a whole-session host counter is not
 available. If the host supplies actual whole-session input/output values, use
@@ -134,12 +169,13 @@ suite/prompt/revision/context/order observations; no score is emitted.
   unexpected answers cannot conceal failure. The report lists keys, not raw
   answers or expected values. It is objective navigation accuracy, not an
   AI judge or general coding assessment.
-- Every pair requires identical host/version/model/settings and declared
-  fresh sessions. A mismatched pair has no measurements or delta. The report
+- Every pair requires identical host/version/model/settings, declared
+  fresh sessions, confirmed absent baseline connector and available candidate connector. A mismatched pair has no measurements or delta. The report
   does not manufacture a full-run token estimate from a missing reading.
 - Individual comparable-pair deltas are candidate minus baseline. Aggregates
   are **only quality-preserved comparable pairs**, grouped by exact
-  host/version/model/settings and counter definition (input/output separate).
+  host/version/model/settings and counter definition (input/output separate),
+  with used/unused/unknown-trace counts. No causal claim is made for any group.
   Report coverage and failures alongside savings, never just the best pair.
 - A complete and correct run with unavailable counters may pass the quality
   gate but cannot prove token savings. A failed answer is not excused by
