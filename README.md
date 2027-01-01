@@ -151,3 +151,7 @@ Run `simcontext --doctor` for [local parser readiness](docs/host-setup.md#check-
 ### Unity Editor bridge candidate
 
 Optional [Editor-only C# source and instructions](examples/unity-editor/README.md) add explicit selected-asset preview and a versioned direct-dependency capture envelope. Use the CLI to validate, extract, compare with raw text evidence and round-trip to MCP; the portable contract and C# syntax are tested, not Unity compilation or runtime behavior.
+
+### Paired external host evaluation
+
+[Prepare identical task prompts, verify artifact identities, and score paired operator-supplied observations](docs/host-evaluation.md). Includes independent Godot C# navigation and source-verification tasks. Nothing invokes or pays a model; actual host experiments are separate.
