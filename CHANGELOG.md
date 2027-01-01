@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added opt-in incremental workspace preparation with a trusted prior reviewed bundle. Rechecks every explicitly selected current file, reuses only matching declaration rows, reports reparsed/reused file IDs, and preserves the exact output bundle produced by full recapture.
+
 - Added one-step guarded workspace preparation from reviewed manifests and explicit module file selections, optional file-ID declaration subsets, final byte recheck, and exclusive portable output. No automatic discovery or host changes.
 
 - Added an offline Studio memory inspector with note status, qualified scope and graph navigation, metadata-only by default and explicit fresh-prose opt-in. Stale/missing text is always withheld.

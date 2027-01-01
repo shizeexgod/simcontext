@@ -75,4 +75,4 @@ export { parseUnrealExport, loadUnrealExport, unrealPackageResourceId } from './
 export { evaluateWorkspaceTaskMemory } from './project/memory-evaluation.js';
 
 export { prepareWorkspaceContext } from './project/prepare-workspace.js';
-export type { WorkspacePreparationSelection } from './project/prepare-workspace.js';
+export type { WorkspacePreparationSelection, WorkspacePreparationOptions } from './project/prepare-workspace.js';

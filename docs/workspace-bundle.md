@@ -335,3 +335,25 @@ sourceFiles and optionally navigationFileIds. Existing output is not
 overwritten; a validation error creates no output. A disk-write failure may
 leave an incomplete new directory (do not use it). Review exported metadata
 and relative paths before sharing.
+
+
+### Refresh an explicitly reviewed workspace
+
+Repeat the same preparation command with the current reviewed plan, manifests, and
+source selections; optionally supply the old portable bundle immediately after
+the new output directory:
+
+```sh
+simcontext --prepare-workspace-context current-plan.json prepared-next --previous-bundle prepared/workspace.bundle.json logic /canonical/logic logic-manifest.json logic-source-files.json world /canonical/world world-manifest.json world-source-files.json --index-module logic api-file rules-file
+```
+
+This checks every selected current file and never reads old project roots. Only
+validated prior declaration rows with matching file identity, resource, path,
+language, byte size and digest are reused. Changed or newly selected code is
+parsed; explicit module/selection changes still require a reviewed current plan.
+The preparation report includes the previous bundle identity and per-module
+reused, parsed, and removed declaration-file IDs. A full independent preparation
+of the same current inputs emits the same portable bundle. The earlier output
+directory and handoff are not changed; re-evaluate the handoff against the new
+inventories. The report is a local snapshot check, not an inferred engine graph,
+live file watcher, real-time host or model-token measurement.
