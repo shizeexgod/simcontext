@@ -142,3 +142,5 @@ MIT. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
 Export a bounded task-specific Markdown/JSON note without an MCP session: see [workspace task briefs](docs/workspace-bundle.md#export-a-compact-handoff-without-an-mcp-session). The complete file is measured with UTF-8 bytes and cl100k_base, not provider billing.
 
 Export a [reviewed workspace vault and Canvas](docs/workspace-bundle.md#export-the-reviewed-workspace-to-obsidian) with module-qualified resource links and static declaration metadata. No live sync.
+
+For offline Unity setup see [prepare C# navigation](examples/unity-reviewed/README.md#prepare-c-navigation-in-one-step) from an explicitly reviewed asset selection. Native Editor integration remains a separate gate.

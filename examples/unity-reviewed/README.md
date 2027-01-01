@@ -100,3 +100,35 @@ has three direct references: the selected Player C# GUID and two distinct
 unselected GUIDs. It correctly exits 2, not 0. This is evidence of actual
 Unity text format handling on independent project files, not an Editor
 run or complete Mirror project capture.
+
+## Prepare C# navigation in one step
+
+After reviewing the metadata (either a native Editor export or the selected
+text candidate), install the optional C# parser `@vscode/tree-sitter-wasm@0.3.1`
+in the same local installation. Use a new output directory:
+
+```sh
+simcontext --prepare-unity-context /canonical/unity/project reviewed-export.json new-context
+simcontext --search-source new-context/manifest.json new-context/inventory.json new-context/index.json Movement.ReadWalkSpeed
+simcontext --host-config new-context/manifest.json --source-navigation new-context/inventory.json new-context/index.json
+```
+
+The first command derives a deterministic source selection from the explicitly
+reviewed C# script asset paths/GUIDs, reads and fingerprints only those
+scripts, and captures the static syntax index. It creates `manifest.json`,
+`source-files.json`, `inventory.json` and `index.json` in a **new** directory
+only after validating all artifacts. The metadata and explicitly reviewed
+documentation/configuration are preserved; no source bodies or compiler
+outputs are copied. A missing script or unsupported/nonportable script path
+refuses the export. An incomplete asset graph remains incomplete (exit 2,
+with the static reviewed context written; no claim of graph completeness).
+Existing directories, including empty directories, are never adopted.
+A filesystem error can leave a partial newly created directory.
+
+For the independent Mirror Basic slice above, this exact pipeline captured
+one C# file and 19 static declarations. The [portable artifacts](mirror-basic-context)
+can be searched without the external source or optional parser: Player.OnStartClient
+lines 124–139, index `sha256:f61636603408db62a0598126769ab2b65d0f59c1119d69b90d05a7a003935784`.
+The two missing external reference GUIDs remain explicit and the prepare
+command returned 2. No Unity Editor/compiler execution, method-call graph,
+model-backed host test or live freshness was inferred. An actual official MCP stdio client also resolved the declaration from relocated portable artifacts without source files or the optional parser in the installed-package test.

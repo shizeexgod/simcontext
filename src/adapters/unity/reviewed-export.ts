@@ -36,10 +36,14 @@ const byType:Record<z.output<typeof assetType>,ProjectResource['kind']> = {
   scene:'asset',prefab:'asset',script:'shared','scriptable-object':'configuration',asset:'asset',
 };
 
+// Internal shared validator for the explicitly selected portable metadata.
+export function parseReviewedUnityMetadata(bytes:Uint8Array){
+  if(bytes.length===0 || bytes.length>MAX_MANIFEST_BYTES) throw new Error('Unity metadata size is not supported.');
+  return Export.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+}
 /** Convert reviewed JSON metadata only. Never open any included asset path. */
 export function parseUnityExport(bytes:Uint8Array):ProjectManifest {
-  if(bytes.length===0 || bytes.length>MAX_MANIFEST_BYTES) throw new Error('Unity metadata size is not supported.');
-  const selected=Export.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+  const selected=parseReviewedUnityMetadata(bytes);
   const resources=selected.assets.map(asset=>({
     id:resourceId(asset.guid),kind:byType[asset.type],
     version:'metadata-only',

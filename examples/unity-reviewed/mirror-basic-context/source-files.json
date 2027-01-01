@@ -1,0 +1,15 @@
+{
+  "sourceFilesVersion": 1,
+  "project": {
+    "id": "mirror-basic-selected",
+    "example": true
+  },
+  "snapshotId": "sha256:d11d88be0f60dd22d29e09f6c671757f8d1d3193a74c4bafb106bcd698cd6f29",
+  "files": [
+    {
+      "id": "script-a472ac3ae1701d149861871cf416a46d",
+      "resourceId": "unity-a472ac3ae1701d149861871cf416a46d",
+      "path": "Assets/Mirror/Examples/Basic/Scripts/Player.cs"
+    }
+  ]
+}
