@@ -4,6 +4,13 @@
 
 No changes recorded after the development preview below.
 
+## 0.16.0-preview.4 — development candidate (not published to the npm registry)
+
+- Added a standalone opt-in Unity 6 native acceptance runner and authored ScriptableObject fixture, complete/omitted-Leaf captures, strict direct-dependency oracle and installed CLI round-trip. Portable source/syntax/protocol tests run; actual Unity Editor compilation and launch remain pending.
+- Added an engine-neutral guarded manifest startup with explicit file coverage, stale-byte refusal and optional byte-matched static declaration index. Existing running MCP sessions remain immutable, not live.
+- Added one-step trusted native Godot context preparation from the explicit selection, with pre/post byte fingerprints including project.godot, new output directory and ready-to-guard inventory. Verified on Godot 4.8 and actual pinned independent Multiplayer Bomber slice: native metadata, graph through official MCP and rejection of a changed script copy.
+- Recorded staged Unity/Godot/Unreal and standalone cross-platform Studio direction, without changing the separate FloV website or proprietary project.
+
 ## 0.16.0-preview.3 — development candidate (not published to the npm registry)
 
 - Added opt-in Unity 6 Editor bridge C# candidate with explicit selected-asset preview, deterministic imported direct-dependency metadata, new-file export and stale-preview refusal. The portable envelope and differential comparison of imported versus serialized references are tested; Editor compilation and actual Unity launch remain pending.

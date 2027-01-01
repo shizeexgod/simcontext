@@ -50,6 +50,6 @@ export function runInstalledNativeTests(root,installed){
     .replace("new URL('../examples/context-evaluation/godot-native-context.json',import.meta.url)","new URL('./node_modules/simcontext/examples/context-evaluation/godot-native-context.json',import.meta.url)");
   assert.ok(!nativeTest.includes("from '../dist/index.js'") && nativeTest.includes("from 'simcontext'"),'Installed native test must use the installed package.');
   writeFileSync(join(installed,'godot-reviewed-native.test.mjs'),nativeTest);
-  runNativeTests(installed,['godot-reviewed-native.test.mjs'],2);
+  runNativeTests(installed,['godot-reviewed-native.test.mjs'],3);
   console.log('Verified installed native Godot exporter; no skipped tests.');
 }
