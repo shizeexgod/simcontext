@@ -18,6 +18,10 @@ The current source provides:
 
 ## Quickstart
 
+**Try a verified development build:** From a successful main-branch [CI run](https://github.com/shizeexgod/simcontext/actions/workflows/ci.yml), signed-in GitHub users can download the `simcontext-verified-<commit>` artifact when available. It contains the exact tested npm archive and its verification manifest. [Installation and integrity check](docs/verified-package.md). These short-lived CI artifacts are not npm releases.
+
+**Build from source:**
+
 ```sh
 npm ci --ignore-scripts
 npm run typecheck

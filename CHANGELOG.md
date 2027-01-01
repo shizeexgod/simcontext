@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added opt-in retention of the exact checked npm archive with source commit/tree and SHA-256/npm integrity, and short-lived successful main CI package artifacts for independent installation. No npm publication.
+
 - Added optional offline workspace revision comparison panel for two reviewed portable bundles, with exact change/coverage counts, sampled rows, current-only graph navigation, and invalid-side impact withholding.
 
 - Added optional portable workspace MCP baseline and read-only revision briefing with exact known change, impact and source coverage counts, explicit comparison/projection truncation and bounded whole rows; no baseline means no extra tool.

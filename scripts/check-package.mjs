@@ -1,6 +1,7 @@
 // Local-only package verification. Does not publish or contact a live game server.
 // Verified on Linux; Windows/macOS execution is a separate release gate.
 import assert from 'node:assert/strict';
+import {parseRetentionArgs, prepareRetention, retainVerifiedPackage} from './retained-package.mjs';
 import {probeGodot,runInstalledNativeTests} from './godot-native-gate.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
@@ -9,6 +10,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const retention = prepareRetention(root, parseRetentionArgs(process.argv.slice(2)));
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const temp = mkdtempSync(join(tmpdir(), 'simcontext-pack-'));
 // Required files that must always be in the published package.
@@ -329,5 +331,7 @@ test('installed optional revision brief finds actual source-only change without 
   // consumer where a trusted local Godot binary is actually available.
   if(probeGodot())runInstalledNativeTests(root,installed);
   else console.log('Optional native Godot package verification skipped: no working local Godot 4 binary.');
+  const retained = retainVerifiedPackage(root, retention, tarball, JSON.parse(readFileSync(join(root,'package.json'),'utf8')), archive, archiveFiles.length);
+  if (retained) console.log(`Retained verified archive: ${retained.sha256} (SHA-256)`);
   console.log(`Verified the installable archive: ${archiveFiles.length} files; integrity ${archive.integrity}`);
 } finally { rmSync(temp,{recursive:true,force:true}); }
