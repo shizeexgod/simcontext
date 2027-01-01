@@ -63,3 +63,6 @@ export { verifyUnityNativeFixture, UNITY_NATIVE_FIXTURE } from './adapters/unity
 export { checkGuardedManifest, createGuardedManifestContext, ManifestGuardError } from './adapters/guarded.js';
 export { prepareGodotContext } from './adapters/godot/prepare-context.js';
 export type { GuardedManifestCheck } from './adapters/guarded.js';
+
+export { checkWorkspaceFreshness } from './project/workspace-freshness.js';
+export type { WorkspaceFreshnessReport, WorkspaceFreshnessSelection } from './project/workspace-freshness.js';

@@ -29,7 +29,7 @@ const required = [
   'dist/mcp/server.js',
   'dist/context/adaptive.js',
   'dist/context/ranking.js',
-  'dist/inspector/generate.js', 'dist/inspector/workspace.js', 'dist/inspector/workspace.d.ts', 'docs/workspace-inspector.md', 'docs/workspace-bundle.md', 'dist/project/workspace-bundle.js', 'dist/project/workspace-bundle.d.ts', 'dist/project/workspace-diff.js', 'dist/project/workspace-diff.d.ts','dist/obsidian/workspace.js','dist/obsidian/workspace.d.ts','dist/project/task-evaluation.js','dist/project/task-evaluation.d.ts','examples/csharp-pong-review/task-plan.json','examples/csharp-pong-review/task-cases.json','dist/project/task-brief.js','dist/project/task-brief.d.ts','dist/project/revision-brief.js','dist/project/revision-brief.d.ts', 'docs/workspace-diff.md',
+  'dist/inspector/generate.js', 'dist/inspector/workspace.js', 'dist/inspector/workspace.d.ts', 'docs/workspace-inspector.md', 'docs/workspace-bundle.md', 'dist/project/workspace-freshness.js','dist/project/workspace-freshness.d.ts','dist/project/workspace-bundle.js', 'dist/project/workspace-bundle.d.ts', 'dist/project/workspace-diff.js', 'dist/project/workspace-diff.d.ts','dist/obsidian/workspace.js','dist/obsidian/workspace.d.ts','dist/project/task-evaluation.js','dist/project/task-evaluation.d.ts','examples/csharp-pong-review/task-plan.json','examples/csharp-pong-review/task-cases.json','dist/project/task-brief.js','dist/project/task-brief.d.ts','dist/project/revision-brief.js','dist/project/revision-brief.d.ts', 'docs/workspace-diff.md',
   'dist/project/diff.js', 'dist/project/diff.d.ts', 'docs/snapshot-diff.md', 'dist/project/workspace.js', 'dist/project/workspace.d.ts', 'dist/contracts/workspace.js', 'dist/contracts/workspace.d.ts', 'dist/mcp/workspace.js', 'dist/mcp/workspace.d.ts', 'docs/workspace-map.md', 'examples/workspace-map/workspace.json', 'examples/workspace-map/core.json', 'examples/workspace-map/services.json', 'examples/workspace-map/client.json', 'examples/workspace-map/navigation/client/source-files.json', 'examples/workspace-map/navigation/client/src/inventory.ts', 'examples/workspace-map/navigation/services/source-files.json', 'examples/workspace-map/navigation/services/src/inventory.ts',
 ];
 
@@ -309,6 +309,12 @@ test('installed workspace MCP declaration federation needs no optional parser',a
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/workspace-map/',import.meta.url)","new URL('./node_modules/simcontext/examples/workspace-map/',import.meta.url)");
   writeFileSync(join(installed,'workspace-bundle.test.mjs'),bundleSmoke);
+  const workspaceFreshness=readFileSync(join(root,'tests','workspace-freshness.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/csharp-pong-review/',import.meta.url)","new URL('./node_modules/simcontext/examples/csharp-pong-review/',import.meta.url)");
+  writeFileSync(join(installed,'workspace-freshness.test.mjs'),workspaceFreshness);
+  execFileSync(process.execPath,['--test','workspace-freshness.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000});
   // Re-run real MCP assertions through the one-file bundle before installing TypeScript.
   writeFileSync(join(installed,'parser-free-workspace-bundle.test.mjs'),readFileSync(join(installed,'parser-free-workspace-navigation.test.mjs'),'utf8')
     .replace(JSON.stringify([installedCli,...workspaceArgs]),JSON.stringify([installedCli,'--workspace-bundle',portable])));

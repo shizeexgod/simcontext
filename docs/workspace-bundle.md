@@ -167,3 +167,56 @@ A filesystem error may leave a partial newly created directory, never an
 intentional overwrite of an existing vault. Regenerate into a new directory
 after updating the bundle. SDK: `exportWorkspaceObsidianVault(bundleBytes,
 newDirectory)`.
+
+## Preflight a local workspace before using old context
+
+Portable bundles are intentionally offline snapshots; their consistency ID
+does not establish that selected source bytes still match. To diagnose
+staleness before a new development session, prepare one complete reviewed
+source inventory for every module, using each module's pinned manifest and
+its own explicit list of files (see [reviewed inventories](source-inventory.md)).
+Then check them together:
+
+```sh
+simcontext --check-workspace-freshness workspace.bundle.json core /canonical/core core.inventory.json services /canonical/services services.inventory.json
+```
+
+Use the actual module IDs from the bundle and all of them, not just the two
+illustrated here. The inventories may include additional reviewed source
+or configuration files outside the declaration index, but any declaration
+inventory already in the bundle must be a byte- and resource-matched subset.
+The command checks only these local fingerprints and the existing metadata
+graph. It never scans folders or follows unreviewed paths, launches a parser,
+engine or MCP process, or modifies the project or bundle. It returns:
+
+- Exact coverage by module and overall, with explicit unmapped qualified
+  IDs. Every module needs a complete inventory with at least one selected
+  file; coverage of every resource is required unless the caller explicitly
+  adds `--allow-partial-coverage` immediately after the bundle path.
+- Changed or missing selected file rows and qualified resource IDs, with
+  module namespaces preserved even when two resources have the same local ID.
+- Cross-module prior-graph direct and transitive consumers and their
+  deduplicated review set. Selected roots are reported separately;
+  a direct consumer is not counted again as transitive. No impact claim
+  is returned for an invalid graph. The review set describes declared byte
+  bindings against previously reviewed graph relationships, not semantic
+  or actual current engine dependencies.
+- Separate declaration-inventory mismatch blockers and explicit
+  `verifiedLive:false`, `verifiedEngine:false`, `atomicWorkspaceCheck:false`.
+  The sequential local checks are not a shared file-system transaction.
+  A later edit requires a new check and reviewed artifacts.
+
+Exit 0 means the declared scope passed this preflight; exit 2 means stale
+bytes, insufficient coverage, invalid graph or mismatched navigation;
+exit 1 means invalid inputs, unsafe/inaccessible selected files or a bounded
+output limit refusal. A partial check is never evidence of full coverage.
+If a configuration file was bound to a resource only for bookkeeping,
+review the broader selected project rather than assuming a semantic edge.
+The report contains local relative filenames and identifiers; keep it
+private by default.
+
+SDK: `checkWorkspaceFreshness(bundleBytes, [{moduleId, root, inventory}, ...],
+{allowPartialCoverage: false})`. All inventories must match the exact
+bundle snapshot; the read-only preflight does not update the original
+workspace launch command. Existing bundle MCP sessions retain their static
+behavior until explicitly restarted.
