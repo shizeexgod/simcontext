@@ -75,3 +75,5 @@ node dist/cli/index.js --host-config examples/harbor-project.json
 [Godot + C#](docs/godot-pong-csharp-review.md#native-lobby-scene-and-c-syntax-in-one-step): нативная связь сцены со скриптом, проверка UID и выбранных байтов, опциональный индекс C# одной командой. Игра и C#-код не запускаются.
 
 [Кандидат Unity scene/prefab](examples/unity-editor/README.md#additional-native-sceneprefab-and-guid-move-acceptance-candidate): снятие зависимостей и проверка сохранения GUID после переноса prefab. Синтаксис и переносимый тест проверены; настоящий Unity Editor ещё не запускался.
+
+[Проверяемая память нескольких модулей](docs/workspace-handoff.md): вручную утверждённые решения связываются с ресурсами, зависимостями и отпечатками файлов; после изменения возвращаются только актуальные заметки.

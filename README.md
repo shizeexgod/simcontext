@@ -165,3 +165,5 @@ Optional [Editor-only C# bridge candidate](examples/unity-editor/README.md) prov
 [Godot native C# context](docs/godot-pong-csharp-review.md#native-lobby-scene-and-c-syntax-in-one-step) combines selected scene metadata, script UID fingerprints and optional static declaration navigation; no Mono or gameplay run required.
 
 [Unity scene/prefab move acceptance candidate](examples/unity-editor/README.md#additional-native-sceneprefab-and-guid-move-acceptance-candidate): optional native fixture and portable oracle; actual Editor run still pending.
+
+[Guarded workspace memory](docs/workspace-handoff.md) keeps reviewed decisions tied to qualified prerequisites and selected file fingerprints across modules, releasing only still-matching notes after recheck.

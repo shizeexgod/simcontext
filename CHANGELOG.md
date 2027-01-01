@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added guarded local workspace decision/handoff memory, with per-note qualified prerequisite closure, selected-byte and metadata fingerprints, scoped stale/missing classification and fresh-prose-only results. No whole-project scan, live watcher, model call or automatic note updates.
+
 ## 0.16.0-preview.7 — development candidate (not published to the npm registry)
 
 - Added an opt-in Unity 6 authored scene/prefab acceptance candidate: serialized component reference, omitted-value diagnostic, GUID-preserving prefab move, exact portable revision diff and CLI round-trip. Source syntax and synthetic oracle tested; actual Editor compilation and run pending.

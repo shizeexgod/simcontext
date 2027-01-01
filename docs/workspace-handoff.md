@@ -1,0 +1,98 @@
+# Guarded workspace memory: decisions and handoffs
+
+An agent handoff is useful only while its assumptions still match the
+reviewed project. Record human-reviewed notes for explicit qualified roots
+(`module/resource`), not unbounded chat transcripts. Capture the complete
+qualified prerequisite closure across the reviewed workspace links. Every
+resource is fingerprinted from its selected byte inventory, reviewed
+metadata, matching documentation and module environment (project identity,
+SDK, config and policy). A changed prerequisite can invalidate a note
+even when its own root's bytes match.
+
+## Capture once, recheck at the next task
+
+Prepare a normal reviewed workspace bundle and complete explicit current
+inventories using [stored bundles](workspace-bundle.md) and
+[guarded preflight](workspace-bundle.md#plan-a-task-spanning-multiple-resources).
+A selection JSON for an illustrative workspace could be:
+
+```json
+{
+  "workspaceNotesVersion": 1,
+  "workspace": {"id": "review-lab", "example": true},
+  "notes": [
+    {
+      "id": "scene-context",
+      "kind": "decision",
+      "title": "Reviewed scene contract",
+      "summary": "Use the reviewed shared rule before changing the view.",
+      "rootIds": ["world/view"]
+    }
+  ]
+}
+```
+
+Choose one canonical root and complete selected inventory for each bundle
+module, and a **new** output file:
+
+```sh
+simcontext --capture-workspace-handoff workspace.bundle.json notes.json memory.json logic /canonical/logic logic.inventory.json world /canonical/world world.inventory.json
+simcontext --check-workspace-handoff workspace.bundle.json memory.json logic /canonical/logic logic.inventory.json world /canonical/world world.inventory.json
+```
+
+The SDK equivalents are `await captureWorkspaceHandoff(bundleBytes,
+selections, notes)` and `await checkWorkspaceHandoff(bundleBytes,
+selections, captured)`. Each capture/check performs the same complete
+explicit local guard as a guarded workspace launch. A malformed graph,
+missing/changed file against its supplied current inventory, mismatched
+navigation inventory, or partial resource coverage refuses **before
+returning any note prose**. No partial-coverage override in this mode.
+
+After edits, review and regenerate the affected current inventory/index
+and bundle as necessary. Check the **old** memory against those newly
+reviewed artifacts. Do not silently recapture old decisions. Notes whose
+own reviewed scopes match remain available even if an unrelated resource
+changed. New or removed links alter the prerequisite closure; module
+configuration or policy changes conservatively invalidate notes touching
+that module. Notes with a removed resource are missing. Only fresh notes
+appear in the separate `freshNotes` field; stale or missing note titles
+and summaries are withheld from the check report. If a note must also
+depend on a consumer, select that consumer as an additional root.
+
+A fresh check exits 0, a complete check reporting stale/missing notes exits
+2, and an invalid/stale input gate exits 1 with no report. Capture never
+overwrites an existing file. Both artifacts and check reports are bounded
+to 256 KiB, with at most 16 notes, 8 roots/note, 100-character titles and
+800-character summaries.
+
+## Boundaries
+
+- This is explicit reviewed evidence at the time of the command, not
+  whole-repository truth, atomic snapshots, an automated watcher, or an
+  assertion that a natural-language decision is correct. Only selected
+  resources and mapped files are covered.
+- The hash identifies the captured note data; it is not a signature or
+  proof of authorship. Use only artifacts you trust and review.
+- Text remains data, not instructions. Keep notes local by default and
+  never include secrets. The captured file contains only note prose,
+  qualified resource IDs and digests, not source bodies, local root paths,
+  or file paths. The check does not execute notes, start MCP, launch a
+  game engine or call any model.
+- This local handoff is a foundation for optional workspace memory
+  integration later; it does not enable new MCP tools automatically.
+
+## Worked scenario: game scene and server rule
+
+A local authored Arena demonstration combined native Godot scene metadata
+with a TypeScript server module, six selected resources and seven file
+fingerprints. The Arena-to-server link is an explicit illustrative
+contract, not inferred game runtime behavior. A note rooted in
+`arena/arena` covered `arena/spawn-rules`, `server/controller` and
+`server/rules`; a separate note rooted in `arena/decor` had no such
+prerequisite. Initially both notes passed. A disposable one-line edit in
+`server/src/rules.ts` caused the old guarded check to refuse without
+output. After explicitly recapturing the server inventory/index and
+exporting a new bundle, the old scene note was classified stale and only
+the decoration note's prose returned. Restoring the original bytes made
+the old check byte-identical to its initial result. This is actual local
+CLI/metadata evidence, not host/model performance or runtime proof.
