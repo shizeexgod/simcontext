@@ -206,32 +206,40 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
     }
     return WorkspaceOutputs.analyze_workspace_impact.parse({...provenance(),resourceId:options.resourceId,health:health(),impact:projection});
   }
+  function taskRootRows(rootIds:readonly string[]){
+    const ids=[...rootIds].sort();
+    if(ids.some(id=>!byId.has(id)))throw new Error('Unknown qualified workspace task root.');
+    return ids.map(qualifiedId=>({qualifiedId,kind:byId.get(qualifiedId)!.kind,indexed:indexedResources.has(qualifiedId)}));
+  }
+  /** Complete graph sets shared by task reports and declaration search; no projection truncation here. */
+  function taskRelations(ids:readonly string[]){
+    const rootSet=new Set(ids);
+    const prerequisites=new Set<string>(),dependents=new Set<string>(),directPrerequisites=new Set<string>(),directDependents=new Set<string>();
+    const add=(target:Set<string>,from:readonly string[])=>{for(const id of from)if(!rootSet.has(id))target.add(id);};
+    for(const id of ids){
+      const found=impactFor(resources,byId.get(id)!);
+      add(prerequisites,found.allPrerequisites);add(dependents,found.allAffected);
+      add(directPrerequisites,found.directPrerequisites);add(directDependents,found.directlyAffected);
+    }
+    const related=new Set([...prerequisites,...dependents]);
+    const eligible=[...related].map(qualifiedId=>({
+      qualifiedId,kind:byId.get(qualifiedId)!.kind,
+      relation:prerequisites.has(qualifiedId)?(dependents.has(qualifiedId)?'both' as const:'prerequisite' as const):'dependent' as const,
+      directPrerequisite:directPrerequisites.has(qualifiedId),directDependent:directDependents.has(qualifiedId),
+      indexed:indexedResources.has(qualifiedId),
+    })).sort((a,b)=>{
+      const priority=(r:typeof a)=>r.relation==='both'?0:r.directPrerequisite||r.directDependent?1:2;
+      return priority(a)-priority(b)||compare(a.qualifiedId,b.qualifiedId);
+    });
+    return {prerequisites,dependents,directPrerequisites,directDependents,related,eligible};
+  }
   /** Deduplicate shared dependencies across explicitly requested task roots. */
   function taskScope(input:unknown):WorkspaceOutput<'get_workspace_task_scope'>{
     const options=WorkspaceInputs.get_workspace_task_scope.parse(input);
-    const ids=[...options.rootIds].sort(),rootSet=new Set(ids);
-    if(ids.some(id=>!byId.has(id)))throw new Error('Unknown qualified workspace task root.');
-    const roots=ids.map(qualifiedId=>({qualifiedId,kind:byId.get(qualifiedId)!.kind,indexed:indexedResources.has(qualifiedId)}));
+    const roots=taskRootRows(options.rootIds),ids=roots.map(r=>r.qualifiedId);
     let scope:WorkspaceOutput<'get_workspace_task_scope'>['scope']=null;
     if(report.valid){
-      const prerequisites=new Set<string>(),dependents=new Set<string>(),directPrerequisites=new Set<string>(),directDependents=new Set<string>();
-      const add=(target:Set<string>,from:readonly string[])=>{for(const id of from)if(!rootSet.has(id))target.add(id);};
-      for(const id of ids){
-        const found=impactFor(resources,byId.get(id)!);
-        add(prerequisites,found.allPrerequisites);add(dependents,found.allAffected);
-        add(directPrerequisites,found.directPrerequisites);add(directDependents,found.directlyAffected);
-      }
-      const related=new Set([...prerequisites,...dependents]);
-      const eligible=[...related].map(qualifiedId=>({
-        qualifiedId,kind:byId.get(qualifiedId)!.kind,
-        relation:prerequisites.has(qualifiedId)?(dependents.has(qualifiedId)?'both' as const:'prerequisite' as const):'dependent' as const,
-        directPrerequisite:directPrerequisites.has(qualifiedId),directDependent:directDependents.has(qualifiedId),
-        indexed:indexedResources.has(qualifiedId),
-      })).sort((a,b)=>{
-        // Resources shared by roots or immediately adjacent are most actionable.
-        const priority=(r:typeof a)=>r.relation==='both'?0:r.directPrerequisite||r.directDependent?1:2;
-        return priority(a)-priority(b)||compare(a.qualifiedId,b.qualifiedId);
-      });
+      const {prerequisites,dependents,directPrerequisites,directDependents,related,eligible}=taskRelations(ids);
       const both=eligible.filter(r=>r.relation==='both').length;
       scope={totals:{prerequisiteOnly:prerequisites.size-both,dependentOnly:dependents.size-both,both,
         directPrerequisites:directPrerequisites.size,directDependents:directDependents.size,uniqueRelated:related.size,
@@ -239,6 +247,34 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
         ...projectRows(eligible,options)};
     }
     return WorkspaceOutputs.get_workspace_task_scope.parse({...provenance(),evidence:'reviewed-workspace-multi-root-scope',roots,indexBindings:bindings,health:health(),scope});
+  }
+  function taskDeclarations(input:unknown):WorkspaceOutput<'search_workspace_task_declarations'>{
+    if(!lookups.length)throw new Error('Reviewed source indexes are not selected.');
+    const options=WorkspaceInputs.search_workspace_task_declarations.parse(input),ids=taskRootRows(options.rootIds).map(r=>r.qualifiedId);
+    let search:WorkspaceOutput<'search_workspace_task_declarations'>['search']=null;
+    if(report.valid){
+      const {eligible}=taskRelations(ids);
+      const selected=new Map<string,'root'|'prerequisite'|'dependent'|'both'>();
+      if(options.category==='all'||options.category==='roots')for(const id of ids)selected.set(id,'root');
+      for(const row of eligible){
+        if(options.category==='all'||(options.category==='prerequisites'&&row.relation!=='dependent')||
+          (options.category==='dependents'&&row.relation!=='prerequisite')||(options.category==='both'&&row.relation==='both'))selected.set(row.qualifiedId,row.relation);
+      }
+      const scopeIds=[...selected.keys()];
+      const candidates=lookups.flatMap(({moduleId,lookup,coverage})=>{
+        const requested=coverage.resourceIds.filter(id=>selected.has(moduleId+'/'+id));
+        if(!requested.length)return [];
+        return lookup.collectCandidates(options.query,{resourceIds:requested}).map(({score,...row})=>{
+          const qualifiedResourceId=moduleId+'/'+row.resourceId;
+          return {score,row:{moduleId,qualifiedResourceId,...row,relation:selected.get(qualifiedResourceId)!}};
+        });
+      }).sort((a,b)=>b.score-a.score||compare(a.row.moduleId,b.row.moduleId)||compare(a.row.fileId,b.row.fileId)||a.row.startLine-b.row.startLine||a.row.endLine-b.row.endLine)
+        .map(x=>x.row);
+      const indexedScopeResources=scopeIds.filter(id=>indexedResources.has(id)).length;
+      search={scopeResources:scopeIds.length,indexedScopeResources,unindexedScopeResources:scopeIds.length-indexedScopeResources,...projectRows(candidates,options)};
+    }
+    return WorkspaceOutputs.search_workspace_task_declarations.parse({...provenance(),evidence:'reviewed-task-scoped-static-syntax-indexes',
+      rootIds:ids,category:options.category,indexBindings:bindings,health:health(),search});
   }
   function declarations(input:unknown):WorkspaceOutput<'search_workspace_declarations'>{
     if(!lookups.length)throw new Error('Reviewed source indexes are not selected.');
@@ -265,7 +301,7 @@ export function createWorkspaceView(plan:unknown,selections:readonly WorkspaceSe
       indexedDeclarations:bindings.reduce((n,b)=>n+b.declarationCount,0),bindings,searchedModuleIds,searchedIndexedResources,unindexedRequestedResourceIds,
       ...projectRows(candidates,options)});
   }
-  return {capabilities,summary,search,impact,declarations,taskScope};
+  return {capabilities,summary,search,impact,declarations,taskScope,taskDeclarations};
 }
 
 /** Minimal selected graph model for the local HTML inspector; no manifest descriptions,

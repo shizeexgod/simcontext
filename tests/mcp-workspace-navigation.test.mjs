@@ -7,7 +7,7 @@ import {dirname,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,parseWorkspacePlanJson,checkWorkspacePlan,createWorkspaceView,captureSourceInventory,captureSourceNavigation,searchSourceNavigation,WorkspaceOutputs,WORKSPACE_TOOL_NAMES,OPTIONAL_WORKSPACE_TOOL_NAMES,TOOL_NAMES,countTokens} from '../dist/index.js';
+import {parseManifest,parseWorkspacePlanJson,serializeWorkspaceBundle,checkWorkspacePlan,createWorkspaceView,captureSourceInventory,captureSourceNavigation,searchSourceNavigation,WorkspaceOutputs,WORKSPACE_TOOL_NAMES,OPTIONAL_WORKSPACE_TOOL_NAMES,TOOL_NAMES,countTokens} from '../dist/index.js';
 const fixture=fileURLToPath(new URL('../examples/workspace-map/',import.meta.url));
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const plan=parseWorkspacePlanJson(readFileSync(join(fixture,'workspace.json')));
@@ -68,7 +68,7 @@ function budget(r,maxRows,maxBytes,maxTokens){
 test('workspace declaration search is conditional; default three workspace and ten v1 tools preserved',{timeout:30000},async()=>{
   const f=stage();
   try{
-    assert.deepEqual(OPTIONAL_WORKSPACE_TOOL_NAMES,[tool,'get_workspace_revision_brief','get_workspace_task_scope']);
+    assert.deepEqual(OPTIONAL_WORKSPACE_TOOL_NAMES,[tool,'get_workspace_revision_brief','get_workspace_task_scope','search_workspace_task_declarations']);
     const view=createWorkspaceView(plan,selections);assert.deepEqual(view.capabilities,WORKSPACE_TOOL_NAMES);
     assert.throws(()=>view.declarations({query:'reserveItem'}));
     await session(f,baseArgs(f),async client=>{
@@ -172,6 +172,10 @@ test('global ranking collects complete per-module candidates, not each old top-2
     });
     const view=createWorkspaceView(plan,selections,data),reordered=createWorkspaceView(plan,[...selections].reverse(),[...data].reverse());
     assert.deepEqual(view.declarations({query:'reserve'}),reordered.declarations({query:'reserve'}));
+    const task=view.taskDeclarations({rootIds:['services/inventory'],query:'reserve',maxRows:32,maxBytes:8192,maxTokens:2048});
+    assert.equal(task.search.matchedRows,46);assert.equal(task.search.rows[0].qualifiedResourceId,'client/inventory');
+    assert.ok(task.search.rows.filter(r=>r.relation==='root').length>20);budget(task.search,32,8192,2048);
+
   }finally{f.cleanup();}
 });
 
@@ -224,5 +228,56 @@ test('eight explicitly indexed modules retain all 2,048 matching declarations be
     assert.equal(result.indexedDeclarations,2048);assert.equal(result.matchedRows,2048);
     assert.equal(result.truncated,true);budget(result,32,8192,2048);
     assert.ok(result.returnedRows>20);
+  }finally{f.cleanup();}
+});
+
+test('task-scoped declaration navigation searches full reviewed graph category and exposes coverage without reading source',{timeout:30000},async()=>{
+  const f=stage(),bundle=join(f.dir,'task bundle.json'),badBundle=join(f.dir,'invalid bundle.json');
+  try{
+    const data=await prepare(f),view=createWorkspaceView(plan,selections,data),rootIds=['core/events','services/inventory'];
+    const args={rootIds,query:'DockInventory.reserveItem',category:'all'};
+    const all=view.taskDeclarations(args);
+    assert.equal(all.search.scopeResources,20);assert.equal(all.search.indexedScopeResources,2);assert.equal(all.search.unindexedScopeResources,18);
+    assert.deepEqual(all.search.rows.map(r=>[r.qualifiedResourceId,r.relation]),[['client/inventory','dependent'],['services/inventory','root']]);
+    assert.deepEqual(view.taskDeclarations({...args,rootIds:[...rootIds].reverse()}),all);
+    const roots=view.taskDeclarations({...args,category:'roots'}).search;
+    assert.equal(roots.scopeResources,2);assert.equal(roots.indexedScopeResources,1);
+    assert.deepEqual(roots.rows.map(r=>r.qualifiedResourceId),['services/inventory']);
+    const dependents=view.taskDeclarations({...args,category:'dependents'}).search;
+    assert.equal(dependents.scopeResources,11);assert.equal(dependents.indexedScopeResources,1);
+    assert.deepEqual(dependents.rows.map(r=>r.qualifiedResourceId),['client/inventory']);
+    for(const [category,count] of [['prerequisites',9],['both',2]]){
+      const empty=view.taskDeclarations({...args,category}).search;
+      assert.equal(empty.scopeResources,count);assert.equal(empty.indexedScopeResources,0);assert.equal(empty.matchedRows,0);
+    }
+    const sampled=view.taskScope({rootIds,maxRows:1});
+    assert.equal(sampled.scope.truncated,true);assert.ok(!sampled.scope.rows.some(r=>r.qualifiedId==='client/inventory'));
+    assert.ok(all.search.rows.some(r=>r.qualifiedResourceId==='client/inventory'));
+    const limited=view.taskDeclarations({...args,maxRows:1}).search;
+    assert.equal(limited.matchedRows,2);assert.equal(limited.scopeResources,20);budget(limited,1,4096,700);
+    assert.ok(!JSON.stringify(all).includes(f.dir));assert.ok(!JSON.stringify(all).includes('this.reserved'));
+    writeFileSync(bundle,serializeWorkspaceBundle(plan,selections,data));
+    const invalid=clone(plan);invalid.links.push(invalid.links[0]);writeFileSync(badBundle,serializeWorkspaceBundle(invalid,selections,data));
+    const cmd=run(f,['--workspace-task-declarations',bundle,'all',args.query,...rootIds]);assert.equal(cmd.status,0,cmd.stderr);
+    assert.deepEqual(JSON.parse(cmd.stdout),all);
+    const noImpact=run(f,['--workspace-task-declarations',badBundle,'all',args.query,...rootIds]);assert.equal(noImpact.status,2);assert.equal(JSON.parse(noImpact.stdout).search,null);
+    await session(f,['--workspace-bundle',bundle],async client=>{
+      assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),[...WORKSPACE_TOOL_NAMES,tool].sort());
+    });
+    await session(f,['--workspace-bundle',bundle,'--task-scope'],async client=>{
+      assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),[...WORKSPACE_TOOL_NAMES,tool,'get_workspace_task_scope','search_workspace_task_declarations'].sort());
+      async function call(input){const raw=await client.callTool({name:'search_workspace_task_declarations',arguments:input});assert.equal(raw.isError??false,false);return WorkspaceOutputs.search_workspace_task_declarations.parse(raw.structuredContent);}
+      assert.deepEqual(await call(args),all);
+      for(const invalid of [{...args,rootIds:['services/missing']},{...args,rootIds:['core/events','core/events']},{...args,category:'invalid'},{...args,path:f.dir}]){
+        const result=await client.callTool({name:'search_workspace_task_declarations',arguments:invalid});assert.equal(result.isError,true);assert.ok(!JSON.stringify(result).includes(f.dir));
+      }
+      for(const n of f.indexed){rmSync(n.root,{recursive:true,force:true});rmSync(n.inventoryPath);rmSync(n.indexPath);}
+      rmSync(bundle);assert.deepEqual(await call(args),all);
+    });
+    await session(f,['--workspace-bundle',badBundle,'--task-scope'],async client=>{
+      const result=await client.callTool({name:'search_workspace_task_declarations',arguments:args});
+      const parsed=WorkspaceOutputs.search_workspace_task_declarations.parse(result.structuredContent);
+      assert.equal(parsed.graphValid,false);assert.equal(parsed.search,null);
+    });
   }finally{f.cleanup();}
 });

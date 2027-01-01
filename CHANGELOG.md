@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional task-scoped declaration search over the complete reviewed root/prerequisite/dependent sets (not a sampled impact list), globally ranked bounded matches, explicit index coverage and per-row task role.
+
 - Added optional offline Studio task scope panel for explicitly selected roots, exact shared dependency/impact counts, reviewed index coverage, and keyboard-navigable related rows. Can combine with revision comparison.
 
 - Added opt-in multi-root workspace task scope in CLI, SDK and portable MCP, with deduplicated prerequisite/dependent overlap, exact coverage counts, bounded static rows and invalid-graph withholding.
