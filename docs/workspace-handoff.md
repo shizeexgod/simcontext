@@ -211,3 +211,34 @@ SDK: `updateWorkspaceHandoff(bundleBytes, selections, prior, updates)`.
 Review changes yourself before rebinding; a matching digest is not an
 endorsement of note semantics, and the tool does not automatically verify
 human factual claims.
+
+
+## Visual memory graph in Obsidian
+
+Export a new self-contained Markdown vault and Canvas from the same guarded
+workspace memory:
+
+```sh
+simcontext --export-workspace-memory-obsidian workspace.bundle.json memory.json new-vault logic /canonical/logic logic.inventory.json world /canonical/world world.inventory.json
+```
+
+Open the output as a separate Obsidian vault. `Workspace.md` links to
+`Memory.md`; the latter lists fresh, stale and missing note IDs. Each note
+links to its available qualified roots, changed resources and known
+prerequisites. Missing roots are plain IDs, not broken graph links. The
+Canvas retains the original graph and adds explicit note-to-root edges.
+
+By default **no note title or summary is exported**. To include fresh reviewed
+note text in this private export, place `--include-fresh-prose` directly after
+the new vault path. Stale/missing prose is always withheld; fresh text is
+rendered as escaped JSON inside a fenced block to avoid turning its links
+or markup into active vault content. Keep private vaults local unless their
+operator explicitly decides to share them.
+
+The complete current selected-byte guard runs before any new vault is
+written. A valid export containing stale/missing note states exits 2; 0 means
+all selected notes fresh, 1 refusal. Choose a new canonical directory outside
+all selected source roots. No existing vault changes, automatic Obsidian
+configuration, watchers, or real-time synchronization. Re-export after
+explicit memory maintenance into another new directory. SDK:
+`exportWorkspaceMemoryObsidianVault(bundleBytes,selections,handoff,newDirectory,options)`.
