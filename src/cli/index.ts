@@ -6,6 +6,7 @@ import { createWorkspaceServer } from '../mcp/workspace.js';
 import { createServer } from '../mcp/server.js';
 import { DemoAdapter } from '../adapters/demo.js';
 import { SnapshotAdapter } from '../adapters/snapshot.js';
+import { createGuardedManifestContext, ManifestGuardError } from '../adapters/guarded.js';
 import { loadManifest, readExplicitJson } from '../project/manifest.js';
 import { captureSourceNavigation, searchSourceNavigation, parseSourceNavigationJson, SourceParserUnavailableError, CSharpParserUnavailableError } from '../source/navigation.js';
 import { captureSourceInventory, checkSourceInventory, parseSourceInventoryJson } from '../source/inventory.js';
@@ -13,6 +14,7 @@ import { captureHandoff, checkHandoff, parseHandoffJson } from '../handoff/revie
 import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from '../context/evaluation.js';
 import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
 import { exportReviewedGodot,GodotExportError } from '../adapters/godot/native.js';
+import { prepareGodotContext } from '../adapters/godot/prepare-context.js';
 import { prepareUnityContext } from '../adapters/unity/prepare-context.js';
 import { captureUnityTextExport, UnityTextParserUnavailableError } from '../adapters/unity/text-capture.js';
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
@@ -43,6 +45,8 @@ Start here
   --doctor [--require <feature>]               Local parser readiness (no project scan)
   --check-manifest <manifest.json>             Validate selected metadata
   --host-config <manifest.json>                Preview local MCP settings
+  --guarded-manifest-host-config <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>]
+  --guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>]
   --demo | --manifest <manifest.json>          Read-only MCP stdio (waits for a client)
 
 Reviewed source and context
@@ -78,6 +82,7 @@ Portable workspaces
 
 Adapters and visualization
   --export-godot <canonical-project-root> <reviewed-selection.json> <new-context.json>
+  --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory>
   --import-unity <reviewed-export.json>
   --check-unity-editor-capture <editor-capture.json>
   --extract-unity-editor-export <editor-capture.json>
@@ -176,9 +181,30 @@ try {
     const result=evaluateHostReceipts(parseContextEvaluationJson(await readExplicitJson(args[1])),
       JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readExplicitJson(args[2],MAX_WORKSPACE_BUNDLE_BYTES))));
     console.log(JSON.stringify(result,null,2));if(!result.qualityGatePassed)process.exitCode=2;
+  } else if(args[0]==='--prepare-godot-context'&&args[1]&&args[2]&&args[3]&&args.length===4){
+    const report=await prepareGodotContext(args[1],args[2],args[3]);console.log(JSON.stringify(report,null,2));
   } else if(args[0]==='--export-godot'&&args[1]&&args[2]&&args[3]&&args.length===4){
     const exported=await exportReviewedGodot(args[1],args[2],args[3]);
     console.log(exported.report?JSON.stringify(exported.report,null,2):'Wrote reviewed Godot resource manifest.');
+  } else if((args[0]==='--guarded-manifest'||args[0]==='--guarded-manifest-host-config')&&args[1]&&args[2]&&args[3]){
+    const root=resolve(args[1]),manifest=resolve(args[2]),baseline=resolve(args[3]);
+    let allowPartialCoverage=false,navPaths:string[]|undefined;
+    for(let i=4;i<args.length;i++){
+      if(args[i]==='--allow-partial-coverage'&&!allowPartialCoverage)allowPartialCoverage=true;
+      else if(args[i]==='--source-navigation'&&!navPaths&&args[i+1]&&args[i+2]&&!args[i+1]!.startsWith('--')&&!args[i+2]!.startsWith('--'))
+        navPaths=[resolve(args[++i]!),resolve(args[++i]!)];
+      else throw new ManifestGuardError('Invalid guarded manifest startup options.');
+    }
+    const sourceNavigation=navPaths?{
+      inventory:parseSourceInventoryJson(await readExplicitJson(navPaths[0]!)),
+      index:parseSourceNavigationJson(await readExplicitJson(navPaths[1]!))
+    }:undefined;
+    const guarded=await createGuardedManifestContext(root,await loadManifest(manifest),
+      parseSourceInventoryJson(await readExplicitJson(baseline)),{allowPartialCoverage,...(sourceNavigation?{sourceNavigation}:{})});
+    if(args[0]==='--guarded-manifest')serveStdio(()=>createServer(guarded.adapter));
+    else console.log(JSON.stringify({mcpServers:{'simcontext-guarded':{command:process.execPath,
+      args:[fileURLToPath(import.meta.url),'--guarded-manifest',root,manifest,baseline,...(allowPartialCoverage?['--allow-partial-coverage']:[]),
+        ...(navPaths?['--source-navigation',...navPaths]:[])]}}},null,2));
   } else if((args[0]==='--guarded-unity'||args[0]==='--guarded-unity-host-config')&&args[1]&&args[2]&&args[3]){
     const root=resolve(args[1]),metadata=resolve(args[2]),baseline=resolve(args[3]);
     let allowPartial=false,navPaths:string[]|undefined;
@@ -437,16 +463,18 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--doctor [--require <feature>] | --demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --diff-workspace-bundles <before.json> <after.json> | --export-workspace-bundle <plan.json> <new-bundle.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ... | --workspace-task-scope <bundle.json> <module/resource> ... | --export-workspace-obsidian <bundle.json> <new-vault-directory> | --evaluate-workspace-task-brief <bundle.json> <cases.json> | --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... | --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope] | --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope] | --check-workspace-bundle <bundle.json> | --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...] | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --prepare-host-evaluation <suite.json> <new-directory> | --check-host-evaluation-artifacts <suite.json> <artifact-id> <file.json> ... | --evaluate-host-receipts <suite.json> <receipt.json> | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --export-godot <canonical-project-directory> <reviewed-selection.json> <new-output.json> | --import-unity <reviewed-export.json> | --check-unity-editor-capture <editor-capture.json> | --extract-unity-editor-export <editor-capture.json> | --compare-unity-evidence <editor-capture.json> <reviewed-text.json> | --capture-unity-asset-revision <canonical-root> <reviewed-export.json> | --check-unity-asset-revision <canonical-root> <current-reviewed-export.json> <baseline.json> | --guarded-unity-host-config <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] | --guarded-unity <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] | --capture-unity-text <canonical-root> <selection.json> <new-reviewed-candidate.json> | --prepare-unity-context <canonical-root> <reviewed-export.json> <new-directory> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--doctor [--require <feature>] | --demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --diff-workspace-bundles <before.json> <after.json> | --export-workspace-bundle <plan.json> <new-bundle.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ... | --workspace-task-scope <bundle.json> <module/resource> ... | --export-workspace-obsidian <bundle.json> <new-vault-directory> | --evaluate-workspace-task-brief <bundle.json> <cases.json> | --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... | --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope] | --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope] | --check-workspace-bundle <bundle.json> | --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...] | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --prepare-host-evaluation <suite.json> <new-directory> | --check-host-evaluation-artifacts <suite.json> <artifact-id> <file.json> ... | --evaluate-host-receipts <suite.json> <receipt.json> | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --export-godot <canonical-project-directory> <reviewed-selection.json> <new-output.json> | --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory> | --import-unity <reviewed-export.json> | --check-unity-editor-capture <editor-capture.json> | --extract-unity-editor-export <editor-capture.json> | --compare-unity-evidence <editor-capture.json> <reviewed-text.json> | --capture-unity-asset-revision <canonical-root> <reviewed-export.json> | --check-unity-asset-revision <canonical-root> <current-reviewed-export.json> <baseline.json> | --guarded-manifest-host-config <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>] | --guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>] | --guarded-unity-host-config <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] | --guarded-unity <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] | --capture-unity-text <canonical-root> <selection.json> <new-reviewed-candidate.json> | --prepare-unity-context <canonical-root> <reviewed-export.json> <new-directory> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
   if(error instanceof GodotExportError){
     console.error('SimContext: '+error.message);
-  } else if(error instanceof UnityGuardError){
+  } else if(error instanceof UnityGuardError||error instanceof ManifestGuardError){
     console.error('SimContext: '+error.message);
   } else if(error instanceof UnityTextParserUnavailableError){
     console.error('SimContext: '+error.message);
+  } else if(args[0]==='--guarded-manifest'||args[0]==='--guarded-manifest-host-config'){
+    console.error('SimContext: guarded manifest startup requires a matching complete inventory, canonical local files and valid reviewed metadata.');
   } else if(args[0]==='--guarded-unity'||args[0]==='--guarded-unity-host-config'){
     console.error('SimContext: guarded Unity startup requires exact reviewed metadata, a complete matching asset revision, canonical local files and matching reviewed navigation artifacts.');
   } else if(args[0]==='--capture-unity-text'){

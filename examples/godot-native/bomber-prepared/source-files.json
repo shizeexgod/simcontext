@@ -1,0 +1,30 @@
+{
+  "sourceFilesVersion": 1,
+  "project": {
+    "id": "godot-bomber-review",
+    "example": true
+  },
+  "files": [
+    {
+      "id": "game-state",
+      "resourceId": "game-state",
+      "path": "gamestate.gd"
+    },
+    {
+      "id": "lobby",
+      "resourceId": "lobby",
+      "path": "lobby.tscn"
+    },
+    {
+      "id": "lobby-script",
+      "resourceId": "lobby-script",
+      "path": "lobby.gd"
+    },
+    {
+      "id": "project-config",
+      "resourceId": "game-state",
+      "path": "project.godot"
+    }
+  ],
+  "snapshotId": "sha256:70b82fd0284c2d3bd5c47c290fb51cd129aa3f7264af1ad1d06c050d6cf677aa"
+}

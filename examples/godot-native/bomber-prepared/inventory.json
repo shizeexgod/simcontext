@@ -1,0 +1,44 @@
+{
+  "inventoryVersion": 1,
+  "project": {
+    "id": "godot-bomber-review",
+    "example": true
+  },
+  "snapshotId": "sha256:70b82fd0284c2d3bd5c47c290fb51cd129aa3f7264af1ad1d06c050d6cf677aa",
+  "complete": true,
+  "files": [
+    {
+      "id": "game-state",
+      "resourceId": "game-state",
+      "path": "gamestate.gd",
+      "state": "present",
+      "bytes": 4545,
+      "digest": "sha256:5402e07b75991acba0df5a482a318bb888f564f05cb286e9c831647d2faf143c"
+    },
+    {
+      "id": "lobby",
+      "resourceId": "lobby",
+      "path": "lobby.tscn",
+      "state": "present",
+      "bytes": 4539,
+      "digest": "sha256:2c781f64d921208af7805a8175059dcddfdff7311daedf70336f051ea5e6e6dc"
+    },
+    {
+      "id": "lobby-script",
+      "resourceId": "lobby-script",
+      "path": "lobby.gd",
+      "state": "present",
+      "bytes": 2620,
+      "digest": "sha256:b3927234d66fbd810f7af5982c647544400fee336ce2e72ec48f3973a7d3017b"
+    },
+    {
+      "id": "project-config",
+      "resourceId": "game-state",
+      "path": "project.godot",
+      "state": "present",
+      "bytes": 6137,
+      "digest": "sha256:01697dc7322434e1cb0d1bdcd82a3a0813e58505f85629576985dfac0d2ed9a7"
+    }
+  ],
+  "inventoryId": "sha256:92386b63fbaa0928c5a7657d9bbe45c7f11643594c0e80697e5e2ba0eb08f3ac"
+}

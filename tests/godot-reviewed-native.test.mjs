@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {parseManifest} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,createGuardedManifestContext} from '../dist/index.js';
 const fixture=fileURLToPath(new URL('../examples/godot-native/',import.meta.url));
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const expected=parseManifest(readFileSync(new URL('../examples/context-evaluation/godot-native-context.json',import.meta.url)));
@@ -151,5 +151,39 @@ test('selection v2 approves script edges without loading script dependencies; pr
     assert.equal(retained.status,0,retained.stderr);assert.deepEqual(JSON.parse(retained.stdout),report);
     assert.equal(parseManifest(readFileSync(changed)).snapshotId,snapshot.snapshotId);
     assert.equal(existsSync(join(project,'tool-ran.txt')),false);assert.equal(existsSync(join(project,'helper-ran.txt')),false);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('native Godot export stays guarded by selected scene, rules, decoration and project bytes',{timeout:120000},async()=>{
+  const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-native-guard-')));
+  try{
+    const project=join(dir,'project');mkdirSync(project);
+    for(const f of ['project.godot','Arena.tscn','SpawnRules.tres','Decor.tres'])copyFileSync(join(fixture,f),join(project,f));
+    const env={...process.env,GODOT_BIN:engine,XDG_CACHE_HOME:join(dir,'cache'),XDG_CONFIG_HOME:join(dir,'config'),XDG_DATA_HOME:join(dir,'data')};
+    const run=(...args)=>spawnSync(process.execPath,[cli,...args],{cwd:dir,env,encoding:'utf8',timeout:35000,maxBuffer:2*1024*1024});
+    const manifest=join(dir,'context.json');const native=run('--export-godot',project,join(fixture,'reviewed-selection.json'),manifest);
+    assert.equal(native.status,0,native.stderr);const snapshot=parseManifest(readFileSync(manifest));
+    assert.equal(snapshot.snapshotId,expected.snapshotId);
+    const files={sourceFilesVersion:1,project:{id:snapshot.manifest.project.id,example:true},snapshotId:snapshot.snapshotId,files:[
+      {id:'arena-scene',resourceId:'arena',path:'Arena.tscn'},{id:'project-config',resourceId:'arena',path:'project.godot'},
+      {id:'rules',resourceId:'spawn-rules',path:'SpawnRules.tres'},{id:'decor',resourceId:'decor',path:'Decor.tres'}]};
+    const baseline=await captureSourceInventory(snapshot,project,files);const inventory=join(dir,'inventory.json');write(inventory,baseline);
+    const guard=await createGuardedManifestContext(project,snapshot,baseline);assert.equal(guard.report.checkedFiles,4);
+    const prepared=join(dir,'prepared');const preparedRun=run('--prepare-godot-context',project,join(fixture,'reviewed-selection.json'),prepared);
+    assert.equal(preparedRun.status,0,preparedRun.stderr);
+    const preparedReport=JSON.parse(preparedRun.stdout);assert.equal(preparedReport.snapshotId,snapshot.snapshotId);
+    assert.equal(preparedReport.selectedResources,3);assert.equal(preparedReport.selectedFiles,4);
+    assert.deepEqual(JSON.parse(readFileSync(join(prepared,'preparation.json'),'utf8')),preparedReport);
+    assert.equal(run('--guarded-manifest-host-config',project,join(prepared,'manifest.json'),join(prepared,'inventory.json')).status,0);
+    assert.equal(run('--prepare-godot-context',project,join(fixture,'reviewed-selection.json'),prepared).status,1);
+
+    assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,0);
+    const rules=join(project,'SpawnRules.tres'),original=readFileSync(rules);writeFileSync(rules,Buffer.concat([original,Buffer.from('\n')]));
+    const refreshed=join(dir,'context-refreshed.json');assert.equal(run('--export-godot',project,join(fixture,'reviewed-selection.json'),refreshed).status,0);
+    assert.equal(parseManifest(readFileSync(refreshed)).snapshotId,snapshot.snapshotId);
+    const refused=run('--guarded-manifest-host-config',project,manifest,inventory);assert.equal(refused.status,1);assert.equal(refused.stdout,'');
+    writeFileSync(rules,original);assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,0);
+    const config=join(project,'project.godot');writeFileSync(config,Buffer.concat([readFileSync(config),Buffer.from('\n')]));
+    assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,1);
   }finally{rmSync(dir,{recursive:true,force:true});}
 });

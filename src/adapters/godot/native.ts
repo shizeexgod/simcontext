@@ -14,6 +14,10 @@ const Selection=z.discriminatedUnion('selectionVersion',[
   z.strictObject({...Metadata,selectionVersion:z.literal(1),resources:z.array(TextResource).min(1).max(32)}),
   z.strictObject({...Metadata,selectionVersion:z.literal(2),resources:z.array(z.union([TextResource,ScriptResource])).min(1).max(32)}),
 ]);
+export function parseReviewedGodotSelection(bytes:Uint8Array){
+  if(!bytes.length||bytes.length>MAX_MANIFEST_BYTES)refuse('Reviewed Godot selection exceeds its byte limit.');
+  return Selection.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+}
 const WorkerRows=z.array(z.strictObject({path:z.string().max(246),dependencies:z.array(z.string().max(246)).max(10)})).min(1).max(32);
 const worker=fileURLToPath(new URL('../../../examples/godot-native/export_reviewed_context.gd',import.meta.url));
 const RESULT='SIMCONTEXT_GODOT_RESULT:', FAILURE='SIMCONTEXT_GODOT_ERROR:';
@@ -66,7 +70,7 @@ export interface GodotReviewedReport {
 export async function exportReviewedGodot(projectPath:string,selectionFile:string,output:string):Promise<{manifest:ProjectManifest;report?:GodotReviewedReport}>{
   try{
     const project=canonicalRoot(projectPath);
-    const chosen=Selection.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readExplicitJson(selectionFile))));
+    const chosen=parseReviewedGodotSelection(await readExplicitJson(selectionFile));
     if(new Set(chosen.resources.map(r=>r.path.normalize('NFC').toLowerCase())).size!==chosen.resources.length)
       refuse('Select distinct reviewed resource paths.');
     const {selectionVersion,resources,...metadata}=chosen;

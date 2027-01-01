@@ -4,7 +4,7 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It exposes a standard MCP interface intended for compatible clients, including Claude Code and Codex. No proprietary engine, no paid cloud, no LLM of its own.
 
-**Current development candidate: 0.16.0-preview.3.** Install the verified CI archive when available; this is not a claim of npm registry publication.
+**Current development candidate: 0.16.0-preview.4.** Install the verified CI archive when available; this is not a claim of npm registry publication.
 
 The current source provides:
 - Versioned **Project Context Manifests**, deterministic graphs, local adaptive context and reviewed known-answer quality gates.
@@ -157,3 +157,5 @@ Optional [Editor-only C# bridge candidate](examples/unity-editor/README.md) prov
 ### Paired external host evaluation
 
 [Prepare identical task prompts, verify exact artifact identities, and score operator-supplied observations](docs/host-evaluation.md). Includes independent Godot C# navigation and source-verification tasks. Reports correct answers separately from availability/use of SimContext and whole-session counters; actual host experiments are pending. No model invocation or payment.
+
+[Guarded manifest startup and one-step native Godot preparation](docs/guarded-manifest.md) bind an explicitly reviewed dependency snapshot to selected local file fingerprints; stale bytes refuse a new session. An already running session remains static.

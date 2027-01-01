@@ -62,3 +62,18 @@ npm run test:godot-native-package
 Both explicit native commands require a working Godot 4 binary and fail if tests are skipped, cancelled, missing or unsuccessful. Optionally set `SIMCONTEXT_GODOT_EXPECTED_VERSION=4.8.stable.official.6b1d9928d` to enforce the same engine version locally; set `GODOT_BIN` for your chosen trusted executable. The focused native package gate uses an isolated tarball install without the optional TypeScript parser, not the full Node package suite. CI pin source: [official Godot 4.8 stable release](https://github.com/godotengine/godot-builds/releases/tag/4.8-stable) and [release asset metadata](https://api.github.com/repos/godotengine/godot-builds/releases/tags/4.8-stable). Native Linux Godot 4.8 tested; other engine versions/platforms are not yet established by that test.
 
 References: [Godot command line](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html), [ResourceLoader.get_dependencies](https://docs.godotengine.org/en/stable/classes/class_resourceloader.html#class-resourceloader-method-get-dependencies).
+
+## One-step native preparation and guarded MCP
+
+Use the explicit reviewed selection with the trusted installed local Godot
+engine and a new output directory outside the input project:
+
+```sh
+simcontext --prepare-godot-context /canonical/project reviewed-selection.json /absolute/new-context
+simcontext --guarded-manifest-host-config /canonical/project /absolute/new-context/manifest.json /absolute/new-context/inventory.json
+```
+
+See [guarded-manifest.md](../../docs/guarded-manifest.md). The selected
+resource bytes and project.godot are fingerprinted on both sides of
+native metadata enumeration; local byte drift refuses startup even if
+the declared dependency graph has not changed.

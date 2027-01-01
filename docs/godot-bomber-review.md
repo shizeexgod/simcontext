@@ -112,3 +112,34 @@ The standard source and installed-package tests replay the exact static
 metadata fixture and independent cases; they do not download or run the
 upstream game in CI. The native verification above is a separate local
 exercise.
+
+## Native preparation and startup freshness proof
+
+The same six exact public demo Git blobs and MIT license were independently
+rechecked for the one-step preparation on local Godot 4.8
+`4.8.stable.official.6b1d9928d`. It returned the same reviewed snapshot
+`sha256:70b82fd0284c2d3bd5c47c290fb51cd129aa3f7264af1ad1d06c050d6cf677aa`
+and [four-file inventory](../examples/godot-native/bomber-prepared/inventory.json)
+`sha256:92386b63fbaa0928c5a7657d9bbe45c7f11643594c0e80697e5e2ba0eb08f3ac`.
+The exact [file selection](../examples/godot-native/bomber-prepared/source-files.json)
+and [preparation report](../examples/godot-native/bomber-prepared/preparation.json)
+are included without upstream source. The two UID companion files were
+present in the reviewed source copy but not fingerprinted by this narrower
+prepared selection; this is not complete project/runtime coverage.
+
+The official MCP stdio client launched through the generic guarded config,
+reported valid graph and load order game-state, lobby-script, lobby. A
+single added newline to lobby.gd in a disposable separate copy refused
+the old guarded startup, while no original file was changed. This was a
+real local engine metadata capture and protocol test, not model-host or
+gameplay execution.
+
+```sh
+simcontext --prepare-godot-context /canonical/bomber-slice bomber-review-selection.json /absolute/new-context
+simcontext --guarded-manifest-host-config /canonical/bomber-slice /absolute/new-context/manifest.json /absolute/new-context/inventory.json
+```
+
+For reproducing the pinned guard without exporting again, provide the exact
+original source slice, the bundled context-evaluation/bomber-context.json
+manifest and the prepared inventory above. No source is read after MCP
+startup.
