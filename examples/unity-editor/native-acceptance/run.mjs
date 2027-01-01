@@ -34,7 +34,7 @@ export function prepareProject(project,version,token){
   copyFileSync(join(here,'..','Editor','SimContextCaptureWindow.cs'),join(project,'Assets','SimContextNativeFixture','Editor','SimContextCaptureWindow.cs'));
 }
 const writeJson=(path,data)=>writeFileSync(path,JSON.stringify(data,null,2)+'\n',{encoding:'utf8',flag:'wx'});
-function cliCheck(args,expected){
+export function cliCheck(args,expected){
   const result=spawnSync(process.execPath,[cli,...args],{encoding:'utf8',timeout:20000,maxBuffer:2*1024*1024});
   if(result.error||result.status!==expected)throw new Error('Installed CLI check failed: '+args[0]+' (expected '+expected+', received '+result.status+')');
   return JSON.parse(result.stdout);

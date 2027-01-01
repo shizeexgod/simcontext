@@ -134,3 +134,42 @@ oracle, prepare a fresh minimal fixture, verify refusal of malformed inputs,
 and round-trip the partial graph through the official MCP stdio client.
 C# syntax is tested with the pinned grammar; no claim of Editor compilation,
 native run or Unity scene compatibility follows from those tests.
+
+
+### Additional native scene/prefab and GUID-move acceptance candidate
+
+A separate opt-in fixture extends the basic ScriptableObject runner. It
+creates an empty scene, an authored prefab with a data-only component
+referencing a ScriptableObject, and an unrelated decoy. Captures are
+complete, omit only the referenced Value asset, and rename the prefab
+through the official AssetDatabase move API. The oracle requires the
+scene-to-prefab and prefab-to-component/value direct references, checks
+exact missing GUIDs after omission, rejects any decoy consumer, and
+requires the moved prefab's original GUID and all edges to be preserved.
+The portable snapshot diff must identify one path description change and
+the scene as downstream. Other observed imported references are preserved,
+not made up or assumed to be build/runtime dependencies.
+
+```sh
+npm run test:unity-native-scene -- --unity /absolute/path/to/Unity --version 6000.0.1f1 --output /absolute/new-scene-output
+# or in an installed package:
+node node_modules/simcontext/examples/unity-editor/native-acceptance/run-scene.mjs --unity /absolute/path/to/Unity --version 6000.0.1f1 --output /absolute/new-scene-output
+```
+
+The runner accepts an existing trusted Unity 6 executable with the exact
+version, uses a fresh disposable project and never modifies an existing
+user project, installs Unity or activates a license. It records all three
+captures, reviewed exports, manifests, move diff and editor log. Only a
+successful observed process, oracle and installed CLI round-trip produce
+`native-scene-report.json`; otherwise the fixture is retained for local
+diagnosis. Do not publish raw Editor logs without review.
+
+The current shipped candidate passes pinned C# syntax tests and an offline
+synthetic oracle/installed CLI/MCP test. **It has not been compiled or run
+in an actual Unity Editor.** Imported built-in or unexpected dependency
+rows may block the first real run; investigate the real captures rather
+than weakening the oracle or claiming support.
+
+Relevant official API documentation: [direct dependencies](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/AssetDatabase.GetDependencies.html),
+[save prefab](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/PrefabUtility.SaveAsPrefabAsset.html),
+[move asset](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/AssetDatabase.MoveAsset.html).
