@@ -166,3 +166,48 @@ selected-file guard exits 1 without a report. Review updated case expectations
 and inventory pins after intentional edits; don't silently recapture stale
 notes. This is local metadata recall and serialization evidence, not measured
 host token savings, inference quality, or a live/atomic check.
+
+
+## Selective human-reviewed memory maintenance
+
+When selected source bytes change, review the affected notes, not the entire
+memory. Supply a bounded JSON edit proposal from a trusted reviewer:
+
+```json
+{
+  "workspaceNotesUpdateVersion": 1,
+  "workspace": {"id":"review-lab","example":true},
+  "expectedHandoffId":"sha256:<exact prior handoff ID>",
+  "replacements":[
+    {"id":"scene-context","kind":"decision","title":"Revised scene contract","summary":"Reviewed the updated view and its prerequisites.","rootIds":["world/view"]}
+  ],
+  "removeIds":[]
+}
+```
+
+`expectedHandoffId` must be the exact 64-hex identity from the prior
+artifact. A replacement of an existing ID explicitly rebinds that note
+to the current reviewed qualified prerequisite graph and bytes. A new ID
+adds a note. Only existing IDs may be removed, with no duplicate edits or
+overlap. The result must retain 1–16 notes. Untouched notes are carried
+forward with **their original reference digests**, not silently recaptured.
+Their prose remains withheld whenever those pins no longer match. The
+new artifact's `basedOn` records its preparation revision, not a certificate
+that all historical notes are fresh.
+
+```sh
+simcontext --update-workspace-handoff workspace.bundle.json old-memory.json reviewed-updates.json new-memory.json logic /canonical/logic logic.inventory.json world /canonical/world world.inventory.json
+```
+
+The CLI checks the complete current selection once and writes only a new
+artifact; it never modifies the prior memory or invents/edits note prose.
+The stdout report contains added/replaced/removed and retained-fresh/stale
+IDs, not note text. Exit 0 = resulting notes all fresh, 2 = output was
+written but retained stale/missing notes still require review, 1 = refusal
+(no output written). Use the usual handoff check or guarded MCP with the
+new reviewed artifact. A stale note is intentionally kept in the local
+artifact for human review; it is never automatically exposed to agents.
+SDK: `updateWorkspaceHandoff(bundleBytes, selections, prior, updates)`.
+Review changes yourself before rebinding; a matching digest is not an
+endorsement of note semantics, and the tool does not automatically verify
+human factual claims.

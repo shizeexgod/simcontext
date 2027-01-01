@@ -17,6 +17,8 @@ const fields={id:ResourceId,kind:z.enum(['decision','handoff']),title:text(100),
   rootIds:WorkspaceInputs.get_workspace_task_scope.shape.rootIds};
 const Note=z.strictObject(fields);
 const Review=z.strictObject({workspaceNotesVersion:z.literal(1),workspace,notes:z.array(Note).min(1).max(16)});
+const Update=z.strictObject({workspaceNotesUpdateVersion:z.literal(1),workspace,expectedHandoffId:hash,
+  replacements:z.array(Note).max(16),removeIds:z.array(ResourceId).max(16)});
 const Reference=z.strictObject({qualifiedId:QualifiedWorkspaceId,digest:hash});
 const SavedNote=z.strictObject({...fields,references:z.array(Reference).min(1).max(128)});
 const Body=z.strictObject({workspaceHandoffVersion:z.literal(1),workspace,basedOn:z.strictObject({bundleId:hash,workspacePlanId:hash}),
@@ -66,6 +68,18 @@ async function checkedScope(bytes:Uint8Array,selections:readonly WorkspaceFreshn
   return {bundle,report,workspace:bundle.plan.workspace,bundleId:bundle.bundleId,workspacePlanId:report.workspacePlanId,graph,pins,
     checkedFiles:report.coverage.checkedFiles};
 }
+type CurrentScope=Awaited<ReturnType<typeof checkedScope>>;
+function bindNote(current:CurrentScope,n:z.output<typeof Note>){
+  const scope=prerequisiteScope(current.graph,n.rootIds);
+  if(!scope.valid||scope.missing.length)throw new Error('Reviewed workspace note has missing or invalid roots.');
+  return {...n,rootIds:sorted(n.rootIds),references:scope.present.map(qualifiedId=>({qualifiedId,digest:current.pins.get(qualifiedId)!}))};
+}
+function makeHandoff(current:CurrentScope,notes:readonly z.output<typeof SavedNote>[]){
+  const body=Body.parse({workspaceHandoffVersion:1,workspace:current.workspace,
+    basedOn:{bundleId:current.bundleId,workspacePlanId:current.workspacePlanId},notes:order(notes)});
+  uniqueNotes(body.notes);
+  return bounded(Artifact.parse({...body,handoffId:digest(body)}));
+}
 function validateArtifact(raw:unknown){
   const saved=bounded(Artifact.parse(raw));uniqueNotes(saved.notes);
   const {handoffId,...body}=saved;
@@ -82,14 +96,7 @@ function validateArtifact(raw:unknown){
 export async function captureWorkspaceHandoff(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],notes:unknown):Promise<ReviewedWorkspaceHandoff>{
   const input=bounded(Review.parse(notes));uniqueNotes(input.notes);
   const current=await checkedScope(bytes,selections);sameWorkspace(input.workspace,current.workspace);
-  const captured=order(input.notes).map(n=>{
-    const scope=prerequisiteScope(current.graph,n.rootIds);
-    if(!scope.valid||scope.missing.length)throw new Error('Reviewed workspace note has missing or invalid roots.');
-    return {...n,rootIds:sorted(n.rootIds),references:scope.present.map(qualifiedId=>({qualifiedId,digest:current.pins.get(qualifiedId)!}))};
-  });
-  const body=Body.parse({workspaceHandoffVersion:1,workspace:current.workspace,
-    basedOn:{bundleId:current.bundleId,workspacePlanId:current.workspacePlanId},notes:captured});
-  return bounded(Artifact.parse({...body,handoffId:digest(body)}));
+  return makeHandoff(current,input.notes.map(n=>bindNote(current,n)));
 }
 
 /** Recheck current explicit local inputs before trusting the reviewed pins.
@@ -103,6 +110,10 @@ export async function checkWorkspaceHandoff(bytes:Uint8Array,selections:readonly
 export async function checkWorkspaceHandoffScope(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],artifact:unknown){
   const saved=validateArtifact(artifact);
   const current=await checkedScope(bytes,selections);sameWorkspace(saved.workspace,current.workspace);
+  const check=inspectNotes(saved,current);
+  return {check,bundle:current.bundle,report:current.report,graph:current.graph};
+}
+function inspectNotes(saved:ReviewedWorkspaceHandoff,current:CurrentScope){
   const freshNotes:z.output<typeof Note>[]=[];
   const notes=order(saved.notes).map(n=>{
     const scope=prerequisiteScope(current.graph,n.rootIds),oldIds=sorted(n.references.map(r=>r.qualifiedId));
@@ -113,14 +124,42 @@ export async function checkWorkspaceHandoffScope(bytes:Uint8Array,selections:rea
     if(status==='fresh')freshNotes.push(Note.parse({id:n.id,kind:n.kind,title:n.title,summary:n.summary,rootIds:n.rootIds}));
     return {id:n.id,kind:n.kind,status,rootIds:n.rootIds,coveredResourceIds:scope.present,missingResources,changedResources,scopeChanged};
   });
-  const check=bounded({schema:'simcontext-workspace-handoff-check/v1' as const,
+  return bounded({schema:'simcontext-workspace-handoff-check/v1' as const,
     evidence:'reviewed-qualified-prerequisites-and-selected-byte-check' as const,verifiedLive:false as const,atomicWorkspaceCheck:false as const,
     workspace:current.workspace,handoffId:saved.handoffId,basedOn:saved.basedOn,
     current:{bundleId:current.bundleId,workspacePlanId:current.workspacePlanId},checkedFiles:current.checkedFiles,
     allFresh:notes.every(n=>n.status==='fresh'),notes,freshNotes});
-  return {check,bundle:current.bundle,report:current.report,graph:current.graph};
 }
 
+/** Explicit owner-reviewed replacements/removals only. Retain untouched note
+ * bindings exactly, including stale/missing ones; never silently certify old
+ * prose against new source bytes. The entire current selection is checked once. */
+export async function updateWorkspaceHandoff(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],
+  artifact:unknown,update:unknown){
+  const saved=validateArtifact(artifact),input=bounded(Update.parse(update));
+  sameWorkspace(saved.workspace,input.workspace);uniqueNotes(input.replacements);
+  if(saved.handoffId!==input.expectedHandoffId)throw new Error('Prior workspace handoff identity does not match.');
+  const remove=new Set(input.removeIds),replacementIds=new Set(input.replacements.map(n=>n.id));
+  const oldIds=new Set(saved.notes.map(n=>n.id));
+  if((!remove.size&&!replacementIds.size)||remove.size!==input.removeIds.length||
+    [...remove].some(id=>!oldIds.has(id)||replacementIds.has(id)))throw new Error('Choose explicit distinct note replacements or removals.');
+  const retained=saved.notes.filter(n=>!remove.has(n.id)&&!replacementIds.has(n.id));
+  if(retained.length+input.replacements.length<1||retained.length+input.replacements.length>16)
+    throw new Error('Keep one to sixteen reviewed notes.');
+  const current=await checkedScope(bytes,selections);sameWorkspace(input.workspace,current.workspace);
+  const revised=makeHandoff(current,[...retained,...input.replacements.map(n=>bindNote(current,n))]);
+  const checked=inspectNotes(revised,current);
+  const retainedIds=new Set(retained.map(n=>n.id));
+  const report=bounded({schema:'simcontext-workspace-handoff-update/v1' as const,
+    evidence:'explicit-reviewed-note-edits-and-selected-byte-check' as const,verifiedLive:false as const,atomicWorkspaceCheck:false as const,
+    beforeHandoffId:saved.handoffId,handoffId:revised.handoffId,checkedFiles:current.checkedFiles,
+    basedOn:revised.basedOn,addedIds:sorted([...replacementIds].filter(id=>!oldIds.has(id))),
+    replacedIds:sorted([...replacementIds].filter(id=>oldIds.has(id))),removedIds:sorted(remove),
+    retainedFreshIds:checked.notes.filter(n=>retainedIds.has(n.id)&&n.status==='fresh').map(n=>n.id),
+    retainedStaleOrMissingIds:checked.notes.filter(n=>retainedIds.has(n.id)&&n.status!=='fresh').map(n=>n.id),
+    noteCount:revised.notes.length,allFresh:checked.allFresh});
+  return {artifact:revised,report};
+}
 
 type CheckedMemoryScope=Awaited<ReturnType<typeof checkWorkspaceHandoffScope>>;
 /** Internal shared relevance rule for portable and frozen MCP memory. */

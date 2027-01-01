@@ -29,7 +29,7 @@ import {prepareWorkspaceContext,type WorkspacePreparationSelection} from '../pro
 import { evaluateWorkspaceTaskMemory } from '../project/memory-evaluation.js';
 import { evaluateWorkspaceTaskBrief } from '../project/task-evaluation.js';
 import { createWorkspaceTaskBrief, createGuardedWorkspaceTaskBrief, createGuardedWorkspaceMemoryTaskBrief } from '../project/task-brief.js';
-import {captureWorkspaceHandoff,checkWorkspaceHandoff,createGuardedWorkspaceMemoryContext} from '../project/workspace-handoff.js';
+import {captureWorkspaceHandoff,checkWorkspaceHandoff,updateWorkspaceHandoff,createGuardedWorkspaceMemoryContext} from '../project/workspace-handoff.js';
 import { createWorkspaceRevisionBrief } from '../project/revision-brief.js';
 import { MAX_WORKSPACE_BUNDLE_BYTES,serializeWorkspaceBundle,loadWorkspaceBundle,parseWorkspaceBundle } from '../project/workspace-bundle.js';
 import { analyzeGraph } from '../project/graph.js';
@@ -82,6 +82,7 @@ Portable workspaces
   --guarded-workspace-bundle <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--baseline-inventory <module> <json> ...] [--task-scope] [--memory <handoff.json>] <module> <root> <inventory.json> ...
   --capture-workspace-handoff <bundle.json> <reviewed-notes.json> <new-handoff.json> <module> <root> <inventory> ...
   --check-workspace-handoff <bundle.json> <handoff.json> <module> <root> <inventory> ...
+  --update-workspace-handoff <bundle.json> <prior-handoff.json> <reviewed-updates.json> <new-handoff.json> <module> <root> <inventory> ...
   --evaluate-workspace-task-memory <bundle.json> <handoff.json> <cases.json> <module> <root> <inventory> ...
   --check-workspace-freshness <bundle.json> [--allow-partial-coverage] <module> <root> <inventory.json> ...
   --check-workspace-bundle <bundle.json>
@@ -383,6 +384,14 @@ try {
     const result=await captureWorkspaceHandoff(bytes,selections,reviewed);
     writeFileSync(args[3],JSON.stringify(result,null,2)+'\n',{encoding:'utf8',flag:'wx'});
     console.log(JSON.stringify({handoffId:result.handoffId,basedOn:result.basedOn,notes:result.notes.length,verifiedLive:false}));
+  } else if(args[0]==='--update-workspace-handoff'&&args[1]&&args[2]&&args[3]&&args[4]){
+    if(!args[4].toLowerCase().endsWith('.json'))throw new Error('Choose a new handoff JSON output.');
+    const {selections}=await workspaceByteSelections(args.slice(5));
+    const result=await updateWorkspaceHandoff(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,
+      parseHandoffJson(await readExplicitJson(args[2])),parseHandoffJson(await readExplicitJson(args[3])));
+    writeFileSync(args[4],JSON.stringify(result.artifact,null,2)+'\n',{encoding:'utf8',flag:'wx'});
+    console.log(JSON.stringify(result.report,null,2));
+    if(!result.report.allFresh)process.exitCode=2;
   } else if(args[0]==='--evaluate-workspace-task-memory'&&args[1]&&args[2]&&args[3]){
     const {selections}=await workspaceByteSelections(args.slice(4));
     const result=await evaluateWorkspaceTaskMemory(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,
@@ -652,7 +661,7 @@ try {
     console.error('SimContext: choose a new directory for this workspace snapshot. Existing destinations were not modified.');
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
-  } else if(args[0]==='--capture-workspace-handoff'||args[0]==='--check-workspace-handoff'){
+  } else if(args[0]==='--capture-workspace-handoff'||args[0]==='--check-workspace-handoff'||args[0]==='--update-workspace-handoff'){
     console.error('SimContext: workspace handoff requires complete checked module inventories, valid scoped notes and matching reviewed artifacts. Existing outputs are never overwritten.');
   } else if(args[0]==='--prepare-workspace-context'&&!(error instanceof SourceParserUnavailableError)&&!(error instanceof CSharpParserUnavailableError)){
     console.error('SimContext: preparation requires exact reviewed module snapshots, complete file selections and a new canonical output outside all project roots.');
