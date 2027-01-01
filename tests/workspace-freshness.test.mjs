@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,realpathSync,appendFileSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,realpathSync,appendFileSync,existsSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -175,4 +175,39 @@ test('guarded workspace launch rejects partial coverage without explicit opt-in,
   assert.equal(preview('--baseline',...args).status,1);
   appendFileSync(join(modules[0].root,'shared.txt'),'changed');
   assert.equal(preview('--allow-partial-coverage',...partialArgs).status,1);
+}));
+
+test('guarded portable task handoff binds reviewed byte coverage, respects budgets and refuses stale or partial input',()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const input={rootIds:['logic/shared'],format:'markdown',maxBytes:4096,maxTokens:1000};
+  const brief=await createGuardedWorkspaceTaskBrief(bundle,modules,input);
+  assert.equal(brief.bytes,Buffer.byteLength(brief.text));assert.equal(brief.tokens,countTokens(brief.text));
+  assert.ok(brief.bytes<=input.maxBytes&&brief.tokens<=input.maxTokens);
+  const parsed=JSON.parse(brief.text.split('\n').find(x=>x.startsWith('{')));
+  assert.equal(parsed.verifiedLive,false);
+  assert.deepEqual(parsed.freshness,{evidence:'selected-byte-check-at-export',atomicWorkspaceCheck:false,
+    checkedFiles:7,coveredResources:7,totalResources:7,
+    modules:modules.map(m=>({moduleId:m.moduleId,inventoryId:m.inventory.inventoryId}))});
+  const regular=JSON.parse(createWorkspaceTaskBrief(bundle,{...input,format:'json'}).text);
+  const {freshness,...staticFields}=parsed;
+  assert.deepEqual(staticFields,regular);
+  assert.equal(brief.text.includes(dir),false);
+  assert.deepEqual(await createGuardedWorkspaceTaskBrief(bundle,[...modules].reverse(),input),brief);
+  const run=(output,...tail)=>spawnSync(process.execPath,[cli,'--export-workspace-task-brief',bundleFile,output,'logic/shared',...tail],{cwd:dir,encoding:'utf8',timeout:15000});
+  const output=join(dir,'brief.md');const made=run(output,'--max-bytes','4096','--max-tokens','1000','--guarded-modules',...args);
+  assert.equal(made.status,0,made.stderr);assert.equal(readFileSync(output,'utf8'),brief.text);
+  assert.equal(run(output,'--guarded-modules',...args).status,1);assert.equal(readFileSync(output,'utf8'),brief.text);
+  const absent=join(dir,'refused.json');
+  assert.equal(run(absent,'--max-bytes','512','--max-tokens','128','--guarded-modules',...args).status,1);
+  assert.equal(run(absent,'--guarded-modules',...args.slice(0,3)).status,1);
+  assert.equal(run(absent,'--guarded-modules',...args,'--max-bytes','4096').status,1);
+  const selection=selectionFor(stages[0].snapshot);selection.files=selection.files.slice(0,2);
+  const partial=await captureSourceInventory(stages[0].snapshot,modules[0].root,selection);
+  const partialFile=join(dir,'partial.json');writeFileSync(partialFile,encode(partial));
+  assert.equal(run(absent,'--guarded-modules',args[0],args[1],partialFile,...args.slice(3)).status,1);
+  await assert.rejects(()=>createGuardedWorkspaceTaskBrief(bundle,[{...modules[0],inventory:partial},modules[1]],input),WorkspaceFreshnessError);
+  appendFileSync(join(modules[0].root,'shared.txt'),'changed');
+  await assert.rejects(()=>createGuardedWorkspaceTaskBrief(bundle,modules,input),WorkspaceFreshnessError);
+  const refused=run(absent,'--guarded-modules',...args);assert.equal(refused.status,1);assert.equal(refused.stdout,'');
+  assert.match(refused.stderr,/freshness gate failed/);assert.equal(existsSync(absent),false);
+  assert.equal(readFileSync(output,'utf8'),brief.text);
 }));

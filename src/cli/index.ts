@@ -25,7 +25,7 @@ import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, cre
 import { compareWorkspaceBundles } from '../project/workspace-diff.js';
 import { checkWorkspaceFreshness, createGuardedWorkspaceContext, WorkspaceFreshnessError, type WorkspaceFreshnessSelection } from '../project/workspace-freshness.js';
 import { evaluateWorkspaceTaskBrief } from '../project/task-evaluation.js';
-import { createWorkspaceTaskBrief } from '../project/task-brief.js';
+import { createWorkspaceTaskBrief, createGuardedWorkspaceTaskBrief } from '../project/task-brief.js';
 import { createWorkspaceRevisionBrief } from '../project/revision-brief.js';
 import { MAX_WORKSPACE_BUNDLE_BYTES,serializeWorkspaceBundle,loadWorkspaceBundle,parseWorkspaceBundle } from '../project/workspace-bundle.js';
 import { analyzeGraph } from '../project/graph.js';
@@ -83,6 +83,7 @@ Portable workspaces
   --workspace-task-scope <bundle.json> <module/resource> ...
   --evaluate-workspace-task-brief <bundle.json> <cases.json>
   --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... [--declarations <category> <query>] [--max-bytes <n>] [--max-tokens <n>]
+  --export-workspace-task-brief ... --guarded-modules <module> <root> <inventory> ...
   --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ...
   --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...]
 
@@ -154,6 +155,17 @@ async function workspaceArtifacts(tail:string[],plan:ReviewedWorkspacePlan){
     for(const n of navigationPaths) navigation.push({moduleId:n.moduleId,inventory:await sourceArtifact(n.inventoryPath),
       index:parseSourceNavigationJson(await readExplicitJson(n.indexPath))});
     return {tail,selections,navigation,navigationPaths};
+}
+async function workspaceByteSelections(rest:string[]){
+  if(rest.length<6||rest.length>24||rest.length%3!==0||rest.some(arg=>!arg||arg.startsWith('--')))
+    throw new Error('Select explicit module/root/inventory triplets.');
+  const selections:WorkspaceFreshnessSelection[]=[],paths:string[]=[];
+  for(let i=0;i<rest.length;i+=3){
+    const moduleId=rest[i]!,root=resolve(rest[i+1]!),inventoryPath=resolve(rest[i+2]!);
+    selections.push({moduleId,root,inventory:parseSourceInventoryJson(await readExplicitJson(inventoryPath))});
+    paths.push(moduleId,root,inventoryPath);
+  }
+  return {selections,paths};
 }
 try {
   if(args.length===1&&(args[0]==='--version'||args[0]==='-v')){
@@ -283,7 +295,7 @@ try {
     const format=args[2].toLowerCase().endsWith('.md')?'markdown':args[2].toLowerCase().endsWith('.json')?'json':undefined;
     if(!format)throw new Error('Choose a new Markdown or JSON file.');
     const rootIds:string[]=[], options:{rootIds:string[];format:string;declaration?:{category:string;query:string};maxBytes?:number;maxTokens?:number}={rootIds,format};
-    let i=3;
+    let i=3,guarded:WorkspaceFreshnessSelection[]|undefined;
     while(args[i]&&!args[i]!.startsWith('--'))rootIds.push(args[i++]!);
     for(;i<args.length;i++){
       if(args[i]==='--declarations'&&!options.declaration&&args[i+1]&&args[i+2]&&!args[i+2]!.startsWith('--')){
@@ -292,9 +304,12 @@ try {
         const key=args[i]==='--max-bytes'?'maxBytes':'maxTokens';
         if(options[key]!==undefined)throw new Error('Duplicate budget.');
         options[key]=Number(args[++i]);
+      }else if(args[i]==='--guarded-modules'){
+        guarded=(await workspaceByteSelections(args.slice(i+1))).selections;break;
       }else throw new Error('Invalid task brief option.');
     }
-    const brief=createWorkspaceTaskBrief(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),options);
+    const bytes=await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES);
+    const brief=guarded?await createGuardedWorkspaceTaskBrief(bytes,guarded,options):createWorkspaceTaskBrief(bytes,options);
     writeFileSync(args[2],brief.text,{encoding:'utf8',flag:'wx'});
     console.log(JSON.stringify({bytes:brief.bytes,tokens:brief.tokens,tokenMethod:brief.tokenMethod,verifiedLive:false}));
   } else if(args[0]==='--workspace-task-declarations'&&args[1]&&args[2]&&args[3]&&args.length>=5&&args.length<=12){
@@ -317,15 +332,7 @@ try {
       else if(!checkOnly&&flag==='--task-scope'&&!enableTaskScope)enableTaskScope=true;
       else throw new Error('Unexpected guarded workspace option.');
     }
-    const rest=args.slice(start);
-    if(rest.length<6||rest.length>24||rest.length%3!==0||rest.some(arg=>!arg||arg.startsWith('--')))
-      throw new Error('Select explicit module/root/inventory triplets.');
-    const selections:WorkspaceFreshnessSelection[]=[],paths:string[]=[];
-    for(let i=0;i<rest.length;i+=3){
-      const moduleId=rest[i]!,root=resolve(rest[i+1]!),inventoryPath=resolve(rest[i+2]!);
-      selections.push({moduleId,root,inventory:parseSourceInventoryJson(await readExplicitJson(inventoryPath))});
-      paths.push(moduleId,root,inventoryPath);
-    }
+    const {selections,paths}=await workspaceByteSelections(args.slice(start));
     const path=resolve(args[1]),bytes=await readExplicitJson(path,MAX_WORKSPACE_BUNDLE_BYTES);
     if(checkOnly){
       const result=await checkWorkspaceFreshness(bytes,selections,{allowPartialCoverage});

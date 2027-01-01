@@ -21,6 +21,8 @@
 - 0.16.0-preview.4 development candidate — native Unity acceptance harness (actual Editor run pending), local engine-neutral guarded context, one-step native Godot context preparation with exact selected byte fingerprints.
 - 0.16.0-preview.5 development candidate — selected local-file preflight, qualified workspace freshness and guarded immutable workspace MCP startup (including optional review scopes). No live or atomic workspace claim; actual external model evaluation remains pending.
 
+- 0.16.0-preview.6 development candidate — incremental reviewed source declaration refresh and guarded portable task context handoff; exact selected-byte evidence and budgets, no real-time or host savings claim.
+
 ## Near-term
 
 - Evaluate practical source navigation with real tasks; explore semantic navigation and evaluate optional static MCP search against representative developer tasks

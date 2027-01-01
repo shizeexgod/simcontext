@@ -2,6 +2,7 @@ import {z} from 'zod';
 import {WorkspaceInputs} from '../contracts/workspace.js';
 import {countTokens} from '../context/tokens.js';
 import {parseWorkspaceBundle} from './workspace-bundle.js';
+import {createGuardedWorkspaceContext,type WorkspaceFreshnessSelection,type WorkspaceFreshnessReport} from './workspace-freshness.js';
 
 const Options=z.strictObject({
   rootIds:WorkspaceInputs.get_workspace_task_scope.shape.rootIds,
@@ -16,7 +17,18 @@ const sample={maxRows:32,maxBytes:8192,maxTokens:2048} as const;
  * The complete serialized file, including metadata and Markdown wrapper, obeys both limits.
  * Counts describe the selected reviewed graph, not live project state. */
 export function createWorkspaceTaskBrief(bytes:Uint8Array,input:unknown){
-  const options=Options.parse(input),bundle=parseWorkspaceBundle(bytes);
+  return renderTaskBrief(parseWorkspaceBundle(bytes),Options.parse(input));
+}
+
+/** Recheck every explicitly reviewed module before emitting a portable task
+ * brief. No partial coverage, automatic discovery, live or atomic claim. */
+export async function createGuardedWorkspaceTaskBrief(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],input:unknown){
+  const options=Options.parse(input);
+  const {bundle,report}=await createGuardedWorkspaceContext(bytes,selections);
+  return renderTaskBrief(bundle,options,report);
+}
+
+function renderTaskBrief(bundle:ReturnType<typeof parseWorkspaceBundle>,options:z.output<typeof Options>,freshness?:WorkspaceFreshnessReport){
   const scope=bundle.view.taskScope({rootIds:options.rootIds,...sample});
   if(!scope.graphValid||!scope.scope)throw new Error('Task brief requires a valid reviewed graph.');
   const selected=scope.scope;
@@ -33,6 +45,10 @@ export function createWorkspaceTaskBrief(bytes:Uint8Array,input:unknown){
     const result={
       schema:'simcontext-task-brief/v1',bundleId:bundle.bundleId,workspacePlanId:scope.workspacePlanId,
       workspace:scope.workspace,verifiedLive:false,selectedResources:scope.selectedResources,
+      ...(freshness?{freshness:{evidence:'selected-byte-check-at-export',atomicWorkspaceCheck:false,
+        checkedFiles:freshness.coverage.checkedFiles,coveredResources:freshness.coverage.coveredResources,
+        totalResources:freshness.coverage.totalResources,
+        modules:freshness.modules.map(row=>({moduleId:row.moduleId,inventoryId:row.inventoryId}))}}:{}),
       roots:scope.roots,totals:selected.totals,
       related:{matched:selected.matchedRows,returned:related.length,truncated:related.length<selected.matchedRows,rows:related},
       declarations:options.declaration?search?{
