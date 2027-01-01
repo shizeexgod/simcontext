@@ -53,3 +53,5 @@ export { evaluateWorkspaceTaskBrief } from './project/task-evaluation.js';
 export { exportWorkspaceObsidianVault } from './obsidian/workspace.js';
 export { captureUnityTextExport, UnityTextParserUnavailableError } from './adapters/unity/text-capture.js';
 export { createUnitySourceSelection, prepareUnityContext } from './adapters/unity/prepare-context.js';
+export { checkInstallation, DOCTOR_FEATURES } from './doctor/check.js';
+export type { DoctorFeature } from './doctor/check.js';

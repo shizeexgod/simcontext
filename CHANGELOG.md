@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added standalone local installation doctor with pinned optional parser self-tests, explicit missing/version/grammar-failure statuses and optional feature gates, without project or network access.
+
 - Added one-step preparation of reviewed Unity asset metadata and C# syntax navigation artifacts, with a portable real Mirror Player declaration index and explicit incomplete graph status.
 
 - Added optional read-only Unity serialized-text candidate capture for explicitly selected scenes, prefabs, scripts and metas, with bounded YAML parsing and a real independent Mirror prefab proof. No Unity Editor execution.

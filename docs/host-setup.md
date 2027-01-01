@@ -48,3 +48,28 @@ codex mcp list
 Official reference: https://developers.openai.com/codex/mcp . Prefer an isolated development environment; remove or disable the test entry when finished.
 
 Example test prompt for an authorized session: “Use the simcontext tools to identify the snapshot, analyze its resource graph and explain the declared config problems. Distinguish static evidence from live status. Do not modify the project.” Expected Harbor graph: all four resources in dependency-first order. If using the Node example exported above instead, expect core → auth → rooms → state → client; changing rooms affects state directly and client transitively. Current checks use the official MCP SDK client over stdio, not these host UIs. Test actual host compatibility/platform once those clients and permissions are available.
+
+## Check local installation readiness first
+
+```sh
+simcontext --doctor
+simcontext --doctor --require unity-context
+```
+
+The standalone JSON report checks the supported Node major version and the
+three optional pinned parser packages with tiny in-memory synthetic syntax
+examples. The C# check uses the same verified WASM grammar as normal indexing.
+No project files are opened, no package is installed, no network request is
+made, and no paths or environment variables are printed. Missing optional
+packages do not block portable metadata browsing or MCP lookup.
+
+Feature gates: `portable`, `ts-js`, `csharp`, `unity-text`, `unity-context`.
+The last requires the C# parser for preparation from reviewed metadata;
+collecting a new text candidate also needs `unity-text`. A gate returns
+exit 2 when unavailable. The default report exits 0 on a supported Node
+runtime even with missing optional parsers. It distinguishes a missing
+package, unavailable metadata, version mismatch and failed self-test.
+Install only an optional peer listed in the report if the associated
+feature is needed, in the same installation as SimContext. This is local
+installation readiness, not real Claude/Codex host connectivity, Unity
+Editor compatibility, or evidence that a particular project can be indexed.

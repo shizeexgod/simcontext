@@ -56,3 +56,5 @@ separate evidence.
 Historical 0.2.0 verification related to the earlier private prototype;
 the current public repository is MIT. Historical test counts and license
 status are not current release assertions.
+
+- Installation doctor checks actual synthetic TS/JS, C# and YAML parser readiness. Fresh minimal package tests show optional peers absent; explicit peers pass, and intentionally altered YAML metadata/C# grammar in an isolated disposable consumer yield mismatch/failure while portable functions remain available. No host/Editor readiness claim.
