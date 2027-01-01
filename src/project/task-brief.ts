@@ -2,6 +2,8 @@ import {z} from 'zod';
 import {WorkspaceInputs} from '../contracts/workspace.js';
 import {countTokens} from '../context/tokens.js';
 import {parseWorkspaceBundle} from './workspace-bundle.js';
+import {checkWorkspaceHandoffScope} from './workspace-handoff.js';
+import {prerequisiteScope} from './graph.js';
 import {createGuardedWorkspaceContext,type WorkspaceFreshnessSelection,type WorkspaceFreshnessReport} from './workspace-freshness.js';
 
 const Options=z.strictObject({
@@ -28,7 +30,24 @@ export async function createGuardedWorkspaceTaskBrief(bytes:Uint8Array,selection
   return renderTaskBrief(bundle,options,report);
 }
 
-function renderTaskBrief(bundle:ReturnType<typeof parseWorkspaceBundle>,options:z.output<typeof Options>,freshness?:WorkspaceFreshnessReport){
+/** Fresh reviewed memory for the task roots and their prerequisites only.
+ * Uses a single owned local check for the graph, note evidence and rendered brief.
+ * Neither stale notes nor unrelated consumer prose are emitted. */
+export async function createGuardedWorkspaceMemoryTaskBrief(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],artifact:unknown,input:unknown){
+  const options=Options.parse(input);
+  const {check,bundle,report,graph}=await checkWorkspaceHandoffScope(bytes,selections,artifact);
+  const task=prerequisiteScope(graph,options.rootIds);
+  if(!task.valid||task.missing.length)throw new Error('Task memory requires valid reviewed roots.');
+  const ids=new Set(task.present);
+  const relevant=check.notes.filter(n=>n.rootIds.every(id=>ids.has(id)));
+  const freshIds=new Set(relevant.filter(n=>n.status==='fresh').map(n=>n.id));
+  const roots=new Set(options.rootIds);
+  const candidates=check.freshNotes.filter(n=>freshIds.has(n.id))
+    .sort((a,b)=>Number(b.rootIds.some(id=>roots.has(id)))-Number(a.rootIds.some(id=>roots.has(id)))||(a.id<b.id?-1:a.id>b.id?1:0));
+  return renderTaskBrief(bundle,options,report,{handoffId:check.handoffId,relevant:relevant.length,candidates});
+}
+type MemoryProjection={handoffId:string;relevant:number;candidates:Awaited<ReturnType<typeof checkWorkspaceHandoffScope>>['check']['freshNotes']};
+function renderTaskBrief(bundle:ReturnType<typeof parseWorkspaceBundle>,options:z.output<typeof Options>,freshness?:WorkspaceFreshnessReport,memory?:MemoryProjection){
   const scope=bundle.view.taskScope({rootIds:options.rootIds,...sample});
   if(!scope.graphValid||!scope.scope)throw new Error('Task brief requires a valid reviewed graph.');
   const selected=scope.scope;
@@ -41,6 +60,7 @@ function renderTaskBrief(bundle:ReturnType<typeof parseWorkspaceBundle>,options:
   };
   const related:typeof selected.rows=[];
   const declarations:NonNullable<typeof search>['rows']=[];
+  const notes:MemoryProjection['candidates']=[];
   const body=()=>{
     const result={
       schema:'simcontext-task-brief/v1',bundleId:bundle.bundleId,workspacePlanId:scope.workspacePlanId,
@@ -50,6 +70,9 @@ function renderTaskBrief(bundle:ReturnType<typeof parseWorkspaceBundle>,options:
         totalResources:freshness.coverage.totalResources,
         modules:freshness.modules.map(row=>({moduleId:row.moduleId,inventoryId:row.inventoryId}))}}:{}),
       roots:scope.roots,totals:selected.totals,
+      ...(memory?{memory:{handoffId:memory.handoffId,relevant:memory.relevant,fresh:memory.candidates.length,
+        withheldStaleOrMissing:memory.relevant-memory.candidates.length,returned:notes.length,
+        truncated:notes.length<memory.candidates.length,rows:notes}}:{}),
       related:{matched:selected.matchedRows,returned:related.length,truncated:related.length<selected.matchedRows,rows:related},
       declarations:options.declaration?search?{
         status:'reviewed-static-syntax',category:options.declaration.category,
@@ -66,8 +89,13 @@ function renderTaskBrief(bundle:ReturnType<typeof parseWorkspaceBundle>,options:
   if(!fits(body()))throw new Error('Task brief budget cannot fit mandatory identities, roots and coverage.');
   // Alternate declaration and graph rows, always retaining ranked prefixes. If one
   // stream cannot fit its next whole row, the other can still contribute.
-  let graphOpen=true,searchOpen=true;
-  while(graphOpen||searchOpen){
+  let graphOpen=true,searchOpen=true,memoryOpen=Boolean(memory);
+  while(graphOpen||searchOpen||memoryOpen){
+    if(memoryOpen){
+      const next=memory?.candidates[notes.length];
+      if(!next)memoryOpen=false;
+      else{notes.push(next);if(!fits(body())){notes.pop();memoryOpen=false;}}
+    }
     if(searchOpen){
       const next=search?.rows[declarations.length];
       if(!next)searchOpen=false;

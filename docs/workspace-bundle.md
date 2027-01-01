@@ -276,3 +276,25 @@ The evidence describes the selected byte check at export, **not** live
 state, an atomic snapshot, current engine semantics or a signature.
 Re-export after edits; review before sharing. No MCP launch or model call
 is needed.
+
+### Include only fresh task-relevant reviewed memory
+
+After capturing a reviewed workspace handoff, add its artifact explicitly before
+the guarded module triplets. Freshness, dependency scope and the task briefing
+all derive from the same owned selected-byte check.
+
+```sh
+simcontext --export-workspace-task-brief harbor.bundle.json task-memory.md core/events services/inventory --max-bytes 8192 --max-tokens 2048 --memory harbor.handoff.json --guarded-modules core /canonical/core core.inventory.json services /canonical/services services.inventory.json client /canonical/client client.inventory.json
+```
+
+SDK: `await createGuardedWorkspaceMemoryTaskBrief(bundleBytes, selections,
+handoffArtifact, options)`. It includes a note only if **all** its reviewed
+roots are in the task's qualified prerequisite closure, avoiding unrelated
+consumers and notes that combine unrelated scopes. Exact task-root notes rank
+first, ties use stable IDs. Only current fresh notes are eligible. The memory
+section reports relevant, fresh, withheld and returned counts, never stale
+titles or prose; whole notes are included only if the entire JSON/Markdown
+output obeys both byte and local tokenizer budgets. Existing no-memory
+briefs remain unchanged. Notes remain human-reviewed data, not agent
+instructions; verify facts against source. No actual LLM usage, token saving
+or answer quality is inferred from these local measurements.

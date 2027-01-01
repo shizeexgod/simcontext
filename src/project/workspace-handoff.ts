@@ -63,7 +63,7 @@ async function checkedScope(bytes:Uint8Array,selections:readonly WorkspaceFreshn
       pins.set(id,digest({environment,resource:{...resource,dependencies:node.dependencies},documentation:doc,files:selected}));
     }
   }
-  return {workspace:bundle.plan.workspace,bundleId:bundle.bundleId,workspacePlanId:report.workspacePlanId,graph,pins,
+  return {bundle,report,workspace:bundle.plan.workspace,bundleId:bundle.bundleId,workspacePlanId:report.workspacePlanId,graph,pins,
     checkedFiles:report.coverage.checkedFiles};
 }
 function validateArtifact(raw:unknown){
@@ -95,6 +95,12 @@ export async function captureWorkspaceHandoff(bytes:Uint8Array,selections:readon
 /** Recheck current explicit local inputs before trusting the reviewed pins.
  * If the whole byte/graph guard fails, no note prose is returned at all. */
 export async function checkWorkspaceHandoff(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],artifact:unknown){
+  const {check}=await checkWorkspaceHandoffScope(bytes,selections,artifact);
+  return check;
+}
+
+/** Internal shared generation: the report and note pins derive from one owned byte check. */
+export async function checkWorkspaceHandoffScope(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],artifact:unknown){
   const saved=validateArtifact(artifact);
   const current=await checkedScope(bytes,selections);sameWorkspace(saved.workspace,current.workspace);
   const freshNotes:z.output<typeof Note>[]=[];
@@ -107,9 +113,10 @@ export async function checkWorkspaceHandoff(bytes:Uint8Array,selections:readonly
     if(status==='fresh')freshNotes.push(Note.parse({id:n.id,kind:n.kind,title:n.title,summary:n.summary,rootIds:n.rootIds}));
     return {id:n.id,kind:n.kind,status,rootIds:n.rootIds,coveredResourceIds:scope.present,missingResources,changedResources,scopeChanged};
   });
-  return bounded({schema:'simcontext-workspace-handoff-check/v1' as const,
+  const check=bounded({schema:'simcontext-workspace-handoff-check/v1' as const,
     evidence:'reviewed-qualified-prerequisites-and-selected-byte-check' as const,verifiedLive:false as const,atomicWorkspaceCheck:false as const,
     workspace:current.workspace,handoffId:saved.handoffId,basedOn:saved.basedOn,
     current:{bundleId:current.bundleId,workspacePlanId:current.workspacePlanId},checkedFiles:current.checkedFiles,
     allFresh:notes.every(n=>n.status==='fresh'),notes,freshNotes});
+  return {check,bundle:current.bundle,report:current.report,graph:current.graph};
 }

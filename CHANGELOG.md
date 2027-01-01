@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional task-root/prerequisite-scoped fresh reviewed memory in guarded portable task briefs, whole-note budgets, deterministic priority and stale/irrelevant withholding. No additional filesystem discovery or live claim.
+
 - Added guarded local workspace decision/handoff memory, with per-note qualified prerequisite closure, selected-byte and metadata fingerprints, scoped stale/missing classification and fresh-prose-only results. No whole-project scan, live watcher, model call or automatic note updates.
 
 ## 0.16.0-preview.7 — development candidate (not published to the npm registry)
