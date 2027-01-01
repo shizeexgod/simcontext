@@ -20,11 +20,24 @@ game or a particular AI client.
    npm install --ignore-scripts /absolute/path/to/simcontext.tgz
    npm exec --offline -- simcontext --version
    npm exec --offline -- simcontext --help
+   npm exec --offline -- simcontext --doctor
    npm exec --offline -- simcontext --check-manifest node_modules/simcontext/examples/harbor-project.json
    ```
 
    Installation may need npm access for pinned/dependent packages. The check
    uses the bundled synthetic Harbor example, not a game installation.
+
+   The doctor shows which optional parsers are available. Portable import and
+   existing metadata lookup require none of them. For source capture, install
+   only the needed pinned peer in this same test directory:
+
+   - TS/JS syntax capture: `npm install --ignore-scripts typescript@5.9.3`
+   - C# capture / Unity context preparation: `npm install --ignore-scripts @vscode/tree-sitter-wasm@0.3.1`
+   - Unity text candidate capture: `npm install --ignore-scripts yaml@2.8.3`
+
+   Run `npm exec --offline -- simcontext --doctor --require unity-context` (or
+   another feature from the report) before capture. The diagnostic tests
+   synthetic parser inputs, not your project or a connected AI client.
 
 ## Maintainer workflow
 

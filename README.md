@@ -4,16 +4,16 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It exposes a standard MCP interface intended for compatible clients, including Claude Code and Codex. No proprietary engine, no paid cloud, no LLM of its own.
 
-**Current development candidate: 0.16.0-preview.1.** Install the verified CI archive when available; this is not a claim of npm registry publication.
+**Current development candidate: 0.16.0-preview.2.** Install the verified CI archive when available; this is not a claim of npm registry publication.
 
 The current source provides:
 - Versioned **Project Context Manifests**, deterministic graphs, local adaptive context and reviewed known-answer quality gates.
 - **Read-only MCP**: ten default single-manifest tools; separate optional modular-workspace tools with qualified IDs, up to 8 modules and 128 resources.
 - Reviewed **source fingerprints and static declarations** for TypeScript/JavaScript and C#, with optional capture parsers and parser-free search. No source bodies, semantic call graph or filesystem commands exposed through MCP.
-- **Portable workspace bundles**, before/after comparison, task-scope unions, scoped declaration search and reviewed handoff freshness.
+- **Portable workspace bundles**, before/after comparison, task-scope unions, scoped declaration search, reviewed handoff freshness and bounded Markdown/JSON task briefs.
 - Offline **Studio HTML inspector** with dependency graph, declaration search, revision review and task scope; no desktop release yet.
-- **Godot 4** native reviewed metadata exporter and an independent exported lobby slice; reviewed Unity GUID metadata import and C# syntax navigation, not a verified Unity Editor integration.
-- Obsidian export, real installed-package/official MCP stdio tests and pinned Linux native Godot CI.
+- **Godot 4** native reviewed metadata exporter and independent lobby slice; optional **Unity serialized-text** candidate capture plus one-step C# context preparation. Independent Mirror prefab/script proof, not a verified Unity Editor integration.
+- Module-qualified **Obsidian** vault/Canvas export, local parser diagnostics, installed-package and official MCP stdio tests, and pinned Linux native Godot CI.
 
 See [verification scope and reproduction](VERIFICATION.md) and [roadmap](ROADMAP.md) for what is actually supported versus planned.
 
@@ -27,6 +27,7 @@ See [verification scope and reproduction](VERIFICATION.md) and [roadmap](ROADMAP
 npm ci --ignore-scripts
 npm run typecheck
 npm test
+node dist/cli/index.js --doctor
 node dist/cli/index.js --check-manifest examples/harbor-project.json
 ```
 
@@ -70,7 +71,7 @@ Every result includes provenance (`source`, `example`, `contractVersion`, `snaps
 
 ## Measured context reduction
 
-Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large synthetic example, adaptive selection under limits of 5 resources / 3 docs reduces exact tokens by approximately 74% versus the full resource/documentation projection (`npm run benchmark`). These are synthetic size measurements, not a measurement of host tokens, costs, or answer quality. Smaller examples show lower ratios. Both exact and approximate counts are returned.
+Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large synthetic example, adaptive selection under limits of 5 resources / 3 docs reduces exact tokens by approximately 74% versus the full resource/documentation projection (`npm run benchmark`). These are synthetic size measurements, not a measurement of host tokens, costs, or answer quality. Smaller examples show lower ratios. The four pinned task-brief cases retain 11/11 required graph/declaration elements while the compact JSON projection takes 1,522 versus 3,545 cl100k_base tokens for the bounded report serialization. This is local metadata recall and size evidence only, not actual host usage or model quality. Both exact and approximate counts are returned.
 
 ## Exporter example
 
@@ -78,7 +79,7 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 
 ### Unity reviewed metadata import
 
-Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimContext manifest using `--import-unity`. The [original Unity-format fixture and contract](examples/unity-reviewed/README.md) show how scenes, prefabs and linked scripts can be navigated without exposing source files. This is a tested portable ingestion route, **not** a verified Unity Editor integration; an editor collector and actual Unity import tests are pending.
+Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimContext manifest using `--import-unity`. The [original Unity-format fixture and contract](examples/unity-reviewed/README.md) show how scenes, prefabs and linked scripts can be navigated without exposing source files. The optional text collector reads selected Unity serialized scenes/prefabs and adjacent metas, then the prepare command captures a static C# index from reviewed metadata. This is not a verified Unity Editor integration; a native editor collector and actual Unity import tests are pending.
 
 ## Reviewed local source fingerprints
 
@@ -90,7 +91,7 @@ Use `--evaluate-context <manifest> <reviewed-cases.json>` as a local CI gate for
 
 **Native Godot onboarding:** [export approved text scenes/resources from a trusted local project](examples/godot-native/README.md#export-from-your-own-reviewed-project-no-script-edits) without modifying the exporter.
 
-**Independent project walkthroughs:** [Godot Foundation Multiplayer Bomber](docs/godot-bomber-review.md), native scoped dependency export and known-answer regression controls; [Multiplayer Pong C# source slice](docs/godot-pong-csharp-review.md), real static syntax index with a portable parser-free proof.
+**Independent project walkthroughs:** [Godot Foundation Multiplayer Bomber](docs/godot-bomber-review.md), native scoped dependency export and known-answer regression controls; [Multiplayer Pong C# source slice](docs/godot-pong-csharp-review.md), real static syntax index with a portable parser-free proof; [Mirror Basic Unity prefab/script slice](examples/unity-reviewed/README.md#real-independent-mirror-basic-prefab-slice), actual serialized references and static C# lookup via official MCP stdio.
 
 ## Reviewed modular workspace map
 
