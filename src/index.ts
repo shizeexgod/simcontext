@@ -47,3 +47,5 @@ export { compareWorkspaceBundles } from './project/workspace-diff.js';
 export type { WorkspaceBundleDiff } from './project/workspace-diff.js';
 
 export { createWorkspaceRevisionBrief } from './project/revision-brief.js';
+
+export { createWorkspaceTaskBrief } from './project/task-brief.js';

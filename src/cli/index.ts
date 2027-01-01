@@ -14,6 +14,7 @@ import { exportReviewedGodot,GodotExportError } from '../adapters/godot/native.j
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
 import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView, type WorkspaceSelection, type ReviewedWorkspacePlan, type WorkspaceNavigationSelection } from '../project/workspace.js';
 import { compareWorkspaceBundles } from '../project/workspace-diff.js';
+import { createWorkspaceTaskBrief } from '../project/task-brief.js';
 import { createWorkspaceRevisionBrief } from '../project/revision-brief.js';
 import { MAX_WORKSPACE_BUNDLE_BYTES,serializeWorkspaceBundle,loadWorkspaceBundle,parseWorkspaceBundle } from '../project/workspace-bundle.js';
 import { analyzeGraph } from '../project/graph.js';
@@ -57,6 +58,7 @@ Portable workspaces
   --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope]
   --diff-workspace-bundles <before.json> <after.json>
   --workspace-task-scope <bundle.json> <module/resource> ...
+  --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... [--declarations <category> <query>] [--max-bytes <n>] [--max-tokens <n>]
   --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ...
   --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...]
 
@@ -141,6 +143,24 @@ try {
     if(!args[2].toLowerCase().endsWith('.json'))throw new Error('Choose a new bundle JSON filename.');
     writeFileSync(args[2],serializeWorkspaceBundle(plan,selections,navigation),{encoding:'utf8',flag:'wx'});
     console.log('Wrote reviewed workspace bundle.');
+  } else if(args[0]==='--export-workspace-task-brief'&&args[1]&&args[2]){
+    const format=args[2].toLowerCase().endsWith('.md')?'markdown':args[2].toLowerCase().endsWith('.json')?'json':undefined;
+    if(!format)throw new Error('Choose a new Markdown or JSON file.');
+    const rootIds:string[]=[], options:{rootIds:string[];format:string;declaration?:{category:string;query:string};maxBytes?:number;maxTokens?:number}={rootIds,format};
+    let i=3;
+    while(args[i]&&!args[i]!.startsWith('--'))rootIds.push(args[i++]!);
+    for(;i<args.length;i++){
+      if(args[i]==='--declarations'&&!options.declaration&&args[i+1]&&args[i+2]&&!args[i+2]!.startsWith('--')){
+        options.declaration={category:args[++i]!,query:args[++i]!};
+      }else if((args[i]==='--max-bytes'||args[i]==='--max-tokens')&&/^\d{1,5}$/.test(args[i+1]??'')){
+        const key=args[i]==='--max-bytes'?'maxBytes':'maxTokens';
+        if(options[key]!==undefined)throw new Error('Duplicate budget.');
+        options[key]=Number(args[++i]);
+      }else throw new Error('Invalid task brief option.');
+    }
+    const brief=createWorkspaceTaskBrief(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),options);
+    writeFileSync(args[2],brief.text,{encoding:'utf8',flag:'wx'});
+    console.log(JSON.stringify({bytes:brief.bytes,tokens:brief.tokens,tokenMethod:brief.tokenMethod,verifiedLive:false}));
   } else if(args[0]==='--workspace-task-declarations'&&args[1]&&args[2]&&args[3]&&args.length>=5&&args.length<=12){
     const bundle=await loadWorkspaceBundle(args[1]);
     const report=bundle.view.taskDeclarations({category:args[2],query:args[3],rootIds:args.slice(4)});
@@ -319,7 +339,7 @@ try {
       console.log(`Wrote Obsidian vault to ${out} (${result.files} files). Open the folder in Obsidian.`);
     }
   } else {
-    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --diff-workspace-bundles <before.json> <after.json> | --export-workspace-bundle <plan.json> <new-bundle.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ... | --workspace-task-scope <bundle.json> <module/resource> ... | --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope] | --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope] | --check-workspace-bundle <bundle.json> | --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...] | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --export-godot <canonical-project-directory> <reviewed-selection.json> <new-output.json> | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
+    console.error('Usage: simcontext [--demo | --manifest <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --check-manifest <json> | --diff-workspace-bundles <before.json> <after.json> | --export-workspace-bundle <plan.json> <new-bundle.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ... | --workspace-task-scope <bundle.json> <module/resource> ... | --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... | --workspace-bundle <bundle.json> [--baseline <before.json>] [--task-scope] | --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope] | --check-workspace-bundle <bundle.json> | --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...] | --workspace <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --workspace-host-config <plan.json> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --inspect-workspace <plan.json> <new-output.html> <module-id> <manifest.json> ... [--module-source <module-id> <inventory.json> <index.json> ...] | --check-workspace <plan.json> <module-id> <manifest.json> ... | --workspace-impact <plan.json> <module/resource> <module-id> <manifest.json> ... | --capture-source <manifest> <root> <files.json> | --check-source <manifest> <root> <files.json> <inventory.json> | --index-source <manifest> <root> <inventory.json> | --search-source <manifest> <inventory.json> <index.json> <query> | --evaluate-context <manifest> <cases.json> [--text] | --compare-context <baseline> <candidate> <cases.json> [--text] | --host-config <json> [--handoff <json> [--revision <sha>] [--source-inventory <json>]] [--source-navigation <inventory.json> <index.json>] | --export-godot <canonical-project-directory> <reviewed-selection.json> <new-output.json> | --import-unity <reviewed-export.json> | --capture-handoff <manifest> <notes.json> [--source-inventory <json>] | --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <json>] | --diff <before.json> <after.json> | --inspect <json> [out.html] | --obsidian <json> [outDir]]');
     process.exitCode = 2;
   }
 } catch (error) {
@@ -329,6 +349,8 @@ try {
     console.error('SimContext: ' + error.message);
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
+  } else if(args[0]==='--export-workspace-task-brief'){
+    console.error('SimContext: task brief requires a valid reviewed bundle, explicit roots, sufficient whole-file byte/token budgets and a new .json or .md output.');
   } else if(args[0]?.includes('workspace-bundle')||args[0]==='--workspace-task-scope'||args[0]==='--workspace-task-declarations'){
     console.error('SimContext: cannot validate reviewed workspace bundle or write new output. Select matching reviewed artifacts, a bounded bundle JSON and a new writable output filename; existing outputs are never overwritten.');
   } else if(args[0]==='--inspect-workspace'){

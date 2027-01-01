@@ -39,6 +39,7 @@ views. This does not establish native Godot on Windows/macOS.
   declaration search exercised through actual official MCP clients.
   These are protocol tests, not interaction with Claude Code, Codex or
   other model-backed hosts.
+- Portable task brief source and installed package tests enforce actual whole-file byte/token limits, exact counts and identities, static C# selection, invalid graph/budget rejection and non-overwrite.
 - Local known-answer evaluation reports measured projection bytes and
   `cl100k_base` tokens, not actual host usage, model answer quality,
   independent adoption, financial savings or live game performance.
