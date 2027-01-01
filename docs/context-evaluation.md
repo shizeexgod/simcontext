@@ -61,3 +61,7 @@ Exit 0 requires that every candidate case independently passes and no new failur
 The original reviewed Unity fixture has five resources: two equally placed scene roots Arena and Training share three prerequisites (Player prefab, ArenaSpawner script, Movement script). The full-resource Arena case is intentionally a graph-completeness check, **not** proof of ranking relevance.
 
 For the paired checks, use `maxResources: 4` so only one scene and its full three-item closure can fit. For both keyword-overlap and TF-IDF-lite, an Arena query must retrieve Arena and the closure but exclude Training, while a Training query must retrieve Training and the same closure but exclude Arena. The reviewed labels come from the authored fixture paths and GUID references, not from observed ranking output. Tests swap only the query while keeping the original expectations, method and limits; each must fail root recall and the forbidden-selection check. An unrelated query also cannot pass both opposite expectations under this budget. These are deliberately small, reproducible lexical controls; they are not held-out real-project, interactive model, or host-token quality evidence.
+
+## Real-use comparison protocol
+
+The separate [paired host evaluation](host-evaluation.md) freezes identical read-only prompts, exact context artifact pins, independent answer keys and run order, then scores manually supplied host observations. It does not invoke a model or certify actual usage.

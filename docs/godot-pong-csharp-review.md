@@ -86,3 +86,7 @@ tokens versus 3,545 for the corresponding bounded API report serializations
 one case; an insufficient budget also fails. This comparison is local
 metadata projection only; it is not an actual Claude/Codex token or
 quality benchmark.
+
+## Paired external host trial
+
+The [host suite](../examples/csharp-pong-review/host-evaluation-suite.json) freezes four independent navigation/source-verification tasks with two counterbalanced trials each. The objective answers were reviewed against the pinned upstream source; one task requires checking the method body rather than using declaration metadata alone. See [paired host evaluation](host-evaluation.md). Actual model-host runs remain pending.

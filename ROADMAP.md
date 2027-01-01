@@ -22,7 +22,7 @@
 - Verify the installed local launch in entitled interactive MCP hosts
 - Compile and test the shipped selected-asset Unity Editor bridge candidate on an authorized Unity installation; extend C# syntax navigation with validated real developer tasks
 - Pilot reviewed exports on small, independent developer-owned projects
-- Extend reviewed context-quality cases to independent real projects; compare actual host outputs and tokens separately from local projection measurements
+- Run the shipped offline paired host protocol with authorized real interactive hosts; extend independent task suites and compare observed tokens/quality separately from local projection measurements
 - Contribution examples and issue templates
 
 ## Later

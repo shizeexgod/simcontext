@@ -1,0 +1,147 @@
+{
+  "hostEvaluationVersion": 1,
+  "suiteId": "godot-pong-navigation-v1",
+  "project": "Godot demo Multiplayer Pong C# slice (logic only)",
+  "example": true,
+  "sourceRevision": "6ad6167e0577fe3622c18546138f456b107ce93c",
+  "contextArtifacts": [
+    {
+      "id": "manifest",
+      "sha256": "sha256:573a6e654c644f4c07b6279a3a91779a963af79cdab82fbf44833083b0fb167f"
+    },
+    {
+      "id": "inventory",
+      "sha256": "sha256:c9d2e8f79a1bdf1d3cf6b95fd5f0c551eef0918c8fa80e277c779534a98642d6"
+    },
+    {
+      "id": "index",
+      "sha256": "sha256:21fd7234acbea2ecb31f82653cd9fe71137255225e622469828e18827a336f80"
+    }
+  ],
+  "trials": 2,
+  "tasks": [
+    {
+      "id": "ball-reset",
+      "task": "Locate the exact Ball.ResetBall declaration in the reviewed logic directory. Line spans are physical one-based inclusive, including the declaration attribute if present. Paths are relative to the Pong slice, not the upstream repository root.",
+      "questions": [
+        {
+          "key": "path",
+          "question": "What is the relative C# file path?",
+          "accepted": [
+            "logic/Ball.cs"
+          ]
+        },
+        {
+          "key": "start",
+          "question": "What is the first physical declaration line? Use digits only.",
+          "accepted": [
+            "90"
+          ]
+        },
+        {
+          "key": "end",
+          "question": "What is the last physical declaration line? Use digits only.",
+          "accepted": [
+            "96"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ready-spans",
+      "task": "Find the four _Ready overrides in the selected C# logic files. State each declaration span (physical one-based inclusive) using start-end, digits and ASCII hyphen. Do not infer spans from related files.",
+      "questions": [
+        {
+          "key": "ball",
+          "question": "Ball._Ready span?",
+          "accepted": [
+            "14-17"
+          ]
+        },
+        {
+          "key": "lobby",
+          "question": "Lobby._Ready span?",
+          "accepted": [
+            "17-33"
+          ]
+        },
+        {
+          "key": "paddle",
+          "question": "Paddle._Ready span?",
+          "accepted": [
+            "14-17"
+          ]
+        },
+        {
+          "key": "pong",
+          "question": "Pong._Ready span?",
+          "accepted": [
+            "19-41"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ready-navigation",
+      "task": "Find the reviewed logic paths for the four C# classes. Use slice-relative paths with forward slashes.",
+      "questions": [
+        {
+          "key": "ball",
+          "question": "Ball class file?",
+          "accepted": [
+            "logic/Ball.cs"
+          ]
+        },
+        {
+          "key": "lobby",
+          "question": "Lobby class file?",
+          "accepted": [
+            "logic/Lobby.cs"
+          ]
+        },
+        {
+          "key": "paddle",
+          "question": "Paddle class file?",
+          "accepted": [
+            "logic/Paddle.cs"
+          ]
+        },
+        {
+          "key": "pong",
+          "question": "Pong class file?",
+          "accepted": [
+            "logic/Pong.cs"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "body-verification",
+      "task": "Use the original pinned source to verify the implementation of Ball.ResetBall. The metadata index alone does not contain method bodies. Do not guess or edit the file.",
+      "questions": [
+        {
+          "key": "speed",
+          "question": "Which identifier is assigned to _speed? Identifier only.",
+          "accepted": [
+            "DefaultSpeed"
+          ]
+        },
+        {
+          "key": "position",
+          "question": "What exact right-hand expression is assigned to Position? No semicolon.",
+          "accepted": [
+            "_screenSize / 2",
+            "_screenSize/2"
+          ]
+        },
+        {
+          "key": "left-direction",
+          "question": "When forLeft is true, which qualified constant is assigned to _direction?",
+          "accepted": [
+            "Vector2.Left"
+          ]
+        }
+      ]
+    }
+  ]
+}

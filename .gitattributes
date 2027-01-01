@@ -3,3 +3,8 @@
 examples/source-navigation/src/*.ts text eol=lf
 examples/source-navigation/src/*.js text eol=lf
 examples/unity-reviewed/Assets/Scripts/*.cs text eol=lf
+
+# Exact byte pins for portable benchmark context, not source normalization.
+examples/csharp-pong-review/manifest.json text eol=lf
+examples/csharp-pong-review/inventory.json text eol=lf
+examples/csharp-pong-review/index.json text eol=lf

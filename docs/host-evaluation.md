@@ -1,0 +1,154 @@
+# Paired host evaluation: real-use protocol, offline preparation and scoring
+
+A compact context projection, even one with perfect metadata recall, is not
+evidence of lower billing or better Claude/Codex answers. This workflow makes the
+next experiment reproducible without invoking a model or spending tokens. The
+operator runs authorized fresh sessions manually and supplies their observed
+answers, metadata and usage. SimContext validates the frozen trial slots and
+scores objective facts. It cannot certify that a run occurred or that the
+observations are authentic. Do not enter invented readings as real observations.
+
+## Starter suite: actual independent Godot C# source
+
+The initial [suite](../examples/csharp-pong-review/host-evaluation-suite.json)
+uses the pinned MIT [Godot Multiplayer Pong slice](godot-pong-csharp-review.md),
+four actual reviewed C# source blobs and three exact portable context artifacts.
+Its four tasks cover exact declaration paths, line spans, the four independent
+_Ready overrides, and a method-body question which **requires consulting source**
+(the portable index contains no implementation bodies). The reviewed expected
+answers were checked against the upstream pinned files, separately from
+running a model. Two trials per task give eight pairs / 16 fresh sessions.
+This is a narrow first experiment, not proof of general coding quality.
+
+Before running it, prepare the same exact source checkout/slice for both modes,
+using the blob IDs in the Godot review. The same four files and their license
+should be locally available, under `logic/`. Do not include the rubric or
+synthetic examples in the workspace given to the model: keep the suite outside
+the test workspace and use fresh sessions without shared task-specific memory.
+Both modes get the same source access, tools (apart from SimContext), time/
+turn limits, model version and reasoning settings. Candidate additionally
+receives the read-only SimContext MCP startup configured with the pinned
+manifest/inventory/index; baseline does not see that context. No tool can change
+production or send data automatically. Use only a legitimately available host
+and its own authorized model entitlement; do not run tests with private code
+unless specifically approved.
+
+## Prepare and verify the trial plan
+
+```sh
+simcontext --check-host-evaluation-artifacts examples/csharp-pong-review/host-evaluation-suite.json manifest examples/csharp-pong-review/manifest.json inventory examples/csharp-pong-review/inventory.json index examples/csharp-pong-review/index.json
+simcontext --prepare-host-evaluation examples/csharp-pong-review/host-evaluation-suite.json new-trials
+```
+
+The first command verifies exact file byte hashes for the chosen JSON files.
+Only those explicit paths are read, not the source directory. Exit 2 means
+artifact mismatch; refuse to run with drifted files until the suite is
+re-reviewed. This is identity verification, not proof of the host's actual
+loaded config. The second command creates a genuinely new directory with
+`trial-plan.json`, empty `receipt-template.json`, and one UTF-8 prompt file per
+task. The same prompt bytes/digest are used for baseline and candidate.
+Counterbalanced order alternates which mode runs first across task/trial.
+No rubric answers are written to this output; the suite is a private scoring
+input for the duration of a trial. The plan is for an operator, not a prompt.
+No model, network, provider credential or host configuration is invoked.
+
+For candidate setup, preview the local MCP configuration:
+```sh
+simcontext --host-config examples/csharp-pong-review/manifest.json --source-navigation examples/csharp-pong-review/inventory.json examples/csharp-pong-review/index.json
+```
+Select the verified exact package and copied artifacts as local startup inputs,
+then follow [host setup](host-setup.md). Confirm tool availability manually.
+Baseline must not have SimContext loaded or cached output. Do not give it the
+answer key or old handoffs. Use fresh workspaces or restore source unchanged
+between runs. Keep identical settings (including permissions, allowed tools,
+reasoning effort, time/turn limit); the necessary SimContext-only connector
+difference is recorded by mode/context ID. Ignore any automatic memory from
+earlier experiments for both modes.
+
+## Record observations, not estimates
+
+Copy `receipt-template.json` to a new receipt file and add one run object
+per slot from `trial-plan.json`. The following is a schema illustration with
+a fake run ID/placeholder values: substitute exact planned identity fields.
+Do not enter the illustrative values as actual observations.
+
+```json
+{
+  "taskId": "ball-reset",
+  "trial": 1,
+  "mode": "baseline",
+  "promptDigest": "sha256:<exact prompt digest>",
+  "sourceRevision": "<exact pinned source revision>",
+  "contextId": null,
+  "order": 1,
+  "runId": "local-unique-run-id",
+  "freshSession": true,
+  "environment": {
+    "host": "local coding host",
+    "hostVersion": "observed version",
+    "model": "observed exact model",
+    "settingsDigest": "sha256:<hash of reviewed nonsecret common settings>"
+  },
+  "answers": [],
+  "usage": { "source": "unavailable" },
+  "toolCalls": null,
+  "elapsedMs": null
+}
+```
+
+For candidate, use its planned context ID, not null, and exact slot order.
+Include the structured answer array returned by the host: `[{ "key": "...",
+"value": "..." }]`. An omitted question is missing; do not auto-complete from
+the answer key. Each observed session needs a unique local run ID. A fresh
+session is an operator declaration, not an attestation. Record only reviewed,
+nonsecret metadata. SettingsDigest represents a stable canonical description of
+common nonsecret settings; do not hash API keys or export private configuration.
+An unknown model, version or incompatible controls should not be passed off as
+matched. If the actual model or settings changed, record that mismatch.
+
+Use `usage: {"source":"unavailable"}` when a whole-session host counter is not
+available. If the host supplies actual whole-session input/output values, use
+`{"source":"host-reported","scope":"whole-session","countingMethod":"<exact host counter definition>","inputTokens":1234,"outputTokens":56}`
+with the observed values, or null for an unavailable individual metric.
+Do not substitute cl100k_base projections, final-response-only counters,
+estimated provider bills or invented zeroes. Count tool calls and elapsed
+milliseconds only if whole-session observations are available, otherwise null.
+Do not compare unlike counters (e.g. cached token billing vs total input).
+Keep raw logs privately if needed for review; they are not imported by this
+tool. The CLI cannot automatically verify host-reported metrics.
+
+## Score the paired experiment
+
+```sh
+simcontext --evaluate-host-receipts examples/csharp-pong-review/host-evaluation-suite.json your-receipt.json
+```
+
+Exit 0 requires every planned pair comparable and every candidate task
+correct, with no baseline-to-candidate quality regression. Exit 2 means
+incomplete/uncontrolled pairs or a failed candidate gate; the report is still
+emitted. Exit 1 rejects malformed, contradictory, duplicate or mismatched
+suite/prompt/revision/context/order observations; no score is emitted.
+
+- Rubric is independently reviewed and frozen by digest. Values match
+  approved alternatives exactly (Unicode NFC only); duplicate keys and
+  unexpected answers cannot conceal failure. The report lists keys, not raw
+  answers or expected values. It is objective navigation accuracy, not an
+  AI judge or general coding assessment.
+- Every pair requires identical host/version/model/settings and declared
+  fresh sessions. A mismatched pair has no measurements or delta. The report
+  does not manufacture a full-run token estimate from a missing reading.
+- Individual comparable-pair deltas are candidate minus baseline. Aggregates
+  are **only quality-preserved comparable pairs**, grouped by exact
+  host/version/model/settings and counter definition (input/output separate).
+  Report coverage and failures alongside savings, never just the best pair.
+- A complete and correct run with unavailable counters may pass the quality
+  gate but cannot prove token savings. A failed answer is not excused by
+  lower token usage. The tool reports `verifiedHost:false` and
+  `verifiedLive:false`, including on synthetic examples.
+- Source-level edits/coding tasks, longer-context workloads, multi-session
+  maintenance and actual independent developer pilots are separate future
+  evaluations. Do not generalize these four tasks to all coding work.
+
+The bundled test runs use synthetic observation records to validate arithmetic,
+wrong-answer rejection, incomplete/mixed-host trials, stale pins, CLI output
+and absent counters. They do **not** execute Claude, Codex or any provider.
