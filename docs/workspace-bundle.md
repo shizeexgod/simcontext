@@ -142,3 +142,28 @@ serialized bounded API report baseline for comparison. Excluded expectations
 test emitted rows only, not the absence of symbols in the repository.
 A passing case is evidence of metadata recall for that case, not evidence of
 actual host token usage, answer quality, or independent adoption.
+
+### Export the reviewed workspace to Obsidian
+
+```sh
+simcontext --export-workspace-obsidian harbor.bundle.json new-workspace-vault
+```
+
+Open the new folder as a vault in Obsidian. `Workspace.md` links to module
+notes and the `Workspace.canvas` graph. Each resource has a module-qualified
+note with dependency links, direct consumers (also visible as backlinks),
+and up to 32 static reviewed declaration rows with exact counts. Identical
+resource IDs in distinct modules remain separate notes. Cross-module Canvas
+edges are labeled and point from consumer to prerequisite. Unindexed
+resources are explicitly marked. Relative paths and line spans are reviewed
+metadata only; no raw source, descriptions, configuration or notes are
+exported. Inspect the output before sharing.
+
+This is a standalone **static snapshot**, not a live Obsidian integration or
+a replacement for a developer's existing vault. The command requires a valid
+reviewed graph and a genuinely new output directory with an existing parent;
+even an empty existing directory is rejected, along with symlinks/junctions.
+A filesystem error may leave a partial newly created directory, never an
+intentional overwrite of an existing vault. Regenerate into a new directory
+after updating the bundle. SDK: `exportWorkspaceObsidianVault(bundleBytes,
+newDirectory)`.
