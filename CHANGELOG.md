@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added explicit selective workspace handoff updates with expected prior identity, human-reviewed replacement/addition notes, explicit removals and unchanged bindings for untouched notes. Unreviewed stale notes remain stale and withheld; no automatic prose refresh.
+
 - Added opt-in complete reviewed revision evidence for guarded MCP sessions via explicit historical module inventories. Shares bounded non-indexed changes and selection-review roots with agents, using current full byte guard and frozen startup data.
 
 - Added optional complete reviewed before/after inventories to portable workspace revision comparison, including selected non-code assets and files without declaration indexes. Separately flags reviewed coverage changes for downstream review; no source reads or live claim.

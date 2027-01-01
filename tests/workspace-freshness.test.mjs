@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,compareWorkspaceBundles,createWorkspaceRevisionBrief,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,prepareWorkspaceContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,compareWorkspaceBundles,createWorkspaceRevisionBrief,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,prepareWorkspaceContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,updateWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -798,4 +798,52 @@ test('guarded MCP complete revision reports non-indexed file changes and stays f
     rmSync(modules[0].root,{recursive:true});rmSync(bundleFile);rmSync(args[2]);rmSync(currentFile);
     assert.deepEqual(await call({category:'all'}),staticResult);
   }finally{await client.close();}
+}));
+
+test('selective reviewed memory update retains stale pins and refreshes only explicit reviewed notes',()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const saved=await captureWorkspaceHandoff(bundle,modules,memoryNotes),original=encode(saved);
+  appendFileSync(join(modules[0].root,'shared.txt'),'new behavior');
+  const inventory=await captureSourceInventory(stages[0].snapshot,modules[0].root,selectionFor(stages[0].snapshot));
+  const revised=[{...modules[0],inventory},modules[1]],currentFile=join(dir,'new-logic.json');writeFileSync(currentFile,encode(inventory));
+  const currentArgs=[args[0],args[1],currentFile,...args.slice(3)];
+  const previous=join(dir,'original-memory.json');writeFileSync(previous,original);
+  const review={workspaceNotesUpdateVersion:1,workspace:memoryNotes.workspace,expectedHandoffId:saved.handoffId,
+    replacements:[{...memoryNotes.notes[1],summary:'Explicitly reviewed the updated logic contract.'}],removeIds:[]};
+  const result=await updateWorkspaceHandoff(bundle,revised,saved,review);
+  assert.equal(result.report.allFresh,false);assert.equal(result.report.checkedFiles,7);
+  assert.deepEqual(result.report.replacedIds,['logic-note']);assert.deepEqual(result.report.retainedFreshIds,['decoy-note']);
+  assert.deepEqual(result.report.retainedStaleOrMissingIds,['world-note']);
+  assert.deepEqual(result.artifact.notes.find(n=>n.id==='world-note'),saved.notes.find(n=>n.id==='world-note'));
+  assert.deepEqual(result.artifact.notes.find(n=>n.id==='decoy-note'),saved.notes.find(n=>n.id==='decoy-note'));
+  assert.notEqual(result.artifact.handoffId,saved.handoffId);assert.deepEqual(encode(saved),original);
+  assert.ok(!JSON.stringify(result.report).includes('Explicitly reviewed')&&!JSON.stringify(result.report).includes(dir));
+  const check=await checkWorkspaceHandoff(bundle,revised,result.artifact);
+  assert.deepEqual(check.freshNotes.map(n=>n.id),['decoy-note','logic-note']);
+  assert.ok(!JSON.stringify(check).includes('Reviewed world view'));
+  const context=await createGuardedWorkspaceMemoryContext(bundle,revised,result.artifact);
+  assert.deepEqual(context.memory({rootIds:['world/view']}).rows.map(n=>n.id),['logic-note']);
+  assert.equal(context.memory({rootIds:['world/view']}).withheldStaleOrMissing,1);
+  const updateFile=join(dir,'review.json'),dest=join(dir,'revised-memory.json');writeFileSync(updateFile,encode(review));
+  const run=(out,prior=previous,input=updateFile,...tail)=>spawnSync(process.execPath,[cli,'--update-workspace-handoff',bundleFile,prior,input,out,...(tail.length?tail:currentArgs)],{encoding:'utf8',timeout:15000});
+  const done=run(dest);assert.equal(done.status,2,done.stderr);assert.deepEqual(JSON.parse(done.stdout),result.report);
+  assert.deepEqual(JSON.parse(readFileSync(dest)),result.artifact);
+  assert.equal(run(dest).status,1);assert.deepEqual(readFileSync(previous),original);
+  assert.equal(run(join(dir,'stale-refused.json'),previous,updateFile,...args).status,1);
+  assert.equal(existsSync(join(dir,'stale-refused.json')),false);
+  const second={...review,expectedHandoffId:result.artifact.handoffId,removeIds:['world-note'],
+    replacements:[{id:'new-note',kind:'decision',title:'New approved view',summary:'Explicitly checked view behavior.',rootIds:['world/view']}]};
+  const final=await updateWorkspaceHandoff(bundle,revised,result.artifact,second);
+  assert.equal(final.report.allFresh,true);assert.deepEqual(final.report.addedIds,['new-note']);assert.deepEqual(final.report.removedIds,['world-note']);
+  assert.deepEqual(final.report.retainedFreshIds,['decoy-note','logic-note']);assert.deepEqual(final.report.retainedStaleOrMissingIds,[]);
+  assert.equal((await checkWorkspaceHandoff(bundle,revised,final.artifact)).notes.length,3);
+  const secondFile=join(dir,'review2.json'),finalFile=join(dir,'final-memory.json');writeFileSync(secondFile,encode(second));
+  assert.equal(run(finalFile,dest,secondFile).status,0);
+  assert.deepEqual(JSON.parse(readFileSync(finalFile)),final.artifact);
+  const bads=[{...review,expectedHandoffId:'sha256:'+'0'.repeat(64)},
+    {...review,removeIds:['logic-note']},{...review,removeIds:['unknown']},{...review,removeIds:['decoy-note','decoy-note']},
+    {...review,replacements:[],removeIds:[]},{...review,replacements:[review.replacements[0],review.replacements[0]]},
+    {...review,replacements:[{...review.replacements[0],rootIds:['world/absent']}]},
+    {...review,replacements:[],removeIds:saved.notes.map(n=>n.id)}];
+  for(const bad of bads)await assert.rejects(()=>updateWorkspaceHandoff(bundle,revised,saved,bad));
+  assert.deepEqual(encode(saved),original);
 }));
