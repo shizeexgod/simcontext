@@ -36,6 +36,7 @@ views. This does not establish native Godot on Windows/macOS.
   [Godot Multiplayer Pong C#](docs/godot-pong-csharp-review.md) selected
   source files. No code execution, compilation or Unity Editor run.
 - Unity text-only capture reproduces 5/5 authored reviewed edges and three actual pinned Mirror prefab references (two unselected remain missing); invalid YAML, aliases, misleading strings, changed paths, and existing outputs tested. No native Unity Editor run.
+- Unity preparation derives the exact reviewed C# paths/GUIDs, fingerprints and indexes them before writing a new artifact directory. The independent Mirror Player source yielded 19 declarations; installed parser-free CLI and actual official MCP stdio lookup resolve OnStartClient lines 124–139 while absent asset references remain missing.
 - Reviewed portable bundles, before/after comparisons, task scope and
   declaration search exercised through actual official MCP clients.
   These are protocol tests, not interaction with Claude Code, Codex or

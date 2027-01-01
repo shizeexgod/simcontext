@@ -52,3 +52,4 @@ export { createWorkspaceTaskBrief } from './project/task-brief.js';
 export { evaluateWorkspaceTaskBrief } from './project/task-evaluation.js';
 export { exportWorkspaceObsidianVault } from './obsidian/workspace.js';
 export { captureUnityTextExport, UnityTextParserUnavailableError } from './adapters/unity/text-capture.js';
+export { createUnitySourceSelection, prepareUnityContext } from './adapters/unity/prepare-context.js';

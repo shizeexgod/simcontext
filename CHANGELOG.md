@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added one-step preparation of reviewed Unity asset metadata and C# syntax navigation artifacts, with a portable real Mirror Player declaration index and explicit incomplete graph status.
+
 - Added optional read-only Unity serialized-text candidate capture for explicitly selected scenes, prefabs, scripts and metas, with bounded YAML parsing and a real independent Mirror prefab proof. No Unity Editor execution.
 
 - Added standalone workspace-level Obsidian vault and Canvas export from an explicit valid portable bundle, module-qualified resource links, static declaration coverage, and no overwrite of existing vaults.

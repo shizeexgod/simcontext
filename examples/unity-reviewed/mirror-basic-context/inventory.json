@@ -1,0 +1,20 @@
+{
+  "inventoryVersion": 1,
+  "project": {
+    "id": "mirror-basic-selected",
+    "example": true
+  },
+  "snapshotId": "sha256:d11d88be0f60dd22d29e09f6c671757f8d1d3193a74c4bafb106bcd698cd6f29",
+  "complete": true,
+  "files": [
+    {
+      "id": "script-a472ac3ae1701d149861871cf416a46d",
+      "resourceId": "unity-a472ac3ae1701d149861871cf416a46d",
+      "path": "Assets/Mirror/Examples/Basic/Scripts/Player.cs",
+      "state": "present",
+      "bytes": 6972,
+      "digest": "sha256:cc0fb208625268a146c79bfcde3eaf881f7a941f645ebbbbef6d61a0387caf2b"
+    }
+  ],
+  "inventoryId": "sha256:715fa9a013ec47635c6015e124692af41fb99006df91bec1c8a42c44c0e1eeac"
+}

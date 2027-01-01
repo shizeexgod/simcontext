@@ -1,0 +1,174 @@
+{
+  "indexVersion": 2,
+  "project": {
+    "id": "mirror-basic-selected",
+    "example": true
+  },
+  "snapshotId": "sha256:d11d88be0f60dd22d29e09f6c671757f8d1d3193a74c4bafb106bcd698cd6f29",
+  "inventoryId": "sha256:715fa9a013ec47635c6015e124692af41fb99006df91bec1c8a42c44c0e1eeac",
+  "parserVersion": "csharp-wasm-0.3.1",
+  "files": [
+    {
+      "id": "script-a472ac3ae1701d149861871cf416a46d",
+      "resourceId": "unity-a472ac3ae1701d149861871cf416a46d",
+      "language": "csharp",
+      "digest": "sha256:cc0fb208625268a146c79bfcde3eaf881f7a941f645ebbbbef6d61a0387caf2b",
+      "bytes": 6972,
+      "symbols": [
+        {
+          "name": "Player",
+          "kind": "class",
+          "container": null,
+          "exported": true,
+          "startLine": 6,
+          "endLine": 180
+        },
+        {
+          "name": "playersList",
+          "kind": "field",
+          "container": "Player",
+          "exported": false,
+          "startLine": 15,
+          "endLine": 15
+        },
+        {
+          "name": "playerUIPrefab",
+          "kind": "field",
+          "container": "Player",
+          "exported": true,
+          "startLine": 18,
+          "endLine": 18
+        },
+        {
+          "name": "playerUIObject",
+          "kind": "field",
+          "container": "Player",
+          "exported": false,
+          "startLine": 20,
+          "endLine": 20
+        },
+        {
+          "name": "playerUI",
+          "kind": "field",
+          "container": "Player",
+          "exported": false,
+          "startLine": 21,
+          "endLine": 21
+        },
+        {
+          "name": "playerNumber",
+          "kind": "field",
+          "container": "Player",
+          "exported": true,
+          "startLine": 31,
+          "endLine": 31
+        },
+        {
+          "name": "playerColor",
+          "kind": "field",
+          "container": "Player",
+          "exported": true,
+          "startLine": 37,
+          "endLine": 37
+        },
+        {
+          "name": "playerData",
+          "kind": "field",
+          "container": "Player",
+          "exported": true,
+          "startLine": 43,
+          "endLine": 43
+        },
+        {
+          "name": "PlayerNumberChanged",
+          "kind": "method",
+          "container": "Player",
+          "exported": false,
+          "startLine": 46,
+          "endLine": 49
+        },
+        {
+          "name": "PlayerColorChanged",
+          "kind": "method",
+          "container": "Player",
+          "exported": false,
+          "startLine": 52,
+          "endLine": 55
+        },
+        {
+          "name": "PlayerDataChanged",
+          "kind": "method",
+          "container": "Player",
+          "exported": false,
+          "startLine": 58,
+          "endLine": 61
+        },
+        {
+          "name": "OnStartServer",
+          "kind": "method",
+          "container": "Player",
+          "exported": true,
+          "startLine": 72,
+          "endLine": 87
+        },
+        {
+          "name": "ResetPlayerNumbers",
+          "kind": "method",
+          "container": "Player",
+          "exported": false,
+          "startLine": 91,
+          "endLine": 97
+        },
+        {
+          "name": "UpdateData",
+          "kind": "method",
+          "container": "Player",
+          "exported": false,
+          "startLine": 100,
+          "endLine": 104
+        },
+        {
+          "name": "OnStopServer",
+          "kind": "method",
+          "container": "Player",
+          "exported": true,
+          "startLine": 110,
+          "endLine": 114
+        },
+        {
+          "name": "OnStartClient",
+          "kind": "method",
+          "container": "Player",
+          "exported": true,
+          "startLine": 124,
+          "endLine": 139
+        },
+        {
+          "name": "OnStartLocalPlayer",
+          "kind": "method",
+          "container": "Player",
+          "exported": true,
+          "startLine": 145,
+          "endLine": 152
+        },
+        {
+          "name": "OnStopLocalPlayer",
+          "kind": "method",
+          "container": "Player",
+          "exported": true,
+          "startLine": 158,
+          "endLine": 162
+        },
+        {
+          "name": "OnStopClient",
+          "kind": "method",
+          "container": "Player",
+          "exported": true,
+          "startLine": 168,
+          "endLine": 177
+        }
+      ]
+    }
+  ],
+  "indexId": "sha256:f61636603408db62a0598126769ab2b65d0f59c1119d69b90d05a7a003935784"
+}

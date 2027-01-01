@@ -1,0 +1,49 @@
+{
+  "manifestVersion": 1,
+  "project": {
+    "id": "mirror-basic-selected",
+    "name": "Mirror Basic reviewed prefab slice",
+    "sdkVersion": "static-text-example",
+    "example": true
+  },
+  "resources": [
+    {
+      "id": "unity-a472ac3ae1701d149861871cf416a46d",
+      "kind": "shared",
+      "version": "metadata-only",
+      "dependencies": [],
+      "description": "Unity script: Assets/Mirror/Examples/Basic/Scripts/Player.cs"
+    },
+    {
+      "id": "unity-dc2c4328591bef748abb8df795c17202",
+      "kind": "asset",
+      "version": "metadata-only",
+      "dependencies": [
+        "unity-22f1fa3a0aff72b46a371f667bb4fb30",
+        "unity-9b91ecbcc199f4492b9a91e820070131",
+        "unity-a472ac3ae1701d149861871cf416a46d"
+      ],
+      "description": "Unity prefab: Assets/Mirror/Examples/Basic/Prefabs/Player.prefab"
+    }
+  ],
+  "documentation": [],
+  "config": {
+    "name": "illustrative-only",
+    "tickRate": 20,
+    "maxPlayers": 2,
+    "resources": [
+      "unity-a472ac3ae1701d149861871cf416a46d",
+      "unity-dc2c4328591bef748abb8df795c17202"
+    ]
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 32
+    }
+  }
+}
