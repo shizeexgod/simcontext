@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added an offline Studio memory inspector with note status, qualified scope and graph navigation, metadata-only by default and explicit fresh-prose opt-in. Stale/missing text is always withheld.
+
 - Added a guarded task-memory known-answer evaluation gate with exact bundle, handoff and inventory pins, row recall/order and local serialization comparison. No note prose or host/model claims.
 
 - Added an opt-in Unreal Editor Python collector source candidate for explicitly selected on-disk package metadata, exact expected version, separate hard/soft reference queries and exclusive output. Injected-registry contract tests only; no actual Unreal Editor proof yet.

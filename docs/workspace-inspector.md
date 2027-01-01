@@ -126,3 +126,31 @@ an incomplete selection only if the selected bytes still match; coverage
 and unmapped rows remain visible. The HTML is a static local report,
 not a live watcher, atomic verification or game runtime monitor. Regenerate
 after any edit; review its metadata and relative paths before sharing.
+
+## Review memory pins and prerequisites in Studio
+
+```sh
+simcontext --inspect-workspace-memory workspace.bundle.json memory.json memory.html logic /canonical/logic logic.inventory.json world /canonical/world world.inventory.json
+```
+
+The new offline **Reviewed memory** panel accompanies Context readiness. One
+complete explicit selected-byte check powers both panels. Filter by fresh,
+stale or missing status, or by a qualified root/prerequisite resource; note
+cards show their IDs, kinds, current covered resources and changes, with
+buttons linking to the reviewed dependency map. References absent from the
+current graph are shown as unavailable. By default the HTML contains no note
+titles or summaries, including fresh notes. Note IDs, selected metadata,
+scopes and relative paths may still be sensitive.
+
+To explicitly embed fresh note prose in a private local HTML report, add
+`--include-fresh-prose` immediately after the output filename. This never
+embeds stale/missing prose. Freshness is checked only at generation time;
+review the entire file before sharing. The output cannot refresh a note,
+start an engine, contact a model, or read source files after export.
+
+A matching complete selected-byte guard with stale or missing notes writes
+the review report and exits 2. All fresh exits 0. An invalid/stale input
+guard or existing filename exits 1 without writing. The SDK equivalent is
+`await generateWorkspaceMemoryInspectorHtml(bundleBytes, selections,
+handoff, {includeFreshProse: false})`. Default, task, revision and freshness
+reports are unchanged without explicit memory inspection.
