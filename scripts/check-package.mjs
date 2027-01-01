@@ -24,7 +24,7 @@ const required = [
   'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd', 'examples/godot-native/export_reviewed_context.gd','examples/godot-native/reviewed-selection.json','examples/godot-native/bomber-review-selection.json','examples/context-evaluation/bomber-context.json','examples/context-evaluation/bomber-cases.json','examples/context-evaluation/bomber-provenance.json','docs/godot-bomber-review.md','dist/adapters/godot/native.js','dist/adapters/godot/native.d.ts',
   'examples/godot-native/Arena.tscn', 'examples/godot-native/SpawnRules.tres',
   'examples/godot-native/Decor.tres', 'examples/godot-native/README.md',
-  'examples/unity-editor/Editor/SimContextCaptureWindow.cs','examples/unity-editor/README.md','examples/unity-editor/synthetic-editor-capture.json','dist/adapters/unity/editor-capture.js','dist/index.js', 'dist/index.d.ts','dist/doctor/check.js','dist/doctor/check.d.ts',
+  'examples/unity-editor/Editor/SimContextCaptureWindow.cs','examples/unity-editor/README.md','examples/unity-editor/synthetic-editor-capture.json','examples/unity-editor/native-acceptance/run.mjs','examples/unity-editor/native-acceptance/AcceptanceNode.cs','examples/unity-editor/native-acceptance/AcceptanceBatch.cs','dist/adapters/unity/native-acceptance.js','dist/adapters/unity/editor-capture.js','dist/index.js', 'dist/index.d.ts','dist/doctor/check.js','dist/doctor/check.d.ts',
   'dist/cli/index.js',
   'dist/mcp/server.js',
   'dist/context/adaptive.js',
@@ -440,8 +440,13 @@ test('installed optional revision brief finds actual source-only change without 
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/csharp-pong-review/',import.meta.url)","new URL('./node_modules/simcontext/examples/csharp-pong-review/',import.meta.url)");
   writeFileSync(join(installed,'host-evaluation.test.mjs'),hostEvaluationTests);
+  const unityNativeAcceptance=readFileSync(join(root,'tests','unity-native-acceptance.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/unity-editor/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-editor/',import.meta.url)");
+  writeFileSync(join(installed,'unity-native-acceptance.test.mjs'),unityNativeAcceptance);
   // The portable bridge envelope does not require a parser or Unity.
-  execFileSync(process.execPath,['--test','unity-editor-capture.test.mjs','host-evaluation.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000});
+  execFileSync(process.execPath,['--test','unity-editor-capture.test.mjs','host-evaluation.test.mjs','unity-native-acceptance.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000});
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3','@vscode/tree-sitter-wasm@0.3.1','yaml@2.8.3'],installed);
   const unityRevisionTests=readFileSync(join(root,'tests','unity-asset-revision.test.mjs'),'utf8')
     .replace("from '../dist/index.js'","from 'simcontext'")

@@ -102,3 +102,8 @@ The [Unity reviewed metadata contract](../examples/unity-reviewed/README.md) map
 ## Native Godot 4 example
 
 [Native Godot example](../examples/godot-native/README.md) uses Godot itself to resolve external resource dependencies from a reviewed path map. The optional `npm run test:godot-native` tests a real scene edit and snapshot validation with an installed engine. The MCP server still reads only the explicit JSON export.
+
+The [explicit native Unity acceptance runner](../examples/unity-editor/README.md#explicit-native-unity-6-acceptance-fixture-not-yet-executed-here)
+creates a disposable authored direct dependency fixture and validates two
+native captures when an already licensed Unity 6 executable is supplied.
+Portable oracle tests are separate from an actual Editor run.
