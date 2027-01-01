@@ -131,7 +131,7 @@ async function hashFile(file:CheckedPath,remaining:number,keepBytes:boolean):Pro
     return {bytes,digest:'sha256:'+hash.digest('hex'),...(content?{content}:{})};
   }finally{await handle.close();}
 }
-async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown,visit?:(choice:Choice,content:Buffer,digest:string)=>void):Promise<SourceInventory>{
+async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown,visit?:(choice:Choice,content:Buffer,digest:string)=>void,shouldInspect?:(choice:Choice)=>boolean):Promise<SourceInventory>{
   const manifest=projectFor(snapshot), selection=Reviewed.parse(reviewedFiles);
   if(selection.project.id!==manifest.project.id||selection.project.example!==manifest.project.example||
     (selection.snapshotId!==undefined&&selection.snapshotId!==snapshot.snapshotId)) throw new Error('Wrong project or snapshot.');
@@ -146,7 +146,7 @@ async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown,v
     const first=await probe(root,choice);
     before.push({choice,probe:first});
     if(first.file){
-      const {bytes,digest,content}=await hashFile(first.file,MAX_TOTAL_BYTES-total,visit!==undefined);
+      const {bytes,digest,content}=await hashFile(first.file,MAX_TOTAL_BYTES-total,visit!==undefined&&(shouldInspect?.(choice)??true));
       total+=bytes;entries.push({...choice,state:'present',bytes,digest});
       if(visit&&content) visit(choice,content,digest);
     }else entries.push({...choice,state:'missing',bytes:null,digest:null});
@@ -175,6 +175,13 @@ export async function inspectReviewedInventory(snapshot:Snapshot,root:string,raw
   });
   if(!actual.complete||actual.inventoryId!==expected.inventoryId) throw new Error('Selected source does not match its reviewed inventory.');
   return actual;
+}
+/** Internal adapter path: inspect only the selected subset of already bounded
+ * fingerprinted files. Missing entries are retained, not hidden by the callback. */
+export async function captureInspectedReviewedInventory(snapshot:Snapshot,root:string,selection:unknown,
+  shouldInspect:(choice:Choice)=>boolean,visit:(choice:Choice,content:Buffer)=>void):Promise<SourceInventory>{
+  try{return await collect(snapshot,root,selection,(choice,content)=>visit(choice,content),shouldInspect);}
+  catch(error){if(error instanceof InventoryFailure)throw error;throw new Error('Cannot inspect bounded reviewed inventory.');}
 }
 export function parseSourceInventoryJson(bytes:Uint8Array):unknown{
   if(bytes.length===0||bytes.length>MAX_MANIFEST_BYTES) throw new Error('Source inventory inputs must be bounded JSON.');

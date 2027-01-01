@@ -134,3 +134,7 @@ lines 124–139, index `sha256:f61636603408db62a0598126769ab2b65d0f59c1119d69b90
 The two missing external reference GUIDs remain explicit and the prepare
 command returned 2. No Unity Editor/compiler execution, method-call graph,
 model-backed host test or live freshness was inferred. An actual official MCP stdio client also resolved the declaration from relocated portable artifacts without source files or the optional parser in the installed-package test.
+
+## Selected asset and .meta freshness
+
+[Capture and check a local asset revision](../../docs/unity-asset-revision.md), including binary assets within explicit byte limits. It detects changed prefab or script bytes and importer .meta GUID mismatches independently of the metadata graph. The pinned Mirror slice now has a separate portable revision baseline, with actual local unchanged/drift proof and no Unity runtime claim.

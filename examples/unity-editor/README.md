@@ -90,3 +90,7 @@ Editor version, fixture revision and selected GUIDs, then check:
 Native API behavior, package/built-in references, compile compatibility and UI
 are unverified until these checks run. No Unity installation or license is
 provided by this repository.
+
+## Local freshness before starting the agent
+
+After extracting the reviewed export, [capture/check the selected local asset and .meta bytes](../../docs/unity-asset-revision.md) to detect edits that do not change the dependency graph. This does not replace a fresh Editor capture or native acceptance.
