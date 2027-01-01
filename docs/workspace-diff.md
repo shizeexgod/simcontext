@@ -68,5 +68,36 @@ reviewed graphs conservatively propagate their impact. An unchanged bundle ID
 can still have meaningful non-indexed file changes. No paths, raw source
 fingerprints, or source text are emitted. The SDK accepts the same optional
 `{beforeInventories, afterInventories}` lists of moduleId/inventory pairs.
-This option is a local CLI/SDK feature; the existing MCP revision briefing
-still compares the portable bundle's embedded selection only.
+The existing MCP revision briefing compares the portable bundle's embedded
+selection by default. The guarded session can explicitly opt into the complete
+comparison below.
+
+
+### Guarded MCP: opt in to full revision evidence
+
+The same complete comparison can be exposed as bounded agent context, without
+adding a new tool or allowing filesystem access. Generate the startup preview:
+
+```sh
+simcontext --guarded-workspace-bundle-host-config after/workspace.bundle.json --baseline before/workspace.bundle.json --baseline-inventory logic before/module-logic.inventory.json --baseline-inventory world before/module-world.inventory.json --task-scope logic /canonical/logic after/module-logic.inventory.json world /canonical/world after/module-world.inventory.json
+```
+
+Historical inventory paths are explicit, bounded and must describe **every**
+baseline module. Current inventories already belong to the required guard,
+which checks all selected current bytes and full reviewed resource coverage
+before the preview or actual MCP startup succeeds. Partial coverage and a
+baseline-inventory option without a baseline are refused. Historical source
+roots are never opened; these artifacts are trusted reviewed evidence, not
+signed history. Preview settings are not automatically installed.
+
+On `get_workspace_revision_brief`, the optional `inventoryEvidence` pins the
+before/after inventories with exact counts and a selection review root count.
+A root with `selectionChanged:true` marks the changed reviewed selection;
+it is not proof of an edit. Existing root, impact, and source row budgets
+still apply and a source content change in a non-indexed file now contributes
+when the full evidence is selected. Fixed inventory pins are output metadata,
+not included in the row budget. The view is frozen after startup; the model
+cannot change paths, refresh it, or read any project files. The same saved
+metadata can be supplied to the SDK `createWorkspaceRevisionBrief`; that
+pure SDK comparison alone does not check local current bytes. No model or
+host-token savings are claimed.

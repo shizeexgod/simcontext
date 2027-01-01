@@ -1,4 +1,4 @@
-import {compareWorkspaceBundles,type WorkspaceBundleDiff} from './workspace-diff.js';
+import {compareWorkspaceBundles,type WorkspaceBundleDiff,type WorkspaceRevisionInventories} from './workspace-diff.js';
 import {projectRows} from './workspace.js';
 import {WORKSPACE_CONTRACT_VERSION,WorkspaceInputs,WorkspaceOutputs,type WorkspaceOutput} from '../contracts/workspace.js';
 
@@ -17,9 +17,11 @@ function impactRows(side:'before'|'after',value:Impact):Row[]{
 }
 /** Compare once at startup and project only already-bounded safe report rows.
  * The matched count always reflects the complete comparison, not its sample. */
-export function createWorkspaceRevisionBrief(before:Uint8Array,after:Uint8Array){
-  const report=compareWorkspaceBundles(before,after);
-  const roots:Row[]=report.impact.roots.rows.map(qualifiedId=>({kind:'root',qualifiedId}));
+export function createWorkspaceRevisionBrief(before:Uint8Array,after:Uint8Array,inventories?:WorkspaceRevisionInventories){
+  const report=compareWorkspaceBundles(before,after,inventories);
+  const selectionChanged=new Set(report.inventoryEvidence?.selectionReviewRoots.rows??[]);
+  const roots:Row[]=report.impact.roots.rows.map(qualifiedId=>({kind:'root',qualifiedId,
+    ...(selectionChanged.has(qualifiedId)?{selectionChanged:true as const}:{})}));
   const beforeRows=impactRows('before',report.impact.before),afterRows=impactRows('after',report.impact.after);
   const sourceRows:Row[]=report.source.groups.flatMap(g=>g.rows.map(({id,status,...counts})=>({kind:'source-evidence' as const,qualifiedId:id,status,...counts})));
   const selections:Record<Category,{count:number;rows:Row[]}>={
@@ -39,7 +41,10 @@ export function createWorkspaceRevisionBrief(before:Uint8Array,after:Uint8Array)
     workspace:report.workspace,beforeBundleId:report.beforeBundleId,afterBundleId:report.afterBundleId,beforePlanId:report.beforePlanId,afterPlanId:report.afterPlanId,
     graph:report.graph,resources:{before:report.resources.before,after:report.resources.after,added:report.resources.added.count,
       removed:report.resources.removed.count,modified:report.resources.modified.count},rootCount:report.impact.roots.count,
-    beforeImpact:impactCounts(report.impact.before),afterImpact:impactCounts(report.impact.after),sourceCoverage,comparisonSampleLimit:24 as const,
+    beforeImpact:impactCounts(report.impact.before),afterImpact:impactCounts(report.impact.after),sourceCoverage,
+    ...(report.inventoryEvidence?{inventoryEvidence:{scope:report.inventoryEvidence.scope,before:report.inventoryEvidence.before,
+      after:report.inventoryEvidence.after,selectionReviewRootCount:report.inventoryEvidence.selectionReviewRoots.count,
+      selectionChangesAreNotSourceEdits:true as const,verifiedLive:false as const}}:{}),comparisonSampleLimit:24 as const,
   };
   return (input:unknown={}):Brief=>{
     const options=WorkspaceInputs.get_workspace_revision_brief.parse(input);

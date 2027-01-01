@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,compareWorkspaceBundles,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,prepareWorkspaceContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,compareWorkspaceBundles,createWorkspaceRevisionBrief,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,prepareWorkspaceContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -747,4 +747,55 @@ test('full revision inventories cannot contradict reviewed declaration bytes',()
   appendFileSync(join(selected[0].root,'api.ts'),'// changed\n');
   const contradictory=await captureSourceInventory(selected[0].snapshot,selected[0].root,selected[0].sourceFiles);
   assert.throws(()=>compareWorkspaceBundles(bytes,bytes,{beforeInventories:before,afterInventories:[{moduleId:'logic',inventory:contradictory},before[1]]}),/conflicts with its reviewed declaration subset/);
+}));
+
+test('guarded MCP complete revision reports non-indexed file changes and stays frozen',()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const before=modules.map(({moduleId,inventory})=>({moduleId,inventory}));
+  appendFileSync(join(modules[0].root,'shared.txt'),'new selected bytes\n');
+  const current=await captureSourceInventory(stages[0].snapshot,modules[0].root,selectionFor(stages[0].snapshot));
+  const after=[{moduleId:'logic',inventory:current},before[1]],currentFile=join(dir,'logic-current.json');
+  writeFileSync(currentFile,encode(current));
+  const currentArgs=[args[0],args[1],currentFile,...args.slice(3)];
+  const baselineFlags=['--baseline',bundleFile,'--baseline-inventory','logic',args[2],'--baseline-inventory','world',args[5]];
+  const run=(...flags)=>spawnSync(process.execPath,[cli,'--guarded-workspace-bundle-host-config',bundleFile,...flags],{encoding:'utf8',timeout:15000});
+  const expected=createWorkspaceRevisionBrief(bundle,bundle,{beforeInventories:before,afterInventories:after});
+  const legacy=createWorkspaceRevisionBrief(bundle,bundle)({category:'roots'});
+  assert.equal(legacy.rootCount,0);assert.equal(legacy.inventoryEvidence,undefined);
+  const full=expected({category:'roots'});
+  assert.deepEqual(full.rows,[{kind:'root',qualifiedId:'logic/shared'}]);
+  assert.equal(full.inventoryEvidence.scope,'complete-reviewed-resource-coverage');
+  assert.equal(full.sourceCoverage.knownChangedResources,1);
+  assert.equal(full.inventoryEvidence.selectionReviewRootCount,0);
+  const ok=run(...baselineFlags,...currentArgs);assert.equal(ok.status,0,ok.stderr);
+  const endpoint=JSON.parse(ok.stdout).mcpServers['simcontext-workspace-guarded'];
+  assert.deepEqual(endpoint.args,[cli,'--guarded-workspace-bundle',bundleFile,...baselineFlags,...currentArgs]);
+  assert.equal(run(...baselineFlags.slice(0,-3),...currentArgs).status,1);
+  assert.equal(run(...baselineFlags.slice(2),...currentArgs).status,1);
+  assert.equal(run(...baselineFlags,'--allow-partial-coverage',...currentArgs).status,1);
+  assert.equal(run(...baselineFlags,...baselineFlags.slice(-3),...currentArgs).status,1);
+  assert.equal(run(...baselineFlags,...args).status,1); // current inventory must pass the guard
+  const altered=selectionFor(stages[0].snapshot);altered.files.find(f=>f.id==='shared').id='shared-v2';
+  const replacement=await captureSourceInventory(stages[0].snapshot,modules[0].root,altered);
+  const selectionOnly=createWorkspaceRevisionBrief(bundle,bundle,{beforeInventories:after,
+    afterInventories:[{moduleId:'logic',inventory:replacement},after[1]]})({category:'roots'});
+  assert.deepEqual(selectionOnly.rows,[{kind:'root',qualifiedId:'logic/shared',selectionChanged:true}]);
+  assert.equal(selectionOnly.sourceCoverage.knownChangedResources,0);
+  assert.equal(selectionOnly.inventoryEvidence.selectionReviewRootCount,1);
+  const client=new Client({name:'full-revision-guard-test',version:'1.0.0'});
+  try{
+    await client.connect(new StdioClientTransport(endpoint));
+    const list=await client.listTools();assert.ok(list.tools.some(t=>t.name==='get_workspace_revision_brief'));
+    const call=async request=>WorkspaceOutputs.get_workspace_revision_brief.parse((await client.callTool({name:'get_workspace_revision_brief',arguments:request})).structuredContent);
+    for(const category of ['roots','after-impact','before-impact','source','all']){
+      const request={category,maxRows:3,maxBytes:1024,maxTokens:200};
+      const actual=await call(request);assert.deepEqual(actual,expected(request));
+      assert.ok(!JSON.stringify(actual).includes(dir)&&!JSON.stringify(actual).includes('shared.txt'));
+      assert.ok(actual.projectedBytes<=1024&&actual.exactTokens<=200);
+      assert.equal(actual.projectedBytes,Buffer.byteLength(JSON.stringify(actual.rows)));
+      assert.equal(actual.exactTokens,countTokens(JSON.stringify(actual.rows)));
+    }
+    const staticResult=await call({category:'all'});
+    rmSync(modules[0].root,{recursive:true});rmSync(bundleFile);rmSync(args[2]);rmSync(currentFile);
+    assert.deepEqual(await call({category:'all'}),staticResult);
+  }finally{await client.close();}
 }));

@@ -37,7 +37,7 @@ export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView
     inputSchema:WorkspaceInputs.search_workspace_declarations,outputSchema:WorkspaceOutputs.search_workspace_declarations,annotations,
   },args=>response('search_workspace_declarations',()=>view.declarations(args)));
   if(revision)server.registerTool('get_workspace_revision_brief',{
-    description:'Compare the explicitly selected baseline and current portable workspace bundles. Exact change, aggregate impact and source-evidence counts with separately bounded sample rows. Invalid graph side impact is null. Static reviewed artifacts, not live source verification.',
+    description:'Compare explicitly selected baseline and current reviewed workspace bundles, including complete reviewed inventory evidence when supplied at startup. Exact change, aggregate impact and source-evidence counts with separately bounded sample rows. Invalid graph side impact is null. Static reviewed artifacts, not live source verification.',
     inputSchema:WorkspaceInputs.get_workspace_revision_brief,outputSchema:WorkspaceOutputs.get_workspace_revision_brief,annotations,
   },args=>response('get_workspace_revision_brief',()=>revision(args)));
   if(enableTaskScope)server.registerTool('get_workspace_task_scope',{
