@@ -53,3 +53,5 @@ node dist/cli/index.js --host-config examples/harbor-project.json
 [Экспорт всей рабочей области в Obsidian](docs/workspace-bundle.md#export-the-reviewed-workspace-to-obsidian): отдельные заметки модулей и ресурсов, межмодульные связи и Canvas из проверенного снимка. Не изменяет существующий vault и не синхронизируется с кодом автоматически.
 
 [Подготовка статического контекста Unity и C#](examples/unity-reviewed/README.md#prepare-c-navigation-in-one-step) одной командой из проверенного списка ресурсов. Нативный Unity Editor ещё не проверен.
+
+`simcontext --doctor` проверяет локальную готовность парсеров без чтения проекта, подключения к сети или изменения настроек ИИ. [Подробности](docs/host-setup.md#check-local-installation-readiness-first).

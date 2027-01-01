@@ -144,3 +144,5 @@ Export a bounded task-specific Markdown/JSON note without an MCP session: see [w
 Export a [reviewed workspace vault and Canvas](docs/workspace-bundle.md#export-the-reviewed-workspace-to-obsidian) with module-qualified resource links and static declaration metadata. No live sync.
 
 For offline Unity setup see [prepare C# navigation](examples/unity-reviewed/README.md#prepare-c-navigation-in-one-step) from an explicitly reviewed asset selection. Native Editor integration remains a separate gate.
+
+Run `simcontext --doctor` for [local parser readiness](docs/host-setup.md#check-local-installation-readiness-first) before selecting a workflow. Portable tools do not need optional parsers.

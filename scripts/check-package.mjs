@@ -24,7 +24,7 @@ const required = [
   'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd', 'examples/godot-native/export_reviewed_context.gd','examples/godot-native/reviewed-selection.json','examples/godot-native/bomber-review-selection.json','examples/context-evaluation/bomber-context.json','examples/context-evaluation/bomber-cases.json','examples/context-evaluation/bomber-provenance.json','docs/godot-bomber-review.md','dist/adapters/godot/native.js','dist/adapters/godot/native.d.ts',
   'examples/godot-native/Arena.tscn', 'examples/godot-native/SpawnRules.tres',
   'examples/godot-native/Decor.tres', 'examples/godot-native/README.md',
-  'dist/index.js', 'dist/index.d.ts',
+  'dist/index.js', 'dist/index.d.ts','dist/doctor/check.js','dist/doctor/check.d.ts',
   'dist/cli/index.js',
   'dist/mcp/server.js',
   'dist/context/adaptive.js',
@@ -153,9 +153,17 @@ try {
   assert.ok(!existsSync(join(installed,'node_modules','typescript')), 'Optional parser was unexpectedly installed.');
   assert.ok(!existsSync(join(installed,'node_modules','@vscode','tree-sitter-wasm')), 'Optional C# parser was unexpectedly installed.');
   assert.ok(!existsSync(join(installed,'node_modules','yaml')), 'Optional Unity text parser was unexpectedly installed.');
+  const installedCli=join(installed,'node_modules','simcontext','dist','cli','index.js');
+  const doctorBefore=spawnSync(process.execPath,[installedCli,'--doctor'],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(doctorBefore.status,0,doctorBefore.stderr);
+  const minimalDoctor=JSON.parse(doctorBefore.stdout);
+  assert.equal(minimalDoctor.features.portable,true);
+  for(const peer of Object.values(minimalDoctor.peers))assert.equal(peer.status,'missing');
+  const requireMissing=spawnSync(process.execPath,[installedCli,'--doctor','--require','unity-context'],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(requireMissing.status,2);assert.equal(JSON.parse(requireMissing.stdout).features['unity-context'],false);
+
   // Verify the actionable missing-parser error on a valid captured inventory, not invalid placeholder input.
   const {realpathSync}=await import('node:fs');
-  const installedCli=join(installed,'node_modules','simcontext','dist','cli','index.js');
   const versionOutput=spawnSync(process.execPath,[installedCli,'--version'],{cwd:installed,encoding:'utf8',timeout:10000});
   assert.equal(versionOutput.status,0,versionOutput.stderr);assert.equal(versionOutput.stdout.trim(),archive.version);
   const exampleRoot=realpathSync.native(join(installed,'node_modules','simcontext','examples','source-navigation'));
@@ -423,6 +431,25 @@ test('installed optional revision brief finds actual source-only change without 
     .replace("new URL('../examples/unity-reviewed/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-reviewed/',import.meta.url)");
   writeFileSync(join(installed,'unity-prepare.test.mjs'),unityPrepareTests);
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3','@vscode/tree-sitter-wasm@0.3.1','yaml@2.8.3'],installed);
+  const doctorAfter=spawnSync(process.execPath,[installedCli,'--doctor'],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(doctorAfter.status,0,doctorAfter.stderr);
+  const allReady=JSON.parse(doctorAfter.stdout);assert.ok(Object.values(allReady.features).every(Boolean));
+  for(const peer of Object.values(allReady.peers))assert.equal(peer.status,'ready');
+  // Deliberately corrupt only this fresh disposable test consumer; restore
+  // exact bytes before further package checks.
+  const yamlMeta=join(installed,'node_modules','yaml','package.json'),yamlOriginal=readFileSync(yamlMeta);
+  const grammarPath=join(installed,'node_modules','@vscode','tree-sitter-wasm','wasm','tree-sitter-c-sharp.wasm'),grammarOriginal=readFileSync(grammarPath);
+  try{
+    const badMeta=JSON.parse(yamlOriginal.toString('utf8'));badMeta.version='9.9.9';
+    writeFileSync(yamlMeta,JSON.stringify(badMeta));
+    const corrupt=Buffer.from(grammarOriginal);corrupt[0]^=1;writeFileSync(grammarPath,corrupt);
+    const badDoctor=spawnSync(process.execPath,[installedCli,'--doctor','--require','unity-context'],{cwd:installed,encoding:'utf8',timeout:10000});
+    assert.equal(badDoctor.status,2,badDoctor.stderr);
+    const report=JSON.parse(badDoctor.stdout);
+    assert.equal(report.peers.yaml.status,'version-mismatch');assert.equal(report.peers['@vscode/tree-sitter-wasm'].status,'self-test-failed');
+    assert.equal(report.features.portable,true);assert.equal(report.features['unity-context'],false);
+  }finally{writeFileSync(yamlMeta,yamlOriginal);writeFileSync(grammarPath,grammarOriginal);}
+
   execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs','workspace-revision-brief.test.mjs','csharp-navigation.test.mjs','unity-text.test.mjs','unity-prepare.test.mjs'],{cwd:installed,stdio:'inherit',timeout:90000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   // Native execution is optional; exercise the installed worker from an empty
   // consumer where a trusted local Godot binary is actually available.
