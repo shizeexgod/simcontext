@@ -1,0 +1,31 @@
+{
+  "unityTextSelectionVersion": 1,
+  "project": {
+    "id": "unity-referenced-arena",
+    "name": "Unity-format reviewed Arena fixture",
+    "sdkVersion": "unity-format-fixture",
+    "example": true
+  },
+  "assets": [
+    "Assets/Scenes/Arena.unity",
+    "Assets/Prefabs/Player.prefab",
+    "Assets/Scripts/ArenaSpawner.cs",
+    "Assets/Scripts/Movement.cs",
+    "Assets/Scenes/Training.unity"
+  ],
+  "config": {
+    "name": "illustrative-policy",
+    "tickRate": 20,
+    "maxPlayers": 16
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 64
+    }
+  }
+}

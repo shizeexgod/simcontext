@@ -48,3 +48,55 @@ The explicit [source-files.json](source-files.json) maps the authored Movement a
 The [reviewed context evaluation](../../docs/context-evaluation.md) includes Movement navigation and an all-resources Arena completeness case. Four tighter paired cases (Arena versus Training in both lexical ranking modes) permit only one scene plus its three shared prerequisites and forbid the competing scene. Swapping the query without relabelling expected IDs fails those cases; this tests discrimination on the authored fixture, not semantic retrieval or a Unity Editor process.
 
 Use the same task and reviewed snapshot for a full-context baseline versus bounded context. Known answers: where Movement lives, which scene/prefab depends on it, and direct versus transitive dependencies. Score exact navigation/edge recall and false positives; measure equivalent projection bytes and tokens with the same tokenizer. Host evaluation separately records actual host/model version/settings, tool call count, input/output tokens if available and answer correctness for both paths. A smaller projection is not proof of better answers or lower host costs. Keep tests local and avoid credentials/private source.
+
+## Offline capture from selected text assets
+
+A separate optional collector can create a **review candidate** from explicit
+Force Text scenes, prefabs and C# script identities without opening Unity.
+Install the optional peer `yaml@2.8.3` in the same local installation as
+SimContext. From the checkout, select a genuinely new output file:
+
+```sh
+node dist/cli/index.js --capture-unity-text "$(pwd)/examples/unity-reviewed" examples/unity-reviewed/text-selection.json candidate.json
+node dist/cli/index.js --import-unity candidate.json
+```
+
+Use a canonical project directory and edit the explicit selection; only 1–32
+selected `Assets/*.unity`, `.prefab` or `.cs` paths (including nested
+directories) plus their adjacent `.meta` files are read. This shares the
+bounded local source-reader safety checks. The collector extracts existing
+asset GUIDs and standard serialized external object-reference mappings using
+a bounded YAML syntax tree, not a GUID regex over source text. Quoted/block
+scalar lookalikes are ignored, wrapped mappings work, aliases/custom tags,
+ambiguous GUID-bearing mappings, binary data, duplicate or missing metas
+and unstable/symlink files are refused. More than ten distinct outgoing
+references or oversized files are refused, never silently truncated.
+C# assets supply identity only; no assembly, C# semantic, or script-execution
+dependencies are inferred. Importer/binary/Addressables and runtime
+dependencies, built-in object semantics, sub-object identity and actual
+AssetDatabase behavior are outside this text-only scope.
+
+The written JSON is the existing portable metadata contract with empty
+documentation. Review it before using it as an authoritative snapshot.
+Unselected external GUIDs remain missing edges and exit 2; malformed input
+or existing output exits 1 and does not overwrite. It is not an Editor
+export, live Unity connection, or proof of completeness. The authored
+Arena/Training fixture matches its five hand-reviewed edges exactly.
+
+Unity reference: [direct reference asset management](https://docs.unity3d.com/6000.0/Documentation/Manual/assets-direct-reference.html)
+and [text serialization format](https://docs.unity3d.com/6000.0/Documentation/Manual/FormatDescription.html).
+
+### Real independent Mirror Basic prefab slice
+
+The separate [provenance](mirror-basic-provenance.json) pins four public MIT
+[Mirror files](https://github.com/MirrorNetworking/Mirror/tree/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/Assets/Mirror/Examples/Basic)
+and the [license](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/LICENSE).
+The original source bytes matched all Git blob IDs locally, including the
+multiline serialized prefab reference. No upstream source bodies are
+included here. Select just those two assets in a separate pinned checkout
+using [mirror-basic-selection.json](mirror-basic-selection.json), then run
+the collector. The resulting [candidate](mirror-basic-candidate.json)
+has three direct references: the selected Player C# GUID and two distinct
+unselected GUIDs. It correctly exits 2, not 0. This is evidence of actual
+Unity text format handling on independent project files, not an Editor
+run or complete Mirror project capture.

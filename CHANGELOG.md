@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional read-only Unity serialized-text candidate capture for explicitly selected scenes, prefabs, scripts and metas, with bounded YAML parsing and a real independent Mirror prefab proof. No Unity Editor execution.
+
 - Added standalone workspace-level Obsidian vault and Canvas export from an explicit valid portable bundle, module-qualified resource links, static declaration coverage, and no overwrite of existing vaults.
 
 - Added exact-bundle known-answer task brief evaluation, explicit required/excluded rows and precise declaration spans, fail-on-regression CLI, and a four-case C# example.

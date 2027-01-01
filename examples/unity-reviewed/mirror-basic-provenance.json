@@ -1,0 +1,19 @@
+{
+  "repository": "https://github.com/MirrorNetworking/Mirror",
+  "commit": "ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8",
+  "license": "MIT",
+  "licenseBlob": "63a97b20bca3a0dabd37fbd294d6f553155cc2b4",
+  "sourceBlobs": {
+    "Assets/Mirror/Examples/Basic/Prefabs/Player.prefab": "4315c0e6c28fb0394e6e94fb6331b17e6e7134ab",
+    "Assets/Mirror/Examples/Basic/Prefabs/Player.prefab.meta": "a943869b9bcea5d6e1639ca3b9427a2fd89ceda9",
+    "Assets/Mirror/Examples/Basic/Scripts/Player.cs": "d5031629f2b4844931f3aa67436c17d275163be4",
+    "Assets/Mirror/Examples/Basic/Scripts/Player.cs.meta": "cf15827ef09fb11cad72cd10bda41aa42bfd186b"
+  },
+  "expected": {
+    "selectedAssets": 2,
+    "declaredReferences": 3,
+    "missingReferences": 2,
+    "graphValid": false
+  },
+  "note": "Selected source bytes matched exact Git blob IDs locally. No upstream sources included in SimContext. Static YAML candidate, deliberately incomplete selection. No Unity Editor or runtime executed."
+}
