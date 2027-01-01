@@ -114,3 +114,43 @@ with `--capture-source` then `--index-source`. Search
 `Movement.ReadWalkSpeed` for the native C# syntax result
 `Assets/Scripts/Movement.cs:7–10`. This is static reviewed source
 navigation, not a real Unity Editor run.
+
+## Incremental refresh after a reviewed edit
+
+Keep the old manifest, complete inventory and reviewed static index. Review
+the new selected metadata and capture a new current inventory. An opt-in
+refresh can reuse exact unchanged declaration rows without parsing every file:
+
+```sh
+simcontext --refresh-source-index before-manifest.json before-inventory.json before-index.json manifest.json /canonical/project inventory.json new-index.json
+```
+
+The command validates the previous snapshot/index/inventory binding and requires
+the same project ID and example status. All explicitly selected current bytes
+are hashed again with the usual canonical regular-file and stability checks.
+Only rows with the same file ID, resource ID, relative path, digest, byte
+count, language and supported parser/index contract are reused. Changed,
+moved, rebound and added files are parsed; removed files are not included.
+No old source directory is needed. A fully unchanged reviewed selection
+can refresh without installing the optional parser; at least one file
+requiring parsing needs the corresponding pinned optional peer. Any stale,
+missing or otherwise invalid selected byte refuses output, including those
+scheduled for reuse.
+
+The new index has the same versioned shape, bounds and deterministic identity
+as a full capture of the reviewed current inventory. It is written only to
+a new JSON filename; the prior artifacts and project are untouched. JSON
+stdout reports exact parsed/reused/removed file IDs and checked file count.
+Source and installed tests compare complete incremental results to full
+TS/JS and C# captures. In an authored 48-file test, one changed file parses
+one and reuses 47 while still hashing all 48. That is a local parsing-work
+count, not a measured wall-time, model-token or model-quality saving.
+
+Review the prior artifact before reuse; its hashes establish internal
+consistency, not authenticity. Declaration semantics are syntax-only, and
+a future parser/extraction contract change must invalidate incompatible
+prior indexes. This command is local-only; MCP never refreshes or reads
+source files itself.
+
+SDK: `refreshSourceNavigation(beforeSnapshot, beforeInventory, beforeIndex,
+currentSnapshot, root, currentInventory)` returns `{index, report}`.

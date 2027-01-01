@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {parseRetentionArgs, prepareRetention, retainVerifiedPackage} from './retained-package.mjs';
 import {probeGodot,runInstalledNativeTests} from './godot-native-gate.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync, existsSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -178,6 +178,22 @@ try {
   const idxPath=join(installed,'navigation-index.json');
   const indexed=spawnSync(process.execPath,[join(root,'dist','cli','index.js'),'--index-source',exampleManifest,exampleRoot,invPath],{cwd:installed,encoding:'utf8',timeout:10000});
   assert.equal(indexed.status,0,indexed.stderr);writeFileSync(idxPath,indexed.stdout);
+  // Full zero-change refresh must work without optional TS parser; a changed
+  // reviewed file still needs the parser, and stale bytes never pass as reused.
+  const refreshedIndex=join(installed,'refreshed-index.json');
+  const refreshed=spawnSync(process.execPath,[installedCli,'--refresh-source-index',exampleManifest,invPath,idxPath,exampleManifest,exampleRoot,invPath,refreshedIndex],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(refreshed.status,0,refreshed.stderr);
+  assert.deepEqual(JSON.parse(refreshed.stdout).parsedFileIds,[]);assert.equal(JSON.parse(refreshed.stdout).reusedFileIds.length,2);
+  assert.deepEqual(JSON.parse(readFileSync(refreshedIndex,'utf8')),JSON.parse(indexed.stdout));
+  const refreshCopy=join(installed,'refresh-copy');cpSync(exampleRoot,refreshCopy,{recursive:true});
+  const refreshFile=join(refreshCopy,'src','inventory.ts');writeFileSync(refreshFile,'// changed\n'+readFileSync(refreshFile,'utf8'));
+  const copyRoot=realpathSync.native(refreshCopy),copyIndex=join(installed,'copy-index.json'),copyInventory=join(installed,'copy-inventory.json');
+  const staleRefresh=spawnSync(process.execPath,[installedCli,'--refresh-source-index',exampleManifest,invPath,idxPath,exampleManifest,copyRoot,invPath,copyIndex],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(staleRefresh.status,1);assert.ok(!existsSync(copyIndex));
+  const newCapture=spawnSync(process.execPath,[installedCli,'--capture-source',exampleManifest,copyRoot,join(copyRoot,'source-files.json')],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(newCapture.status,0,newCapture.stderr);writeFileSync(copyInventory,newCapture.stdout);
+  const changedWithoutParser=spawnSync(process.execPath,[installedCli,'--refresh-source-index',exampleManifest,invPath,idxPath,exampleManifest,copyRoot,copyInventory,copyIndex],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(changedWithoutParser.status,1);assert.match(changedWithoutParser.stderr,/requires optional TypeScript 5\.9\.3/);assert.ok(!existsSync(copyIndex));
   const searchWithoutParser=spawnSync(process.execPath,[installedCli,'--search-source',exampleManifest,invPath,idxPath,'HarborInventory.addItem'],{cwd:installed,encoding:'utf8',timeout:10000});
   assert.equal(searchWithoutParser.status,0,searchWithoutParser.stderr);
   assert.equal(JSON.parse(searchWithoutParser.stdout).matches[0].startLine,19);
@@ -224,6 +240,10 @@ test('installed MCP navigation does not need the optional parser',async()=>{
   assert.equal(noCsParser.status,1);assert.equal(noCsParser.stdout,'');assert.match(noCsParser.stderr,/requires optional @vscode\/tree-sitter-wasm 0\.3\.1/);
   const csIndexed=spawnSync(process.execPath,[join(root,'dist','cli','index.js'),'--index-source',csManifest,unityRoot,csInventory],{cwd:installed,encoding:'utf8',timeout:15000});
   assert.equal(csIndexed.status,0,csIndexed.stderr);writeFileSync(csIndex,csIndexed.stdout);
+  const csRefreshedIndex=join(installed,'csharp-refreshed-index.json');
+  const csRefreshed=spawnSync(process.execPath,[installedCli,'--refresh-source-index',csManifest,csInventory,csIndex,csManifest,unityRoot,csInventory,csRefreshedIndex],{cwd:installed,encoding:'utf8',timeout:10000});
+  assert.equal(csRefreshed.status,0,csRefreshed.stderr);assert.deepEqual(JSON.parse(csRefreshed.stdout).parsedFileIds,[]);
+  assert.deepEqual(JSON.parse(readFileSync(csRefreshedIndex,'utf8')),JSON.parse(csIndexed.stdout));
   const csSearch=spawnSync(process.execPath,[installedCli,'--search-source',csManifest,csInventory,csIndex,'Movement.ReadWalkSpeed'],{cwd:installed,encoding:'utf8',timeout:10000});
   assert.equal(csSearch.status,0,csSearch.stderr);assert.equal(JSON.parse(csSearch.stdout).matches[0].language,'csharp');assert.equal(JSON.parse(csSearch.stdout).matches[0].startLine,7);
   writeFileSync(join(installed,'parser-free-csharp-navigation.test.mjs'),`

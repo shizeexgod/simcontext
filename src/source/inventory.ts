@@ -164,7 +164,7 @@ async function collect(snapshot:Snapshot,rootPath:string,reviewedFiles:unknown,v
  * Caller supplies only an already reviewed complete artifact; reject any drift before returning results.
  * Do not expose this callback as an MCP or package entry point. */
 export async function inspectReviewedInventory(snapshot:Snapshot,root:string,raw:unknown,
-  visit:(choice:Choice,content:Buffer)=>void):Promise<SourceInventory>{
+  visit:(choice:Choice,content:Buffer)=>void,shouldInspect?:(choice:Choice)=>boolean):Promise<SourceInventory>{
   const expected=inventoryForSnapshot(snapshot,raw);
   const choices=expected.files.map(({id,resourceId,path})=>({id,resourceId,path}));
   const byId=new Map(expected.files.map(file=>[file.id,file]));
@@ -172,7 +172,7 @@ export async function inspectReviewedInventory(snapshot:Snapshot,root:string,raw
     const old=byId.get(choice.id)!;
     if(old.digest!==digest||old.bytes!==content.length) throw new Error('Selected source does not match its reviewed inventory.');
     visit(choice,content);
-  });
+  },shouldInspect);
   if(!actual.complete||actual.inventoryId!==expected.inventoryId) throw new Error('Selected source does not match its reviewed inventory.');
   return actual;
 }
