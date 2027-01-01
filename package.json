@@ -1,6 +1,6 @@
 {
   "name": "simcontext",
-  "version": "0.15.0",
+  "version": "0.16.0-preview.1",
   "description": "Provider-neutral development context SDK for simulation, game server, and multiplayer projects. Versioned manifests, deterministic resource graphs, adaptive context, and a safe read-only MCP gateway.",
   "type": "module",
   "license": "MIT",
@@ -22,6 +22,9 @@
     "README.ru.md",
     "docs",
     "NOTICE.md",
+    "VERIFICATION.md",
+    "ROADMAP.md",
+    "examples/csharp-pong-review",
     "SECURITY.md",
     "CHANGELOG.md",
     "LICENSE",

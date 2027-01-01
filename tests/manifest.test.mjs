@@ -211,3 +211,14 @@ test('Obsidian export refuses a directory symlink or Windows junction, including
     assert.deepEqual(await readdir(target),[]);
   } finally { await rm(dir,{recursive:true,force:true}); }
 });
+
+test('CLI version and help exit promptly without starting a session',()=>{
+  const run=(...args)=>spawnSync(process.execPath,[cli,...args],{encoding:'utf8',timeout:10000});
+  const version=run('--version');assert.equal(version.status,0,version.stderr);
+  assert.match(version.stdout.trim(),/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
+  assert.equal(run('-v').stdout,version.stdout);
+  const help=run('--help');assert.equal(help.status,0,help.stderr);assert.match(help.stdout,/Usage: simcontext/);
+  assert.ok(help.stdout.includes('--workspace-task-declarations'));assert.ok(help.stdout.includes('--index-source'));
+  assert.equal(run('-h').stdout,help.stdout);
+  assert.equal(run('--version','--demo').status,2);
+});

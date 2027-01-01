@@ -1,0 +1,44 @@
+{
+  "inventoryVersion": 1,
+  "project": {
+    "id": "godot-pong-csharp-review",
+    "example": true
+  },
+  "snapshotId": "sha256:f68453d20b80a7f290b985c89e1d5b2ed231d0487b23ee2ac3e33b44b20e67f7",
+  "complete": true,
+  "files": [
+    {
+      "id": "ball-code",
+      "resourceId": "ball",
+      "path": "logic/Ball.cs",
+      "state": "present",
+      "bytes": 3123,
+      "digest": "sha256:c95d445aab5be4845da2a71fcb9b2994c0774bbeb63fe85470a9eda1b4cef17b"
+    },
+    {
+      "id": "lobby-code",
+      "resourceId": "lobby",
+      "path": "logic/Lobby.cs",
+      "state": "present",
+      "bytes": 4607,
+      "digest": "sha256:4c6f95d1ca12cfd5c1d2cdfb4f48fd0bdb87f938869571d4972c71a24bdf6c56"
+    },
+    {
+      "id": "paddle-code",
+      "resourceId": "paddle",
+      "path": "logic/Paddle.cs",
+      "state": "present",
+      "bytes": 1788,
+      "digest": "sha256:b00d1d27d065d5826c74e6c014f765c6aa106e766797d32d2ed3957f5f52549e"
+    },
+    {
+      "id": "pong-code",
+      "resourceId": "pong",
+      "path": "logic/Pong.cs",
+      "state": "present",
+      "bytes": 2201,
+      "digest": "sha256:826afd215e3969e86c3162d34c03caa5e971a77197e0744a2eec90b27a162920"
+    }
+  ],
+  "inventoryId": "sha256:3719efbd2774a3e214686a17a24de72f4463651eaff5cad79bf3546045af1377"
+}
