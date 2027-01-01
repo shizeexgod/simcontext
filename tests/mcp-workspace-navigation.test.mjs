@@ -68,7 +68,7 @@ function budget(r,maxRows,maxBytes,maxTokens){
 test('workspace declaration search is conditional; default three workspace and ten v1 tools preserved',{timeout:30000},async()=>{
   const f=stage();
   try{
-    assert.deepEqual(OPTIONAL_WORKSPACE_TOOL_NAMES,[tool,'get_workspace_revision_brief','get_workspace_task_scope','search_workspace_task_declarations']);
+    assert.deepEqual(OPTIONAL_WORKSPACE_TOOL_NAMES,[tool,'get_workspace_revision_brief','get_workspace_task_scope','search_workspace_task_declarations','get_workspace_task_memory']);
     const view=createWorkspaceView(plan,selections);assert.deepEqual(view.capabilities,WORKSPACE_TOOL_NAMES);
     assert.throws(()=>view.declarations({query:'reserveItem'}));
     await session(f,baseArgs(f),async client=>{

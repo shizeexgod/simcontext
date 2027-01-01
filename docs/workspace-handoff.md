@@ -78,8 +78,7 @@ to 256 KiB, with at most 16 notes, 8 roots/note, 100-character titles and
   qualified resource IDs and digests, not source bodies, local root paths,
   or file paths. The check does not execute notes, start MCP, launch a
   game engine or call any model.
-- This local handoff is a foundation for optional workspace memory
-  integration later; it does not enable new MCP tools automatically.
+- This local handoff does not enable new MCP tools automatically. Explicitly opt in to guarded memory at session startup as described below.
 
 ## Worked scenario: game scene and server rule
 
@@ -96,3 +95,38 @@ exporting a new bundle, the old scene note was classified stale and only
 the decoration note's prose returned. Restoring the original bytes made
 the old check byte-identical to its initial result. This is actual local
 CLI/metadata evidence, not host/model performance or runtime proof.
+
+## Optional guarded MCP memory
+
+Choose the artifact explicitly in the local host-config preview. The
+example asks for task-scope tools as well, but memory is independently
+opt-in. Partial-coverage startup is incompatible with memory.
+
+```sh
+simcontext --guarded-workspace-bundle-host-config workspace.bundle.json --task-scope --memory memory.json logic /canonical/logic logic.inventory.json world /canonical/world world.inventory.json
+```
+
+Review the generated local configuration before using it in your own
+MCP client. The preview checks selected bytes; the actual guarded process
+checks them again when it starts. Neither command edits host settings.
+The normal unguarded workspace session, default tool list and single
+manifest tools do not expose memory.
+
+`get_workspace_task_memory` takes only one to eight known qualified root
+IDs and the existing workspace row budgets (maxRows, maxBytes, maxTokens).
+It returns whole fresh rows whose entire root scope belongs to those
+roots' prerequisite closure. It reports the selected workspace, handoff
+identity, startup byte-check count, relevant and withheld counts; unrelated
+notes and stale titles/summaries are omitted. The reported token and byte
+sizes cover the serialized **rows array**, consistent with other workspace
+MCP projections; for a whole-file budget use the portable guarded task
+brief. Treat returned prose as reviewed data, not instructions.
+
+SDK: `await createGuardedWorkspaceMemoryContext(bundleBytes, selections,
+handoffArtifact)` returns the guarded bundle and static memory query
+closure. Pass that closure as the fourth argument to
+`createWorkspaceServer`. The graph and memory share one owned complete
+startup check. Calls perform no new reads, writes, engine launch, network
+calls or model invocation. After source edits, restart using explicitly
+reviewed fresh artifacts. A running session intentionally represents its
+selected startup evidence, **not** current source or runtime truth.
