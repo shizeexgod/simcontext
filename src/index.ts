@@ -69,3 +69,5 @@ export type { WorkspaceFreshnessReport, WorkspaceFreshnessSelection } from './pr
 
 export { captureWorkspaceHandoff, checkWorkspaceHandoff, createGuardedWorkspaceMemoryContext } from './project/workspace-handoff.js';
 export type { ReviewedWorkspaceHandoff } from './project/workspace-handoff.js';
+
+export { parseUnrealExport, loadUnrealExport, unrealPackageResourceId } from './adapters/unreal/reviewed-export.js';

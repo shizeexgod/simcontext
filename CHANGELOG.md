@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a synthetic reviewed Unreal long-package metadata importer with a separate hard/soft reference evidence report and conservative /Game hard-graph scope. No native Editor run or asset loading is claimed.
+
 - Added opt-in guarded MCP task memory using a single local selected-byte startup check. Returns only fresh scoped reviewed data with explicit row budgets; no filesystem calls or automatic refresh after the session starts.
 
 - Added optional task-root/prerequisite-scoped fresh reviewed memory in guarded portable task briefs, whole-note budgets, deterministic priority and stale/irrelevant withholding. No additional filesystem discovery or live claim.

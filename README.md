@@ -77,6 +77,10 @@ Token counts use the real `cl100k_base` tokenizer (`js-tiktoken`). On the large 
 
 `examples/node-multiplayer/` contains a small explicit exporter. Run it, then point the CLI or MCP server at the generated JSON. See [docs/adapters.md](docs/adapters.md).
 
+### Unreal reviewed package metadata (experimental)
+
+[The synthetic reviewed export and adapter contract](docs/unreal-reviewed.md) distinguish hard and soft package references, keep omitted hard /Game dependencies visible and exclude external mount references from the selected graph. The importer works without Unreal Editor; actual native capture, Blueprint and C++ semantics remain unverified.
+
 ### Unity reviewed metadata import
 
 Turn an explicitly reviewed Unity GUID/path/direct-reference export into a SimContext manifest using `--import-unity`. The [original Unity-format fixture and contract](examples/unity-reviewed/README.md) show how scenes, prefabs and linked scripts can be navigated without exposing source files. The optional text collector reads selected Unity serialized scenes/prefabs and adjacent metas, then the prepare command captures a static C# index from reviewed metadata. This is not a verified Unity Editor integration; a native editor collector and actual Unity import tests are pending.

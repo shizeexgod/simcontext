@@ -62,8 +62,7 @@ Engine parity is staged, not an assumption:
   Start with the authored direct-dependency fixture, then scene/prefab
   coverage, imported identity changes and a real project. Keep syntax
   navigation distinct from semantic C# references.
-- **Unreal Engine:** later separate opt-in reviewed metadata adapter,
-  after the Unity and Godot flows are stable. Start from officially
+- **Unreal Engine:** experimental [reviewed package importer](docs/unreal-reviewed.md) on a synthetic fixture; actual separate opt-in native exporter remains future work after the Unity and Godot flows are stable. Start from officially
   supported Editor/Asset Registry export interfaces, not undocumented
   binary assets, and require an independent authored fixture and
   real installed-engine proof before claiming support.

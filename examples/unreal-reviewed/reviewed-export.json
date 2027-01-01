@@ -1,0 +1,14 @@
+{
+  "unrealExportVersion": 1,
+  "engineVersion": "5.8.0",
+  "project": {"id":"unreal-arena-fixture","name":"Synthetic Unreal package metadata","sdkVersion":"example-1","example":true},
+  "packages": [
+    {"packageName":"/Game/Arena/Map","type":"map","hardPackageReferences":["/Game/Arena/Rules","/Game/Arena/Controller","/Engine/EngineMaterials/DefaultMaterial"],"softPackageReferences":["/Game/Arena/OptionalDecor"]},
+    {"packageName":"/Game/Arena/Controller","type":"blueprint","hardPackageReferences":["/Game/Arena/Rules","/Script/Engine"],"softPackageReferences":[]},
+    {"packageName":"/Game/Arena/Rules","type":"data","hardPackageReferences":[],"softPackageReferences":[]},
+    {"packageName":"/Game/Arena/Decoy","type":"material","hardPackageReferences":[],"softPackageReferences":[]}
+  ],
+  "documentation":[{"packageName":"/Game/Arena/Rules","language":"en","title":"Reviewed rules metadata","excerpt":"Synthetic exercise: the map and controller depend on admission rules; optional decor is not a hard prerequisite."}],
+  "config":{"name":"synthetic-arena","tickRate":20,"maxPlayers":8},
+  "policy":{"tickRate":{"min":1,"max":60},"maxPlayers":{"min":1,"max":32}}
+}
