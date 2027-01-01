@@ -24,7 +24,7 @@ const required = [
   'examples/godot-native/project.godot', 'examples/godot-native/export_context.gd', 'examples/godot-native/export_reviewed_context.gd','examples/godot-native/reviewed-selection.json','examples/godot-native/bomber-review-selection.json','examples/context-evaluation/bomber-context.json','examples/context-evaluation/bomber-cases.json','examples/context-evaluation/bomber-provenance.json','docs/godot-bomber-review.md','dist/adapters/godot/native.js','dist/adapters/godot/native.d.ts',
   'examples/godot-native/Arena.tscn', 'examples/godot-native/SpawnRules.tres',
   'examples/godot-native/Decor.tres', 'examples/godot-native/README.md',
-  'dist/index.js', 'dist/index.d.ts','dist/doctor/check.js','dist/doctor/check.d.ts',
+  'examples/unity-editor/Editor/SimContextCaptureWindow.cs','examples/unity-editor/README.md','examples/unity-editor/synthetic-editor-capture.json','dist/adapters/unity/editor-capture.js','dist/index.js', 'dist/index.d.ts','dist/doctor/check.js','dist/doctor/check.d.ts',
   'dist/cli/index.js',
   'dist/mcp/server.js',
   'dist/context/adaptive.js',
@@ -430,7 +430,17 @@ test('installed optional revision brief finds actual source-only change without 
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
     .replace("new URL('../examples/unity-reviewed/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-reviewed/',import.meta.url)");
   writeFileSync(join(installed,'unity-prepare.test.mjs'),unityPrepareTests);
+  const unityEditorTests=readFileSync(join(root,'tests','unity-editor-capture.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/unity-editor/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-editor/',import.meta.url)");
+  writeFileSync(join(installed,'unity-editor-capture.test.mjs'),unityEditorTests);
+  // The portable bridge envelope does not require a parser or Unity.
+  execFileSync(process.execPath,['--test','unity-editor-capture.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000});
   runNpm(['install','--ignore-scripts','--no-fund','--no-audit','typescript@5.9.3','@vscode/tree-sitter-wasm@0.3.1','yaml@2.8.3'],installed);
+  const unityEditorSyntax=readFileSync(join(root,'tests','unity-editor-syntax.test.mjs'),'utf8')
+    .replace("new URL('../examples/unity-editor/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-editor/',import.meta.url)");
+  writeFileSync(join(installed,'unity-editor-syntax.test.mjs'),unityEditorSyntax);
   const doctorAfter=spawnSync(process.execPath,[installedCli,'--doctor'],{cwd:installed,encoding:'utf8',timeout:10000});
   assert.equal(doctorAfter.status,0,doctorAfter.stderr);
   const allReady=JSON.parse(doctorAfter.stdout);assert.ok(Object.values(allReady.features).every(Boolean));
@@ -450,7 +460,7 @@ test('installed optional revision brief finds actual source-only change without 
     assert.equal(report.features.portable,true);assert.equal(report.features['unity-context'],false);
   }finally{writeFileSync(yamlMeta,yamlOriginal);writeFileSync(grammarPath,grammarOriginal);}
 
-  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs','workspace-revision-brief.test.mjs','csharp-navigation.test.mjs','unity-text.test.mjs','unity-prepare.test.mjs'],{cwd:installed,stdio:'inherit',timeout:90000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
+  execFileSync(process.execPath,['--test','source-navigation.test.mjs','mcp-source-navigation.test.mjs','mcp-workspace-navigation.test.mjs','workspace-inspector-navigation.test.mjs','workspace-bundle.test.mjs','workspace-diff.test.mjs','workspace-revision-brief.test.mjs','csharp-navigation.test.mjs','unity-text.test.mjs','unity-prepare.test.mjs','unity-editor-syntax.test.mjs'],{cwd:installed,stdio:'inherit',timeout:90000,env:{PATH:process.env.PATH??'',SystemRoot:process.env.SystemRoot??''}});
   // Native execution is optional; exercise the installed worker from an empty
   // consumer where a trusted local Godot binary is actually available.
   if(probeGodot())runInstalledNativeTests(root,installed);

@@ -28,7 +28,9 @@ The [sample JSON](reviewed-export.json) provides all required fields:
 
 SDK: `parseUnityExport(bytes)` or `loadUnityExport(path)`; only the latter reads the selected bounded regular JSON input using the existing manifest-file restrictions. Output is Manifest v1, preserving static snapshot identity semantics. No Unity directory is read.
 
-## Planned Editor collector (not implemented or compiled here)
+## Editor collector candidate (not Editor-compiled)
+
+The opt-in [Unity 6 bridge source](../unity-editor/README.md) now implements the first selected-asset capture path. Its envelope and differential comparison have portable tests; the C# file has a syntax check, not Unity compile or runtime evidence. The following remain the native acceptance requirements.
 
 Use explicitly selected Asset Database assets, not a project-wide crawl:
 
