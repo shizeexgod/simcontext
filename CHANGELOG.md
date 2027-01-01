@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+No changes recorded after the development preview below.
+
+## 0.16.0-preview.2 — development candidate (not published to the npm registry)
+
 - Added standalone local installation doctor with pinned optional parser self-tests, explicit missing/version/grammar-failure statuses and optional feature gates, without project or network access.
 
 - Added one-step preparation of reviewed Unity asset metadata and C# syntax navigation artifacts, with a portable real Mirror Player declaration index and explicit incomplete graph status.
