@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,evaluateWorkspaceTaskMemory,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,evaluateWorkspaceTaskMemory,generateWorkspaceMemoryInspectorHtml,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -491,4 +491,78 @@ test('memory regression suite pins all inputs and measures the same fresh-row se
   const check=await evaluate(revised,refreshed);assert.equal(check.allPassed,true);assert.equal(check.baseline.rows,1);
   assert.equal(check.cases.find(c=>c.id==='view').withheldStaleOrMissing,2);
   assert.ok(!JSON.stringify(check).includes('Reviewed world view'));
+}));
+
+// Exercise filter and graph-navigation callbacks without claiming a browser run.
+function runMemoryPanel(html){
+  const model=JSON.parse(html.match(/<script type="application\/json" id="workspace-data">([\s\S]*?)<\/script>/)[1]);
+  const script=html.match(/<script>([\s\S]*?)<\/script>/)[1],start=script.indexOf('const memory=model.memory;');
+  const el=(tag,text,cls)=>({tag,textContent:text??'',className:cls??'',children:[],events:{},
+    append(...rows){this.children.push(...rows)},addEventListener(event,fn){this.events[event]=fn;},classList:{add(value){assert.ok(value);}}});
+  const nodes=new Map(),selected=[],byId=new Map(model.nodes.map(n=>[n.id,n]));
+  const $=id=>{if(!nodes.has(id))nodes.set(id,el('div'));return nodes.get(id);};
+  $('memory-status').value='all';$('memory-resource').value='';
+  const relationButton=id=>{const button=el('button',id);button.addEventListener('click',()=>selected.push(id));return button;};
+  new Script(script.slice(start)).runInNewContext({model,el,$,set:(id,text)=>{$(id).textContent=String(text)},
+    replace:(node,...rows)=>{node.children=rows;},byId,relationButton,uniqueSorted:v=>[...new Set(v)].sort()});
+  const cards=()=>$('memory-list').children.filter(n=>n.tag==='article');
+  return {$,selected,cards,filter(id,value){$(id).value=value;$(id).events.change();}};
+}
+
+test('offline memory inspector is metadata-only by default, exposes only opted-in fresh text, and navigates reviewed resources',()=>stage(async({dir,modules,bundle,bundleFile,args,workspace})=>{
+  const notes=structuredClone(memoryNotes);
+  notes.notes[0].summary='Reviewed world text </script><script>literal only</script>';
+  const handoff=await captureWorkspaceHandoff(bundle,modules,notes),handoffFile=join(dir,'memory.json');writeFileSync(handoffFile,encode(handoff));
+  const unpack=html=>JSON.parse(html.match(/<script type="application\/json" id="workspace-data">([\s\S]*?)<\/script>/)[1]);
+  const verify=html=>{
+    const script=html.match(/<script>([\s\S]*?)<\/script>/)[1],styles=html.match(/<style>([\s\S]*?)<\/style>/)[1];
+    new Script(script);
+    for(const content of [script,styles])assert.ok(html.includes('sha256-'+createHash('sha256').update(content).digest('base64')));
+    assert.ok(html.includes("connect-src 'none'"));assert.ok(!html.includes(dir));
+    assert.ok(!html.includes('</script><script>literal only</script>'));
+  };
+  const safe=await generateWorkspaceMemoryInspectorHtml(bundle,modules,handoff);
+  assert.deepEqual(safe.report,{handoffId:handoff.handoffId,checkedFiles:7,allFresh:true,noteCount:3,fresh:3,stale:0,missing:0,includesFreshProse:false,verifiedLive:false});
+  verify(safe.html);assert.deepEqual(unpack(safe.html).memory.freshNotes,[]);
+  assert.ok(!safe.html.includes('World integration')&&!safe.html.includes('Independent logic decision.'));
+  assert.deepEqual(await generateWorkspaceMemoryInspectorHtml(bundle,[...modules].reverse(),handoff),safe);
+  const panel=runMemoryPanel(safe.html);
+  assert.equal(panel.cards().length,3);panel.filter('memory-resource','logic/shared');assert.equal(panel.cards().length,2);
+  panel.filter('memory-status','stale');assert.equal(panel.cards().length,0);
+  panel.filter('memory-status','fresh');assert.equal(panel.cards().length,2);
+  const card=panel.cards().find(c=>c.children[0].children[0].textContent==='world-note');
+  const button=card.children.flatMap(c=>c.children).find(c=>c.tag==='button'&&c.textContent==='world/view');
+  assert.ok(button);button.events.click();assert.deepEqual(panel.selected,['world/view']);
+  const withText=await generateWorkspaceMemoryInspectorHtml(bundle,modules,handoff,{includeFreshProse:true});
+  verify(withText.html);assert.equal(unpack(withText.html).memory.freshNotes.length,3);
+  assert.equal(unpack(withText.html).memory.freshNotes.find(n=>n.id==='world-note').summary,notes.notes[0].summary);
+  const standard=generateWorkspaceInspectorHtml(workspace,stages);assert.ok(!standard.includes('id="memory-panel"'));
+  const run=(out,...flags)=>spawnSync(process.execPath,[cli,'--inspect-workspace-memory',bundleFile,handoffFile,out,...flags],{cwd:dir,encoding:'utf8',timeout:15000});
+  const output=join(dir,'memory.html'),full=join(dir,'full.html'),refused=join(dir,'refused.html');
+  assert.equal(run(output,...args).status,0);assert.equal(readFileSync(output,'utf8'),safe.html);
+  assert.equal(run(full,'--include-fresh-prose',...args).status,0);assert.equal(readFileSync(full,'utf8'),withText.html);
+  assert.equal(run(output,'--include-fresh-prose',...args).status,1);assert.equal(readFileSync(output,'utf8'),safe.html);
+  appendFileSync(join(modules[0].root,'shared.txt'),'changed');
+  assert.equal(run(refused,...args).status,1);assert.equal(existsSync(refused),false);
+  await assert.rejects(()=>generateWorkspaceMemoryInspectorHtml(bundle,modules,handoff),WorkspaceFreshnessError);
+  const inventory=await captureSourceInventory(stages[0].snapshot,modules[0].root,selectionFor(stages[0].snapshot));
+  const revised=[{...modules[0],inventory},modules[1]];
+  const stale=await generateWorkspaceMemoryInspectorHtml(bundle,revised,handoff,{includeFreshProse:true});
+  verify(stale.html);assert.equal(stale.report.stale,2);assert.equal(stale.report.fresh,1);
+  assert.deepEqual(unpack(stale.html).memory.freshNotes.map(n=>n.id),['decoy-note']);
+  assert.ok(!stale.html.includes('World integration')&&!stale.html.includes('literal only')&&!stale.html.includes('Independent logic decision.'));
+  const stalePanel=runMemoryPanel(stale.html);stalePanel.filter('memory-status','stale');assert.equal(stalePanel.cards().length,2);
+  assert.equal(stalePanel.$('memory-state').textContent,'Review required');
+  const inventoryFile=join(dir,'now.json'),staleFile=join(dir,'stale.html');writeFileSync(inventoryFile,encode(inventory));
+  assert.equal(run(staleFile,'--include-fresh-prose',args[0],args[1],inventoryFile,...args.slice(3)).status,2);
+  assert.equal(readFileSync(staleFile,'utf8'),stale.html);
+  const changed=structuredClone(stages[1].snapshot.manifest);
+  changed.resources=changed.resources.filter(r=>r.id!=='decoy');changed.config.resources=changed.config.resources.filter(id=>id!=='decoy');
+  const next={moduleId:'world',snapshot:parseManifest(encode(changed))},chosen=[stages[0],next];
+  const after=Buffer.from(serializeWorkspaceBundle(plan(chosen,[cross]),chosen));
+  const afterModules=[revised[0],{...modules[1],inventory:await captureSourceInventory(next.snapshot,modules[1].root,selectionFor(next.snapshot))}];
+  const missing=await generateWorkspaceMemoryInspectorHtml(after,afterModules,handoff,{includeFreshProse:true});
+  assert.equal(missing.report.missing,1);assert.ok(!missing.html.includes('Keep the independent world decoy.'));
+  const missingPanel=runMemoryPanel(missing.html);missingPanel.filter('memory-status','missing');assert.equal(missingPanel.cards().length,1);
+  assert.ok(unpack(missing.html).memory.notes[0].missingResources.includes('world/decoy'));
 }));

@@ -32,7 +32,7 @@ import {captureWorkspaceHandoff,checkWorkspaceHandoff,createGuardedWorkspaceMemo
 import { createWorkspaceRevisionBrief } from '../project/revision-brief.js';
 import { MAX_WORKSPACE_BUNDLE_BYTES,serializeWorkspaceBundle,loadWorkspaceBundle,parseWorkspaceBundle } from '../project/workspace-bundle.js';
 import { analyzeGraph } from '../project/graph.js';
-import { generateWorkspaceInspectorHtml,generateWorkspaceRevisionInspectorHtml,generateWorkspaceTaskInspectorHtml,generateWorkspaceFreshnessInspectorHtml } from '../inspector/workspace.js';
+import { generateWorkspaceInspectorHtml,generateWorkspaceRevisionInspectorHtml,generateWorkspaceTaskInspectorHtml,generateWorkspaceFreshnessInspectorHtml,generateWorkspaceMemoryInspectorHtml } from '../inspector/workspace.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
 import { exportWorkspaceObsidianVault } from '../obsidian/workspace.js';
 import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
@@ -92,6 +92,7 @@ Portable workspaces
   --export-workspace-task-brief ... [--memory <reviewed-handoff.json>] --guarded-modules <module> <root> <inventory> ...
   --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ...
   --inspect-workspace-freshness <bundle.json> <new-output.html> [--allow-partial-coverage] <module> <root> <inventory> ...
+  --inspect-workspace-memory <bundle.json> <handoff.json> <new-output.html> [--include-fresh-prose] <module> <root> <inventory> ...
   --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...]
 
 Adapters and visualization
@@ -398,6 +399,14 @@ try {
       console.log(JSON.stringify({bundleId:bundle.bundleId,verifiedLive:false,capabilities:bundle.view.capabilities,graph:report},null,2));
       if(!report.valid)process.exitCode=2;
     }
+  } else if(args[0]==='--inspect-workspace-memory'&&args[1]&&args[2]&&args[3]){
+    if(!args[3].toLowerCase().endsWith('.html'))throw new Error('Choose a new HTML filename.');
+    const includeFreshProse=args[4]==='--include-fresh-prose';
+    const {selections}=await workspaceByteSelections(args.slice(includeFreshProse?5:4));
+    const {html,report}=await generateWorkspaceMemoryInspectorHtml(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,
+      parseHandoffJson(await readExplicitJson(args[2])),{includeFreshProse});
+    writeFileSync(args[3],html,{encoding:'utf8',flag:'wx'});
+    console.log(JSON.stringify(report));if(!report.allFresh)process.exitCode=2;
   } else if(args[0]==='--inspect-workspace-freshness'&&args[1]&&args[2]){
     if(!args[2].toLowerCase().endsWith('.html'))throw new Error('Choose a new HTML filename.');
     const allowPartialCoverage=args[3]==='--allow-partial-coverage';
@@ -594,6 +603,8 @@ try {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
   } else if(args[0]==='--capture-workspace-handoff'||args[0]==='--check-workspace-handoff'){
     console.error('SimContext: workspace handoff requires complete checked module inventories, valid scoped notes and matching reviewed artifacts. Existing outputs are never overwritten.');
+  } else if(args[0]==='--inspect-workspace-memory'){
+    console.error('SimContext: memory inspector requires a valid handoff, complete checked module inventories and a new .html output.');
   } else if(args[0]==='--inspect-workspace-freshness'){
     console.error('SimContext: freshness inspector requires one explicit canonical local root and matching inventory per module, and a new .html output.');
   } else if(args[0]==='--check-workspace-freshness'){

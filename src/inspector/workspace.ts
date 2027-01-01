@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { WorkspaceOutput } from '../contracts/workspace.js';
 import { parseWorkspaceBundle } from '../project/workspace-bundle.js';
 import {checkWorkspaceFreshness,type WorkspaceFreshnessReport,type WorkspaceFreshnessSelection} from '../project/workspace-freshness.js';
+import {checkWorkspaceHandoffScope} from '../project/workspace-handoff.js';
 import { compareWorkspaceBundles,type WorkspaceBundleDiff } from '../project/workspace-diff.js';
 import { createWorkspaceInspectorModel, type WorkspaceSelection, type WorkspaceNavigationSelection } from '../project/workspace.js';
 
@@ -323,6 +324,69 @@ function renderFresh(){
 freshCategory.addEventListener('change',renderFresh);renderFresh();
 `;
 
+const MEMORY_STYLES=String.raw`
+.memory-panel{margin-bottom:16px}.memory-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.memory-metric,.memory-card{min-width:0;background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:11px}.memory-metric strong{display:block;font-size:21px}.memory-metric small{display:block;color:var(--muted)}.memory-controls{display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr);gap:8px;margin:14px 0 6px}.memory-controls label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}.memory-controls select{width:100%;min-width:0;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px}.memory-list{display:grid;gap:8px;max-height:460px;overflow:auto;scrollbar-color:var(--border) var(--panel)}.memory-card h3,.memory-card p,.memory-card code,.memory-card .link{overflow-wrap:anywhere}.memory-card p{margin:5px 0}.memory-card .pill{padding:4px 8px}.memory-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:5px 0}.memory-links .link{border:1px solid var(--border);background:var(--panel);font-size:12px}.memory-pins code{overflow-wrap:anywhere}.memory-card summary{cursor:pointer;color:var(--muted);font-size:12px}
+@media(max-width:600px){.memory-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.memory-controls,.memory-links{grid-template-columns:1fr}.memory-list{max-height:420px}}
+`;
+const MEMORY_MARKUP=`<section id="memory-panel" class="panel section memory-panel" aria-label="Reviewed workspace memory">
+<div class="section-head"><h2>Reviewed memory</h2><span id="memory-state" class="pill"></span></div>
+<p class="section-help">A complete selected-byte check was performed at export. Notes are checked against their qualified prerequisites and captured fingerprints. This is a static review, not a live workspace or proof of a note's correctness.</p>
+<p id="memory-mode" class="section-help"></p><div id="memory-summary" class="memory-summary"></div>
+<div class="memory-controls"><div><label for="memory-status">Note status</label><select id="memory-status"><option value="all">All notes</option><option value="fresh">Fresh</option><option value="stale">Stale</option><option value="missing">Missing</option></select></div><div><label for="memory-resource">Coverage filter (root or prerequisite)</label><select id="memory-resource"><option value="">All reviewed resources</option></select></div></div>
+<p id="memory-count" class="result-count" aria-live="polite"></p><div id="memory-list" class="memory-list"></div>
+<details class="decl-pins memory-pins"><summary>Exact reviewed memory / bundle pins</summary><p><code id="memory-handoff-pin"></code></p><p><code id="memory-before-pin"></code></p><p><code id="memory-current-pin"></code></p></details>
+</section>`;
+const MEMORY_SCRIPT=String.raw`
+const memory=model.memory;
+const memoryStatus=$('memory-status'),memoryResource=$('memory-resource');
+const memoryMetrics=(label,value)=>{const item=el('div',undefined,'memory-metric');item.append(el('small',label),el('strong',String(value)));return item;};
+const memoryFresh=memory.notes.filter(n=>n.status==='fresh').length;
+set('memory-state',memory.allFresh?'All notes fresh':'Review required');$('memory-state').classList.add(memory.allFresh?'healthy':'invalid');
+set('memory-mode',memory.includeFreshProse?'Fresh note text is embedded in this local file by explicit request. Do not share without review. Stale or missing text is never embedded.':'Metadata-only export: note titles and summaries are not embedded. IDs, scopes and freshness status are included.');
+set('memory-handoff-pin','Handoff: '+memory.handoffId);set('memory-before-pin','Captured: '+memory.basedOn.bundleId);set('memory-current-pin','Checked: '+memory.current.bundleId);
+replace($('memory-summary'),memoryMetrics('Checked files',memory.checkedFiles),memoryMetrics('Fresh',memoryFresh),memoryMetrics('Stale',memory.notes.filter(n=>n.status==='stale').length),memoryMetrics('Missing',memory.notes.filter(n=>n.status==='missing').length));
+const memoryIds=uniqueSorted(memory.notes.flatMap(n=>[...n.rootIds,...n.coveredResourceIds,...n.missingResources,...n.changedResources]));
+for(const id of memoryIds){const opt=el('option',id);opt.value=id;memoryResource.append(opt);}
+function memoryLinks(card,label,ids){
+ if(!ids.length)return;card.append(el('p',label,'section-label'));const group=el('div',undefined,'memory-links');
+ for(const id of ids){if(byId.has(id))group.append(relationButton(id));else group.append(el('span',id+' · unavailable','blocked'));}
+ card.append(group);
+}
+function renderMemory(){
+ const status=memoryStatus.value,resource=memoryResource.value;
+ const list=memory.notes.filter(n=>(status==='all'||n.status===status)&&(!resource||[...n.rootIds,...n.coveredResourceIds,...n.missingResources,...n.changedResources].includes(resource)));
+ set('memory-count',list.length+' of '+memory.notes.length+' reviewed notes');
+ const cards=list.map(n=>{const card=el('article',undefined,'memory-card'),head=el('div',undefined,'section-head');head.append(el('h3',n.id),el('span',n.status,'pill '+(n.status==='fresh'?'healthy':'invalid')));card.append(head,el('p',n.kind+' · '+n.coveredResourceIds.length+' reviewed resources','muted'));
+  const freshText=memory.freshNotes.find(row=>row.id===n.id&&n.status==='fresh');
+  if(freshText)card.append(el('h3',freshText.title),el('p',freshText.summary));
+  if(n.scopeChanged)card.append(el('p','Prerequisite scope changed. Review and recapture only after validating the decision.','blocked'));
+  memoryLinks(card,'Note roots',n.rootIds);memoryLinks(card,'Changed resources',n.changedResources);memoryLinks(card,'Missing resources',n.missingResources);
+  const details=el('details'),summary=el('summary','Reviewed prerequisite coverage');details.append(summary);memoryLinks(details,'Reviewed resources',n.coveredResourceIds);card.append(details);
+  return card;
+ });
+ replace($('memory-list'),...(cards.length?cards:[el('p','No notes match these filters.','empty')]));
+}
+memoryStatus.addEventListener('change',renderMemory);memoryResource.addEventListener('change',renderMemory);renderMemory();
+`;
+
+type MemoryCheck=Awaited<ReturnType<typeof checkWorkspaceHandoffScope>>['check'];
+type InspectorMemory=Pick<MemoryCheck,'handoffId'|'basedOn'|'current'|'allFresh'|'checkedFiles'|'notes'|'freshNotes'>&{includeFreshProse:boolean};
+
+/** Export the exact checked memory status to offline Studio. Note prose is
+ * omitted by default; only explicitly opted-in fresh prose can enter HTML. */
+export async function generateWorkspaceMemoryInspectorHtml(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],artifact:unknown,
+  options:{includeFreshProse?:boolean}={}){
+  const {bundle,report,check}=await checkWorkspaceHandoffScope(bytes,selections,artifact);
+  const includeFreshProse=options.includeFreshProse===true;
+  const memory:InspectorMemory={handoffId:check.handoffId,basedOn:check.basedOn,current:check.current,allFresh:check.allFresh,
+    checkedFiles:check.checkedFiles,notes:check.notes,freshNotes:includeFreshProse?check.freshNotes:[],includeFreshProse};
+  const html=renderWorkspaceInspectorHtml({...createWorkspaceInspectorModel(bundle.plan,bundle.selections,bundle.navigation),freshness:report,memory});
+  return {html,report:{handoffId:memory.handoffId,checkedFiles:memory.checkedFiles,allFresh:memory.allFresh,
+    noteCount:memory.notes.length,fresh:memory.notes.filter(n=>n.status==='fresh').length,
+    stale:memory.notes.filter(n=>n.status==='stale').length,missing:memory.notes.filter(n=>n.status==='missing').length,
+    includesFreshProse:includeFreshProse,verifiedLive:false as const}};
+}
+
 const sha=(value:string)=>createHash('sha256').update(value).digest('base64');
 const embeddedJson=(value:unknown)=>JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>('\u005c'+'u'+c.charCodeAt(0).toString(16).padStart(4,'0')));
 
@@ -350,9 +414,9 @@ export async function generateWorkspaceFreshnessInspectorHtml(bytes:Uint8Array,s
   const freshness=await checkWorkspaceFreshness(owned,selections,options);
   return {html:renderWorkspaceInspectorHtml({...createWorkspaceInspectorModel(bundle.plan,bundle.selections,bundle.navigation),freshness}),report:freshness};
 }
-function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceInspectorModel>&{revision?:WorkspaceBundleDiff,taskScope?:WorkspaceOutput<'get_workspace_task_scope'>,freshness?:WorkspaceFreshnessReport}):string{
-  const revision=!!model.revision,task=!!model.taskScope,freshness=!!model.freshness;
-  const data=embeddedJson(model),script=SCRIPT+(revision?REVISION_SCRIPT:'')+(task?TASK_SCRIPT:'')+(freshness?FRESH_SCRIPT:''),styles=STYLES+(revision?REVISION_STYLES:'')+(task?TASK_STYLES:'')+(freshness?FRESH_STYLES:'');
+function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceInspectorModel>&{revision?:WorkspaceBundleDiff,taskScope?:WorkspaceOutput<'get_workspace_task_scope'>,freshness?:WorkspaceFreshnessReport,memory?:InspectorMemory}):string{
+  const revision=!!model.revision,task=!!model.taskScope,freshness=!!model.freshness,memory=!!model.memory;
+  const data=embeddedJson(model),script=SCRIPT+(revision?REVISION_SCRIPT:'')+(task?TASK_SCRIPT:'')+(freshness?FRESH_SCRIPT:'')+(memory?MEMORY_SCRIPT:''),styles=STYLES+(revision?REVISION_STYLES:'')+(task?TASK_STYLES:'')+(freshness?FRESH_STYLES:'')+(memory?MEMORY_STYLES:'');
   const html=`<!doctype html>
 <html lang="en" data-theme="dark">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -367,7 +431,7 @@ function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceIns
 <div class="stat"><span>Cross-module links</span><b id="links-count"></b><small>Reviewed declarations</small></div>
 <div class="stat"><span>Blocked resources</span><b id="blocked-count"></b><small><span id="health-label" class="pill"></span></small></div>
 </section><div id="warning" class="warning" role="status" hidden></div>
-${freshness?FRESH_MARKUP+'\n':''}${revision?REVISION_MARKUP+'\n':''}${task?TASK_MARKUP+'\n':''}<div class="layout"><aside class="panel" aria-label="Workspace navigation">
+${freshness?FRESH_MARKUP+'\n':''}${memory?MEMORY_MARKUP+'\n':''}${revision?REVISION_MARKUP+'\n':''}${task?TASK_MARKUP+'\n':''}<div class="layout"><aside class="panel" aria-label="Workspace navigation">
 <section class="section"><div class="section-head"><h2>Modules</h2><span class="muted">Pinned</span></div><div id="module-list" class="module-list"></div></section>
 <section class="section"><div class="section-head"><h2>Resources</h2></div><div class="controls"><label for="search" class="section-label">Find</label><input id="search" type="search" placeholder="Module / resource" autocomplete="off"><button id="clear" class="small-btn" type="button">Clear</button></div><p id="result-count" class="result-count" aria-live="polite"></p><div id="resource-list" class="resource-list" aria-label="Matching resources"></div></section>
 </aside><article class="panel" aria-label="Selected resource details">
