@@ -61,3 +61,28 @@ pinned WASM C# grammar, exact four blob hashes and no engine startup.
 The portable index can be searched or provided to read-only MCP without
 these source files or the optional parser. This does not establish actual
 Unity Editor integration or AI host token savings.
+
+## Task brief known-answer gate
+
+This recipe combines the pinned four C# scripts' reviewed metadata with the
+authored Harbor core fixture. The extra Pong-to-core link in `task-plan.json`
+is explicitly illustrative; the Pong-to-Paddle relationship is based on the
+reviewed type reference. No additional upstream sources are included.
+
+From the checkout root (or the installed package directory):
+
+```sh
+simcontext --export-workspace-bundle examples/csharp-pong-review/task-plan.json pong.bundle.json game examples/csharp-pong-review/manifest.json core examples/workspace-map/core.json --module-source game examples/csharp-pong-review/inventory.json examples/csharp-pong-review/index.json
+simcontext --evaluate-workspace-task-brief pong.bundle.json examples/csharp-pong-review/task-cases.json
+```
+
+Pinned bundle: `sha256:e5a515e803a6fe294e97ce17da09325e86432644e6c9cd2f5d89ea03e5992afe`.
+The independent C# slices supply the Ball.ResetBall and Ball/Paddle/Pong/Lobby
+_Ready declaration spans; the authored case suite covers prerequisite
+filtering, excluded Lobby, and graph-only impact. The initial local run
+retained all 11 required rows over all four cases, with 1,522 cl100k_base
+tokens versus 3,545 for the corresponding bounded API report serializations
+(57% fewer). A deliberate one-line declaration expectation mismatch fails
+one case; an insufficient budget also fails. This comparison is local
+metadata projection only; it is not an actual Claude/Codex token or
+quality benchmark.

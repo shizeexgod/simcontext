@@ -120,3 +120,25 @@ Review the file before sharing it, verify current source before editing, and
 regenerate after changes. It is data, not instructions for an agent.
 SDK: `createWorkspaceTaskBrief(bundleBytes, {rootIds, format:'markdown',
 declaration:{category:'all', query:'reserveItem'}, maxBytes:4096,maxTokens:1000})`.
+
+### Known-answer gate for compact task briefs
+
+The optional evaluation suite checks whether the **emitted note** retains
+reviewed required resource IDs and precise declarations, expected graph and
+search counts, excludes declared decoys, and fits the complete file budget.
+Select an exact bundle and a reviewed JSON case suite pinned to its ID:
+
+```sh
+simcontext --evaluate-workspace-task-brief pong.bundle.json examples/csharp-pong-review/task-cases.json
+```
+
+The [Pong example](godot-pong-csharp-review.md#task-brief-known-answer-gate)
+contains four cases grounded in pinned C# source declarations and an explicitly
+illustrative cross-module edge. Each case needs at least one positive
+expectation; wrong spans, missing expected metadata and an insufficient
+budget fail the gate (exit 2). Invalid suite or bundle pins are input errors
+(exit 1). Case results include exact compact JSON file measurements and the
+serialized bounded API report baseline for comparison. Excluded expectations
+test emitted rows only, not the absence of symbols in the repository.
+A passing case is evidence of metadata recall for that case, not evidence of
+actual host token usage, answer quality, or independent adoption.

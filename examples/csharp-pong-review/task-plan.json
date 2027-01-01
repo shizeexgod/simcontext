@@ -1,0 +1,31 @@
+{
+  "workspaceVersion": 1,
+  "workspace": {
+    "id": "pong-context",
+    "example": true
+  },
+  "modules": [
+    {
+      "id": "game",
+      "projectId": "godot-pong-csharp-review",
+      "snapshotId": "sha256:f68453d20b80a7f290b985c89e1d5b2ed231d0487b23ee2ac3e33b44b20e67f7"
+    },
+    {
+      "id": "core",
+      "projectId": "harbor-scale",
+      "snapshotId": "sha256:9b04563b26d8a0b21b484f28ee7e83eb999015b5618ca3b0c3564818023202ff"
+    }
+  ],
+  "links": [
+    {
+      "consumer": {
+        "moduleId": "game",
+        "resourceId": "pong"
+      },
+      "prerequisite": {
+        "moduleId": "core",
+        "resourceId": "core"
+      }
+    }
+  ]
+}
