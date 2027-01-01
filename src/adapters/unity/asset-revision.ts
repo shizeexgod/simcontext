@@ -37,7 +37,7 @@ function body(selection:Selection,inventory:SourceInventory){
   return {unityAssetRevisionVersion:1 as const,reviewedExport:selection.reviewedExport,
     inventory:{...inventory,files:[...inventory.files].sort(byId)}};
 }
-function baseline(raw:unknown){
+export function validateUnityAssetRevision(raw:unknown){
   const artifact=Revision.parse(raw),selected=selectedAssets(encode(artifact.reviewedExport));
   const inventory=inventoryForSnapshot(selected.snapshot,artifact.inventory);
   const files=inventory.files.map(({id,resourceId,path})=>({id,resourceId,path})).sort(byId);
@@ -75,7 +75,7 @@ export function parseUnityAssetRevisionJson(bytes:Uint8Array):unknown{
 /** Check current explicitly reviewed assets against a complete baseline, without
  * enumerating any new path, or emitting source/asset/metadata bodies. */
 export async function checkUnityAssetRevision(root:string,reviewedBytes:Uint8Array,rawBaseline:unknown){
-  const old=baseline(rawBaseline),selected=selectedAssets(reviewedBytes);
+  const old=validateUnityAssetRevision(rawBaseline),selected=selectedAssets(reviewedBytes);
   const diff=compareSnapshots(old.selected.snapshot,selected.snapshot);
   const observed=await observe(root,selected);
   const before=new Map(old.selected.reviewedExport.assets.map(a=>[resource(a.guid),a]));

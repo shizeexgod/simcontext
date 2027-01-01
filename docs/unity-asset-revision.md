@@ -84,3 +84,52 @@ simcontext --check-unity-asset-revision /canonical/mirror-slice examples/unity-r
 ```
 Match Git blob hashes first. Do not change the original project; make a
 disposable source copy for the byte-drift experiment.
+
+
+## Guarded MCP startup: reject stale agent inputs
+
+An operator can opt into a **startup-only** freshness gate instead of relying
+on a manual reminder to check static context. Generate host configuration
+from an exact reviewed export and complete local byte revision:
+
+```sh
+simcontext --guarded-unity-host-config /canonical/unity/project reviewed-export.json asset-revision.json
+```
+
+To include prepared C# declaration navigation:
+
+```sh
+simcontext --guarded-unity-host-config /canonical/unity/project reviewed-export.json asset-revision.json --source-navigation prepared/inventory.json prepared/index.json
+```
+
+The preview itself checks current bytes and GUID identities, then emits the
+normal `mcpServers` configuration with local absolute arguments. It does not
+modify host settings or start the host. The resulting `--guarded-unity`
+stdio entry point **rechecks the selected files on every explicit startup**.
+A stale or mismatched baseline, changed metadata, missing/invalid meta,
+invalid graph, or mismatched declaration index refuses startup with no MCP
+session. The optional navigation inventory must cover exactly the reviewed C#
+script assets and match the path, GUID resource identity, bytes and digest in
+the frozen asset revision. The regular snapshot adapter validates index
+identity too. A new index for changed source cannot be reused with an old
+baseline after restoring source bytes.
+
+A partial graph due to unselected references is rejected by default. If and
+only if the operator knowingly wants that reviewed partial graph, pass
+`--allow-partial` on the preview/start command. This never allows stale bytes
+or cycles; missing GUIDs remain in the MCP graph. No extra tool is advertised.
+
+Once startup succeeds, the adapter is the ordinary immutable in-memory
+snapshot. It retains no project filesystem callback, does not watch files,
+open paths on tool calls, auto-refresh, or claim live freshness. An existing
+session does not change when files change. Restart after reviewing and
+refreshing exports, revisions and indices. As with any finite local check,
+bytes may change after startup; guard means checked at startup, not live.
+
+The installed package regression tests use the official MCP stdio client and
+show that fresh complete inputs return the expected C# path/line, changed
+prefab bytes prevent restart, restored bytes paired with a newer incompatible
+index are rejected, and intentional partial graphs preserve missing IDs. The
+same local guard was tested on the real pinned Mirror slice, with explicit
+partial selection, exact revision and static declaration index. No Unity
+execution or third-party model calls are involved.

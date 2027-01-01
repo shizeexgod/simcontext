@@ -157,3 +157,5 @@ Optional [Editor-only C# source and instructions](examples/unity-editor/README.m
 [Prepare identical task prompts, verify artifact identities, and score paired operator-supplied observations](docs/host-evaluation.md). Includes independent Godot C# navigation and source-verification tasks. Nothing invokes or pays a model; actual host experiments are separate.
 
 [Unity asset revision checks](docs/unity-asset-revision.md) track reviewed local asset and .meta byte drift, independently of dependency metadata, and report declared graph impact. Includes an independent real Mirror slice proof.
+
+Optional [guarded Unity MCP startup](docs/unity-asset-revision.md#guarded-mcp-startup-reject-stale-agent-inputs) refuses stale asset revisions or mismatched C# navigation before accepting a session.
