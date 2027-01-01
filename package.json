@@ -44,6 +44,7 @@
     "examples/godot-native/export_context.gd",
     "examples/godot-native/export_reviewed_context.gd",
     "examples/godot-native/reviewed-selection.json",
+    "examples/godot-native/bomber-review-selection.json",
     "examples/source-navigation",
     "examples/workspace-map"
   ],

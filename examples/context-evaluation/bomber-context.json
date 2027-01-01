@@ -1,0 +1,64 @@
+{
+  "manifestVersion": 1,
+  "project": {
+    "id": "godot-bomber-review",
+    "name": "Godot Foundation Multiplayer Bomber — reviewed lobby slice",
+    "sdkVersion": "example-1",
+    "example": true
+  },
+  "resources": [
+    {
+      "id": "game-state",
+      "kind": "shared",
+      "version": "1",
+      "dependencies": [],
+      "description": "Reviewed game-state script; runtime loads outside slice"
+    },
+    {
+      "id": "lobby",
+      "kind": "asset",
+      "version": "1",
+      "dependencies": [
+        "lobby-script"
+      ],
+      "description": "Lobby scene"
+    },
+    {
+      "id": "lobby-script",
+      "kind": "shared",
+      "version": "1",
+      "dependencies": [
+        "game-state"
+      ],
+      "description": "Lobby script calling game state"
+    }
+  ],
+  "documentation": [
+    {
+      "id": "reviewed-lobby",
+      "language": "en",
+      "title": "Reviewed lobby slice",
+      "excerpt": "Only selected resources. Script dependencies are reviewer-declared. Runtime scene loads are outside scope."
+    }
+  ],
+  "config": {
+    "name": "illustrative-settings-not-runtime",
+    "tickRate": 20,
+    "maxPlayers": 8,
+    "resources": [
+      "game-state",
+      "lobby-script",
+      "lobby"
+    ]
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 32
+    }
+  }
+}
