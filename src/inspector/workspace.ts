@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { WorkspaceOutput } from '../contracts/workspace.js';
 import { parseWorkspaceBundle } from '../project/workspace-bundle.js';
+import {checkWorkspaceFreshness,type WorkspaceFreshnessReport,type WorkspaceFreshnessSelection} from '../project/workspace-freshness.js';
 import { compareWorkspaceBundles,type WorkspaceBundleDiff } from '../project/workspace-diff.js';
 import { createWorkspaceInspectorModel, type WorkspaceSelection, type WorkspaceNavigationSelection } from '../project/workspace.js';
 
@@ -283,6 +284,45 @@ function renderTask(){
 taskCategory.addEventListener('change',renderTask);renderTask();
 `;
 
+const FRESH_STYLES=String.raw`
+.fresh-panel{margin-bottom:16px}.fresh-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.fresh-metric{background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:11px;min-width:0}.fresh-metric strong{display:block;font-size:21px;line-height:1.4}.fresh-metric small,.fresh-row small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.fresh-modules{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.fresh-module{border:1px solid var(--border);border-radius:9px;padding:11px;background:var(--panel2);min-width:0}.fresh-module code{display:block;font-size:11px;overflow-wrap:anywhere;color:var(--muted)}.fresh-module p{margin:4px 0;overflow-wrap:anywhere}.fresh-module h3{overflow-wrap:anywhere}.fresh-filter{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}.fresh-filter select{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:7px 10px;max-width:100%}.fresh-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:310px;overflow:auto;scrollbar-color:var(--border) var(--panel)}.fresh-row{display:block;width:100%;min-width:0;text-align:left;border:1px solid var(--border);border-radius:8px;background:var(--panel2);padding:9px 12px}.fresh-row strong{display:block;overflow-wrap:anywhere}.fresh-row:hover{border-color:var(--accent)}.fresh-status{font-weight:700;font-size:11px;text-transform:uppercase;color:var(--warn)}.fresh-pins{overflow-wrap:anywhere}
+@media(max-width:600px){.fresh-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.fresh-modules,.fresh-list{grid-template-columns:1fr}.fresh-list{max-height:260px}}
+`;
+const FRESH_MARKUP=`<section id="freshness-panel" class="panel section fresh-panel" aria-label="Reviewed file freshness">
+<div class="section-head"><h2>Context readiness</h2><span id="fresh-state" class="pill"></span></div>
+<p class="section-help">Selected local bytes were checked when this HTML was generated. The graph is the prior reviewed graph, not live engine state or an atomic workspace snapshot. Regenerate after edits.</p>
+<div id="fresh-metrics" class="fresh-metrics"></div><p id="fresh-warning" class="warning" role="status" hidden></p>
+<h3>Reviewed module coverage</h3><div id="fresh-modules" class="fresh-modules"></div>
+<div class="fresh-filter"><label for="fresh-category" class="section-label">Review queue</label><select id="fresh-category"><option value="files">Changed or missing files</option><option value="direct">Direct dependents</option><option value="transitive">Transitive dependents</option><option value="unmapped">Unmapped resources</option></select></div>
+<p id="fresh-count" class="result-count" aria-live="polite"></p><div id="fresh-list" class="fresh-list"></div>
+<details class="decl-pins fresh-pins"><summary>Exact reviewed bundle / plan pins</summary><p><code id="fresh-bundle-pin"></code></p><p><code id="fresh-plan-pin"></code></p></details>
+</section>`;
+const FRESH_SCRIPT=String.raw`
+const fresh=model.freshness;
+const freshMetric=(label,value,detail)=>{const box=el('div',undefined,'fresh-metric');box.append(el('small',label),el('strong',String(value)),el('small',detail));return box;};
+set('fresh-state',fresh.ready?(fresh.coverage.unmappedQualifiedIds.length?'Partial selection matches':'Selected bytes match'):'Refresh required');
+if(!fresh.ready)$('fresh-state').classList.add('invalid');else if(!fresh.coverage.unmappedQualifiedIds.length)$('fresh-state').classList.add('healthy');
+set('fresh-bundle-pin',fresh.bundleId);set('fresh-plan-pin',fresh.workspacePlanId);
+const freshFiles=fresh.modules.flatMap(m=>m.changedFiles);
+replace($('fresh-metrics'),freshMetric('Checked files',fresh.coverage.checkedFiles,'Explicit byte fingerprints'),freshMetric('Covered resources',fresh.coverage.coveredResources+' / '+fresh.coverage.totalResources,'Reviewed graph mappings'),freshMetric('Changed or missing',freshFiles.length,fresh.changedResourceIds.length+' affected roots'),freshMetric('Downstream review',fresh.impact?fresh.impact.allAffected.length:'Unavailable','Prior declared graph'));
+const warningText=!fresh.graphValid?'Graph invalid: downstream impact withheld.':!fresh.ready?'Reviewed input has blockers. Refresh affected artifacts before guarded launch.':fresh.coverage.unmappedQualifiedIds.length?'Partial coverage was explicitly allowed. Unmapped resources were not byte-checked.':'';
+if(warningText){$('fresh-warning').hidden=false;set('fresh-warning',warningText);}
+replace($('fresh-modules'),...fresh.modules.map(m=>{const card=el('section',undefined,'fresh-module');card.append(el('h3',m.moduleId),el('p',m.coverage.checkedFiles+' files · '+m.coverage.coveredResources+' / '+m.coverage.totalResources+' resources','muted'),el('p',m.blockers.length?m.blockers.join(' · '):'No selected-byte blockers',m.blockers.length?'blocked':'muted'),el('code','Inventory: '+m.inventoryId),el('code','Current: '+m.currentInventoryId));if(m.navigationMatchesReviewedInventory!==null)card.append(el('p',m.navigationMatchesReviewedInventory?'Reviewed declaration inventory matches':'Reviewed declaration inventory mismatch','muted'));return card;}));
+function freshRow(id,label,detail){const b=el('button',undefined,'fresh-row');b.type='button';b.append(el('span',label,'fresh-status'),el('strong',id),el('small',detail));b.addEventListener('click',()=>choose(id,true));return b;}
+const freshCategory=$('fresh-category');
+function renderFresh(){
+ const kind=freshCategory.value;let rows=[];
+ if(kind==='files')rows=freshFiles.map(f=>freshRow(f.qualifiedId,f.status,f.path));
+ else if(kind==='unmapped')rows=fresh.coverage.unmappedQualifiedIds.map(id=>freshRow(id,'Unmapped','No reviewed byte fingerprint'));
+ else if(!fresh.impact){set('fresh-count','Unavailable: invalid reviewed graph.');replace($('fresh-list'),el('p','Resolve graph diagnostics before relying on impact.','empty'));return;}
+ else rows=(kind==='direct'?fresh.impact.directlyAffected:fresh.impact.transitivelyAffected).map(id=>freshRow(id,kind==='direct'?'Direct dependent':'Transitive dependent','Prior reviewed graph'));
+ set('fresh-count',rows.length+' reviewed rows · select a resource to inspect its graph');
+ replace($('fresh-list'),...(rows.length?rows:[el('p','No rows in this selected category.','empty')]));
+}
+freshCategory.addEventListener('change',renderFresh);renderFresh();
+`;
+
 const sha=(value:string)=>createHash('sha256').update(value).digest('base64');
 const embeddedJson=(value:unknown)=>JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>('\u005c'+'u'+c.charCodeAt(0).toString(16).padStart(4,'0')));
 
@@ -302,9 +342,17 @@ export function generateWorkspaceTaskInspectorHtml(current:Uint8Array,rootIds:re
   const revision=baseline?compareWorkspaceBundles(baseline,current):undefined;
   return renderWorkspaceInspectorHtml({...createWorkspaceInspectorModel(bundle.plan,bundle.selections,bundle.navigation),taskScope,...(revision?{revision}:{})});
 }
-function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceInspectorModel>&{revision?:WorkspaceBundleDiff,taskScope?:WorkspaceOutput<'get_workspace_task_scope'>}):string{
-  const revision=!!model.revision,task=!!model.taskScope;
-  const data=embeddedJson(model),script=SCRIPT+(revision?REVISION_SCRIPT:'')+(task?TASK_SCRIPT:''),styles=STYLES+(revision?REVISION_STYLES:'')+(task?TASK_STYLES:'');
+/** Check explicitly selected local inputs, then freeze the result into a local
+ * HTML report. A blocked report remains useful for diagnosis. */
+export async function generateWorkspaceFreshnessInspectorHtml(bytes:Uint8Array,selections:readonly WorkspaceFreshnessSelection[],
+  options:{allowPartialCoverage?:boolean}={}){
+  const owned=Buffer.from(bytes),bundle=parseWorkspaceBundle(owned);
+  const freshness=await checkWorkspaceFreshness(owned,selections,options);
+  return {html:renderWorkspaceInspectorHtml({...createWorkspaceInspectorModel(bundle.plan,bundle.selections,bundle.navigation),freshness}),report:freshness};
+}
+function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceInspectorModel>&{revision?:WorkspaceBundleDiff,taskScope?:WorkspaceOutput<'get_workspace_task_scope'>,freshness?:WorkspaceFreshnessReport}):string{
+  const revision=!!model.revision,task=!!model.taskScope,freshness=!!model.freshness;
+  const data=embeddedJson(model),script=SCRIPT+(revision?REVISION_SCRIPT:'')+(task?TASK_SCRIPT:'')+(freshness?FRESH_SCRIPT:''),styles=STYLES+(revision?REVISION_STYLES:'')+(task?TASK_STYLES:'')+(freshness?FRESH_STYLES:'');
   const html=`<!doctype html>
 <html lang="en" data-theme="dark">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -319,7 +367,7 @@ function renderWorkspaceInspectorHtml(model:ReturnType<typeof createWorkspaceIns
 <div class="stat"><span>Cross-module links</span><b id="links-count"></b><small>Reviewed declarations</small></div>
 <div class="stat"><span>Blocked resources</span><b id="blocked-count"></b><small><span id="health-label" class="pill"></span></small></div>
 </section><div id="warning" class="warning" role="status" hidden></div>
-${revision?REVISION_MARKUP+'\n':''}${task?TASK_MARKUP+'\n':''}<div class="layout"><aside class="panel" aria-label="Workspace navigation">
+${freshness?FRESH_MARKUP+'\n':''}${revision?REVISION_MARKUP+'\n':''}${task?TASK_MARKUP+'\n':''}<div class="layout"><aside class="panel" aria-label="Workspace navigation">
 <section class="section"><div class="section-head"><h2>Modules</h2><span class="muted">Pinned</span></div><div id="module-list" class="module-list"></div></section>
 <section class="section"><div class="section-head"><h2>Resources</h2></div><div class="controls"><label for="search" class="section-label">Find</label><input id="search" type="search" placeholder="Module / resource" autocomplete="off"><button id="clear" class="small-btn" type="button">Clear</button></div><p id="result-count" class="result-count" aria-live="polite"></p><div id="resource-list" class="resource-list" aria-label="Matching resources"></div></section>
 </aside><article class="panel" aria-label="Selected resource details">

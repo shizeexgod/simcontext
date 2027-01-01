@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added an offline workspace freshness inspector: explicit local preflight, per-module coverage and exact selected byte blockers, qualified downstream review queue and navigation into the original graph. A blocked report remains exportable for diagnosis; no ongoing source read, network, live engine or atomic state claim.
+
 ## 0.16.0-preview.6 — development candidate (not published to the npm registry)
 
 - Added opt-in guarded portable task handoff: checks complete explicitly selected byte inventories for every reviewed module before JSON/Markdown export, includes bounded evidence identities and coverage, and refuses stale or partial inputs. No live/atomic claim or agent-controlled file access.

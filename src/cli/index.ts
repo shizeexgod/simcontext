@@ -29,7 +29,7 @@ import { createWorkspaceTaskBrief, createGuardedWorkspaceTaskBrief } from '../pr
 import { createWorkspaceRevisionBrief } from '../project/revision-brief.js';
 import { MAX_WORKSPACE_BUNDLE_BYTES,serializeWorkspaceBundle,loadWorkspaceBundle,parseWorkspaceBundle } from '../project/workspace-bundle.js';
 import { analyzeGraph } from '../project/graph.js';
-import { generateWorkspaceInspectorHtml,generateWorkspaceRevisionInspectorHtml,generateWorkspaceTaskInspectorHtml } from '../inspector/workspace.js';
+import { generateWorkspaceInspectorHtml,generateWorkspaceRevisionInspectorHtml,generateWorkspaceTaskInspectorHtml,generateWorkspaceFreshnessInspectorHtml } from '../inspector/workspace.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
 import { exportWorkspaceObsidianVault } from '../obsidian/workspace.js';
 import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
@@ -85,6 +85,7 @@ Portable workspaces
   --export-workspace-task-brief <bundle.json> <new-output.json|.md> <module/resource> ... [--declarations <category> <query>] [--max-bytes <n>] [--max-tokens <n>]
   --export-workspace-task-brief ... --guarded-modules <module> <root> <inventory> ...
   --workspace-task-declarations <bundle.json> <category> <query> <module/resource> ...
+  --inspect-workspace-freshness <bundle.json> <new-output.html> [--allow-partial-coverage] <module> <root> <inventory> ...
   --inspect-workspace-bundle <bundle.json> <new-output.html> [--baseline <before.json>] [--task-roots <module/resource> ...]
 
 Adapters and visualization
@@ -365,6 +366,14 @@ try {
       console.log(JSON.stringify({bundleId:bundle.bundleId,verifiedLive:false,capabilities:bundle.view.capabilities,graph:report},null,2));
       if(!report.valid)process.exitCode=2;
     }
+  } else if(args[0]==='--inspect-workspace-freshness'&&args[1]&&args[2]){
+    if(!args[2].toLowerCase().endsWith('.html'))throw new Error('Choose a new HTML filename.');
+    const allowPartialCoverage=args[3]==='--allow-partial-coverage';
+    const {selections}=await workspaceByteSelections(args.slice(allowPartialCoverage?4:3));
+    const {html,report}=await generateWorkspaceFreshnessInspectorHtml(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,{allowPartialCoverage});
+    writeFileSync(args[2],html,{encoding:'utf8',flag:'wx'});
+    console.log(JSON.stringify({ready:report.ready,verifiedLive:false,checkedFiles:report.coverage.checkedFiles,changedResources:report.changedResourceIds.length}));
+    if(!report.ready)process.exitCode=2;
   } else if(args[0]==='--inspect-workspace-bundle'&&args[1]&&args[2]){
     if(!args[2].toLowerCase().endsWith('.html'))throw new Error('Choose a new HTML filename.');
     let baseline:string|undefined,roots:string[]|undefined;
@@ -545,6 +554,8 @@ try {
     console.error('SimContext: choose a new directory for this workspace snapshot. Existing destinations were not modified.');
   } else if (error instanceof ObsidianDestinationError) {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
+  } else if(args[0]==='--inspect-workspace-freshness'){
+    console.error('SimContext: freshness inspector requires one explicit canonical local root and matching inventory per module, and a new .html output.');
   } else if(args[0]==='--check-workspace-freshness'){
     console.error('SimContext: freshness requires one explicit canonical local root and complete matching inventory for each reviewed bundle module.');
   } else if(args[0]==='--export-workspace-obsidian'){

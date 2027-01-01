@@ -98,3 +98,31 @@ index coverage, revision combination, invalid scope, 1440px desktop and
 390px mobile, and local-file-only requests. Use
 `SIMCONTEXT_CHROMIUM_EXECUTABLE` to select an installed browser and
 `--screenshots <new-directory>` to retain the resulting images.
+
+
+## Inspect selected-file freshness before handing off a task
+
+Generate a new, self-contained local Studio report from the exact reviewed
+bundle and one explicit module/root/inventory triplet per selected module:
+
+```sh
+simcontext --inspect-workspace-freshness harbor.bundle.json freshness.html core /canonical/core core.inventory.json services /canonical/services services.inventory.json client /canonical/client client.inventory.json
+```
+
+The SDK equivalent is
+`await generateWorkspaceFreshnessInspectorHtml(bundleBytes, selections)`.
+It returns the HTML and exact preflight report. The visual **Context
+readiness** panel shows selected-file checks, graph coverage, changed or
+missing files, each module's blockers and inventory pins, direct/transitive
+dependents from the prior reviewed graph, and unmapped resources. The queue
+filters link to the existing resource inspector; an invalid graph withholds
+downstream impact. No source bodies or local root paths are copied.
+
+Unlike a guarded MCP launch, a well-formed blocked preflight still writes a
+new HTML diagnostic and exits 2. A matching complete selection exits 0;
+bad input or existing destination exits 1 and does not overwrite. An
+explicit `--allow-partial-coverage` immediately after the output path permits
+an incomplete selection only if the selected bytes still match; coverage
+and unmapped rows remain visible. The HTML is a static local report,
+not a live watcher, atomic verification or game runtime monitor. Regenerate
+after any edit; review its metadata and relative paths before sharing.
