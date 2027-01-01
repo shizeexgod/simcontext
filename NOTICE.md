@@ -4,4 +4,4 @@ SimContext uses the official Model Context Protocol TypeScript SDK (`@modelconte
 
 This project is a rebranded and cleaned public release of an earlier private prototype. No commercial game code, proprietary assets, customer data, or secrets are included.
 
-Dependencies are third-party open-source packages under their respective licenses.
+Dependencies are third-party open-source packages under their respective licenses. The optional C# syntax capture frontend uses Microsoft’s MIT-licensed [vscode-tree-sitter-wasm](https://github.com/microsoft/vscode-tree-sitter-wasm) 0.3.1 and its packaged Tree-sitter C# grammar; the optional parser is not vendored or included in the SimContext archive.

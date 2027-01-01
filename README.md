@@ -99,7 +99,7 @@ Compose explicitly selected v1 module manifests into a bounded workspace graph (
 
 ## Reviewed source navigation
 
-`--index-source` and `--search-source` locate named TypeScript/JavaScript declarations and line spans against explicitly reviewed source fingerprints. Install optional TypeScript 5.9.3 only for index capture; existing SDK/MCP operation does not require the parser. Select the complete inventory and index explicitly at startup to enable the optional `search_source_declarations` MCP tool. No live source reads or semantic call graph. [Source navigation guide](docs/source-navigation.md).
+`--index-source` and `--search-source` locate named TypeScript/JavaScript or C# declarations and line spans against explicitly reviewed source fingerprints. Install optional TypeScript 5.9.3 or the pinned C# WASM parser only for index capture; existing SDK/MCP operation does not require the parser. Select the complete inventory and index explicitly at startup to enable the optional `search_source_declarations` MCP tool. No live source reads or semantic call graph. [Source navigation guide](docs/source-navigation.md).
 
 ## Reviewed handoffs
 

@@ -90,7 +90,7 @@ test('unsupported source, malformed syntax, non-UTF8, bounds, stale/missing/syml
     const many={...selection,files:Array.from({length:5},(_,i)=>({id:'budget-'+i,resourceId:tsFile.resourceId,path:'src/budget-'+i+'.ts'}))};
     for(const item of many.files)writeFileSync(join(f.root,item.path),Array.from({length:60},(_,j)=>'const name'+j+'=0;').join('\n'));
     await reject(index(f,await capture(f,many)));
-    const wrongPath='src/unsupported.cs';writeFileSync(join(f.root,wrongPath),'public class Unsupported {}');
+    const wrongPath='src/unsupported.py';writeFileSync(join(f.root,wrongPath),'public class Unsupported {}');
     await reject(index(f,await capture(f,{...selection,files:[{...tsFile,path:wrongPath}]})));
     rmSync(file);await reject(index(f,supported));
     const incomplete=await capture(f);

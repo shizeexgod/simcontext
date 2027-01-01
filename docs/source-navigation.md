@@ -1,6 +1,6 @@
-# Reviewed TypeScript and JavaScript source navigation
+# Reviewed TypeScript, JavaScript and C# source navigation
 
-SimContext can build a deterministic syntax-level declaration index from explicitly reviewed local TypeScript/JavaScript files. This helps a developer find a named declaration and its location without dumping source bodies or scanning an entire project. It is a local CLI and SDK workflow with an optional read-only MCP search capability using explicitly selected precomputed artifacts. The MCP gateway never reads source files.
+SimContext can build a deterministic syntax-level declaration index from explicitly reviewed local TypeScript/JavaScript or C# files. This helps a developer find a named declaration and its location without dumping source bodies or scanning an entire project. It is a local CLI and SDK workflow with an optional read-only MCP search capability using explicitly selected precomputed artifacts. The MCP gateway never reads source files.
 
 ## Optional parser
 
@@ -31,7 +31,9 @@ For installed packages substitute the local executable or `simcontext` command; 
 
 ## Contract and bounds
 
-All selected files must be complete and match the exact inventory file IDs, resource mapping, paths, byte counts and SHA-256 fingerprints. Capture refuses a different project/snapshot, stale fingerprint, missing file, unsupported extension, invalid UTF-8, or TypeScript parser diagnostics. It supports lower-case extensions `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`. Select only these source files in the inventory.
+All selected files must be complete and match the exact inventory file IDs, resource mapping, paths, byte counts and SHA-256 fingerprints. Capture refuses a different project/snapshot, stale fingerprint, missing file, unsupported extension, invalid UTF-8, or TypeScript parser diagnostics. It supports lower-case extensions `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`. Select only these source files in a TypeScript/JavaScript index. For C#, use a separate homogeneous lower-case `.cs` inventory as described below.
+
+Reviewed fixture files use pinned LF checkout attributes for reproducible test evidence. Real source capture preserves exact bytes: CRLF and LF produce distinct fingerprints and index pins, even if declaration lines match.
 
 The index records project/example, snapshot and inventory IDs, parser version, selected file IDs, corresponding resource IDs, language, byte counts and digests, index identity, and declarations. Supported declarations:
 - Named top-level functions, classes, interfaces, type aliases, enums and simple identifier variable declarations.
@@ -66,8 +68,49 @@ Both JSON artifacts are validated and copied into memory exactly at session star
 
 ## Honest provenance
 
-A capture hashes the same guarded bytes passed to the parser and rejects any observed change before returning. The local trusted stable filesystem caveat of source inventory still applies; this is not an adversarial filesystem sandbox. Stored JSON identities detect inconsistency, not malicious artifact authorship. Search reads **only** the explicitly selected precomputed artifacts, hence `verifiedLive:false`. Even a valid pair can be outdated on disk; recapture the inventory and index after reviewed source changes. No Git verification, semantic references, call graph, dependency resolution, complete repository discovery, Unity/C# integration or model token savings are claimed.
+A capture hashes the same guarded bytes passed to the parser and rejects any observed change before returning. The local trusted stable filesystem caveat of source inventory still applies; this is not an adversarial filesystem sandbox. Stored JSON identities detect inconsistency, not malicious artifact authorship. Search reads **only** the explicitly selected precomputed artifacts, hence `verifiedLive:false`. Even a valid pair can be outdated on disk; recapture the inventory and index after reviewed source changes. No Git verification, semantic references, call graph, dependency resolution, complete repository discovery, Unity Editor integration or model token savings are claimed.
 
 Exit 0 for valid capture or search (including a legitimate empty match set), 1 for invalid/unreadable inputs or unavailable parser, 2 for invalid CLI usage. The current installed package tests cover parser absent and explicitly installed; native Godot remains a separate adapter test.
 
 For multiple reviewed modules, [optional workspace declaration federation](workspace-map.md#optional-reviewed-declaration-federation) uses the same pinned inventory/index artifacts, exact per-module provenance and a single global result budget without per-module truncation.
+
+
+## Optional C# syntax navigation
+
+A separate homogeneous reviewed lower-case `.cs` inventory can be indexed
+using the pinned optional **@vscode/tree-sitter-wasm 0.3.1** dependency
+(MIT). Install explicitly in the consuming project:
+
+```sh
+npm install --save-dev @vscode/tree-sitter-wasm@0.3.1
+```
+
+Only capture loads this parser/grammar. It does not run C# code, invoke
+.NET/Unity, restore packages, resolve namespaces, or read project
+configuration. The implementation verifies the exact package version and
+packaged C# grammar SHA-256
+`d12d85996c25957b4c1b71e26db2d7cc8a294997b60642e9c2a3b031b2c66dd3`.
+No parser is required to search the precomputed reviewed index.
+
+The C# artifact uses `indexVersion:2` and
+`parserVersion:"csharp-wasm-0.3.1"`; TS/JS version 1 remains unchanged.
+Within a module, use separate homogeneous inventories; mixed C# and TS/JS
+files in one index are refused. Distinct reviewed modules can use different
+parser versions. Supported named type declarations include classes,
+structs, records, interfaces, enums, delegates and nested types, plus
+named methods, constructors, properties and fields of named types. The
+container is the immediate simple type name, not a resolved namespace or
+full semantic type path. The existing `exported` field means explicit
+`public` modifier for C# only, not effective visibility. Conditional
+declaration syntax, unsupported directives, parser diagnostics, invalid encoding and excess
+limits are rejected rather than partially indexed. Method-local symbols,
+enum member declarations, generated code, semantic references, and
+compiler/Unity behavior are not represented.
+
+The same authored [Unity-format fixture](../examples/unity-reviewed/)
+contains two C# source files. Use the reviewed manifest from
+`--import-unity`, `source-files.json`, and the canonical fixture directory
+with `--capture-source` then `--index-source`. Search
+`Movement.ReadWalkSpeed` for the native C# syntax result
+`Assets/Scripts/Movement.cs:7–10`. This is static reviewed source
+navigation, not a real Unity Editor run.

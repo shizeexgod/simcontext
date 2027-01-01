@@ -23,7 +23,7 @@ export const ReviewedRelativePath=z.string().min(1).max(240).refine(path=>
     !/[. ]$/.test(part)&&!/^(?:con|prn|aux|nul|conin\$|conout\$|com[0-9¹²³]|lpt[0-9¹²³])(?: *\.|$)/i.test(part)),
   'Use a canonical reviewed relative path.');
 const symbolName=z.string().min(1).max(120).regex(/^#?[$_\p{ID_Start}][$\u200c\u200d\p{ID_Continue}]*$/u);
-const Kind=z.enum(['function','class','interface','type','enum','variable','method','constructor','getter','setter']);
+const Kind=z.enum(['function','class','interface','type','enum','variable','method','constructor','getter','setter','struct','record','delegate','property','field']);
 export const SourceDeclarationSymbol=z.strictObject({
   name:symbolName,kind:Kind,container:symbolName.nullable(),exported:z.boolean(),
   startLine:z.number().int().min(1).max(1024*1024+1),endLine:z.number().int().min(1).max(1024*1024+1),
@@ -154,10 +154,10 @@ export const Outputs = {
   search_source_declarations:result(z.strictObject({
     schema:z.literal('simcontext-source-navigation-search/v1'),evidence:z.literal('reviewed-static-syntax-index'),
     project:z.strictObject({id:ResourceId,example:z.boolean()}),snapshotId:z.string().regex(/^sha256:[a-f0-9]{64}$/),
-    inventoryId:z.string().regex(/^sha256:[a-f0-9]{64}$/),indexId:z.string().regex(/^sha256:[a-f0-9]{64}$/),parserVersion:z.literal('5.9.3'),
+    inventoryId:z.string().regex(/^sha256:[a-f0-9]{64}$/),indexId:z.string().regex(/^sha256:[a-f0-9]{64}$/),parserVersion:z.enum(['5.9.3','csharp-wasm-0.3.1']),
     verifiedLive:z.literal(false),matched:z.number().int().min(0).max(256),returned:z.number().int().min(0).max(20),
     projectedBytes:z.number().int().min(2).max(8192),exactTokens:z.number().int().min(1).max(2048),tokenMethod:z.literal('cl100k_base'),
-    matches:z.array(z.strictObject({fileId:ResourceId,resourceId:ResourceId,path:ReviewedRelativePath,language:z.enum(['typescript','javascript']),...SourceDeclarationSymbol.shape})
+    matches:z.array(z.strictObject({fileId:ResourceId,resourceId:ResourceId,path:ReviewedRelativePath,language:z.enum(['typescript','javascript','csharp']),...SourceDeclarationSymbol.shape})
       .refine(s=>s.endLine>=s.startLine,'Invalid declaration span.')).max(20),
   })),
   get_agent_briefing:result(z.strictObject({

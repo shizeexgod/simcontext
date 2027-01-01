@@ -1,0 +1,5 @@
+# Reproducible byte-fingerprint fixtures on Windows and Unix.
+# Real project bytes are never normalized by source capture.
+examples/source-navigation/src/*.ts text eol=lf
+examples/source-navigation/src/*.js text eol=lf
+examples/unity-reviewed/Assets/Scripts/*.cs text eol=lf

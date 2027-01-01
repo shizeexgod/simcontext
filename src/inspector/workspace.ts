@@ -148,7 +148,7 @@ function renderDeclarations(){
   const rows=page.map(({file,symbol})=>{
     const id=file.moduleId+'/'+file.resourceId,button=el('button',undefined,'decl-row');button.type='button';
     const name=symbol.container?symbol.container+'.'+symbol.name:symbol.name;
-    button.append(el('strong',name),el('small',id+' · '+symbol.kind+(symbol.exported?' · exported':'')),el('span',file.path+':'+symbol.startLine+'–'+symbol.endLine,'location'));
+    button.append(el('strong',name),el('small',id+' · '+symbol.kind+(symbol.exported?(file.language==='csharp'?' · public':' · exported'):'')),el('span',file.path+':'+symbol.startLine+'–'+symbol.endLine,'location'));
     button.setAttribute('aria-label','Inspect '+id+' for '+name+' at '+file.path+' lines '+symbol.startLine+' to '+symbol.endLine);
     button.addEventListener('click',()=>choose(id,true));return button;
   });
