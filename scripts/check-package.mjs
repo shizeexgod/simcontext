@@ -29,7 +29,7 @@ const required = [
   'dist/mcp/server.js',
   'dist/context/adaptive.js',
   'dist/context/ranking.js',
-  'dist/inspector/generate.js', 'dist/inspector/workspace.js', 'dist/inspector/workspace.d.ts', 'docs/workspace-inspector.md', 'docs/workspace-bundle.md', 'dist/project/workspace-bundle.js', 'dist/project/workspace-bundle.d.ts', 'dist/project/workspace-diff.js', 'dist/project/workspace-diff.d.ts','dist/project/revision-brief.js','dist/project/revision-brief.d.ts', 'docs/workspace-diff.md',
+  'dist/inspector/generate.js', 'dist/inspector/workspace.js', 'dist/inspector/workspace.d.ts', 'docs/workspace-inspector.md', 'docs/workspace-bundle.md', 'dist/project/workspace-bundle.js', 'dist/project/workspace-bundle.d.ts', 'dist/project/workspace-diff.js', 'dist/project/workspace-diff.d.ts','dist/project/task-brief.js','dist/project/task-brief.d.ts','dist/project/revision-brief.js','dist/project/revision-brief.d.ts', 'docs/workspace-diff.md',
   'dist/project/diff.js', 'dist/project/diff.d.ts', 'docs/snapshot-diff.md', 'dist/project/workspace.js', 'dist/project/workspace.d.ts', 'dist/contracts/workspace.js', 'dist/contracts/workspace.d.ts', 'dist/mcp/workspace.js', 'dist/mcp/workspace.d.ts', 'docs/workspace-map.md', 'examples/workspace-map/workspace.json', 'examples/workspace-map/core.json', 'examples/workspace-map/services.json', 'examples/workspace-map/client.json', 'examples/workspace-map/navigation/client/source-files.json', 'examples/workspace-map/navigation/client/src/inventory.ts', 'examples/workspace-map/navigation/services/source-files.json', 'examples/workspace-map/navigation/services/src/inventory.ts',
 ];
 
@@ -367,6 +367,12 @@ test('installed optional revision brief finds actual source-only change without 
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)");
   writeFileSync(join(installed,'workspace-task-scope.test.mjs'),scopeTest);
   execFileSync(process.execPath,['--test','workspace-task-scope.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000});
+  const taskBriefTest=readFileSync(join(root,'tests','workspace-task-brief.test.mjs'),'utf8')
+    .replace("from '../dist/index.js'","from 'simcontext'")
+    .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
+    .replace("new URL('../examples/',import.meta.url)","new URL('./node_modules/simcontext/examples/',import.meta.url)");
+  writeFileSync(join(installed,'workspace-task-brief.test.mjs'),taskBriefTest);
+  execFileSync(process.execPath,['--test','workspace-task-brief.test.mjs'],{cwd:installed,stdio:'inherit',timeout:60000});
   const revisionTest=readFileSync(join(root,'tests','workspace-revision-brief.test.mjs'),'utf8')
     .replace("from '../dist/index.js'","from 'simcontext'")
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")

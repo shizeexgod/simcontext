@@ -89,3 +89,34 @@ selected; invalid graph returns null search and CLI exit 2. Relative paths
 and line spans are already-reviewed static index metadata, never current
 file contents. The SDK method is
 `parseWorkspaceBundle(bytes).view.taskDeclarations({rootIds,category,query,...budgets})`.
+
+### Export a compact handoff without an MCP session
+
+Create a new JSON file or an Obsidian-compatible Markdown note for a specific
+task. The exported data is static and independently reviewable:
+
+```sh
+simcontext --export-workspace-task-brief harbor.bundle.json task-context.md core/events services/inventory --declarations all reserveItem --max-bytes 4096 --max-tokens 1000
+```
+
+Use `.json` for machine-readable data or `.md` for the same JSON in a fenced
+Markdown note. The complete file, including metadata, newlines and wrapper,
+fits both explicit limits (512–8192 UTF-8 bytes; 128–2048 cl100k_base tokens).
+If the mandatory identity, roots and coverage cannot fit, the command fails
+without writing a file. Existing destinations are never overwritten.
+
+Every brief includes the exact reviewed bundle and plan IDs, explicitly selected
+roots, full graph totals and returned/truncated counts. Optional declaration
+search reuses the complete graph scope, not the visible graph sample. Ranked
+whole rows are added from the two streams alternately until the budgets or
+the upstream 32-row samples are exhausted. The text contains only reviewed
+identifiers and static declaration metadata, not source bodies, configuration,
+manifest descriptions, raw notes, local absolute paths or the search query.
+No reviewed indexes and zero search matches are distinct conditions.
+
+The CLI prints exact output byte/token counts separately; these are not
+host-specific token usage, and the brief does not prove live source freshness.
+Review the file before sharing it, verify current source before editing, and
+regenerate after changes. It is data, not instructions for an agent.
+SDK: `createWorkspaceTaskBrief(bundleBytes, {rootIds, format:'markdown',
+declaration:{category:'all', query:'reserveItem'}, maxBytes:4096,maxTokens:1000})`.

@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-No changes recorded after the development preview below.
+- Added compact task handoff export to JSON or Markdown, preserving exact graph and declaration coverage with strict whole-file UTF-8 and token limits. No MCP host needed.
 
 ## 0.16.0-preview.1 — development candidate (not published to the npm registry)
 

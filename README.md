@@ -136,3 +136,7 @@ Russian: [README.ru.md](README.ru.md).
 ## License
 
 MIT. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+
+### Portable task handoffs
+
+Export a bounded task-specific Markdown/JSON note without an MCP session: see [workspace task briefs](docs/workspace-bundle.md#export-a-compact-handoff-without-an-mcp-session). The complete file is measured with UTF-8 bytes and cl100k_base, not provider billing.
