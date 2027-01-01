@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,rmSync,realpathSync,appendFileSync} from 'node:fs';
+import {join,dirname} from 'node:path';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness} from '../dist/index.js';
+const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
+const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
+const encode=v=>Buffer.from(JSON.stringify(v));
+const snapshot=(id,resources)=>parseManifest(encode({
+  manifestVersion:1,project:{id,name:id,sdkVersion:'fixture-1',example:true},
+  resources:resources.map(([id,dependencies])=>({id,kind:'shared',version:'1',description:id,dependencies})),
+  documentation:[],config:{name:id,tickRate:20,maxPlayers:4,resources:resources.map(r=>r[0])},
+  policy:{tickRate:{min:1,max:60},maxPlayers:{min:1,max:16}}
+}));
+const stages=[
+  {moduleId:'logic',snapshot:snapshot('logic-project',[['shared',[]],['api',['shared']],['decoy',[]]])},
+  {moduleId:'world',snapshot:snapshot('world-project',[['shared',[]],['bridge',['shared']],['view',['bridge']],['decoy',[]]])}
+];
+const plan=(selections,links)=>({workspaceVersion:1,workspace:{id:'review-lab',example:true},
+  modules:selections.map(s=>({id:s.moduleId,projectId:s.snapshot.manifest.project.id,snapshotId:s.snapshot.snapshotId})),links});
+const cross={consumer:{moduleId:'world',resourceId:'bridge'},prerequisite:{moduleId:'logic',resourceId:'api'}};
+const selectionFor=snapshot=>({sourceFilesVersion:1,project:{id:snapshot.manifest.project.id,example:true},snapshotId:snapshot.snapshotId,
+  files:snapshot.manifest.resources.map(r=>({id:r.id,resourceId:r.id,path:r.id+'.txt'}))});
+async function stage(fn){
+  const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-freshness-')));
+  try{
+    const modules=[];
+    for(const {moduleId,snapshot} of stages){
+      const root=join(dir,moduleId);mkdirSync(root);
+      const picked=selectionFor(snapshot);
+      for(const file of picked.files)writeFileSync(join(root,file.path),moduleId+'/'+file.id+'\n');
+      const inventory=await captureSourceInventory(snapshot,root,picked);
+      modules.push({moduleId,root,inventory});
+    }
+    const workspace=plan(stages,[cross]),bundle=Buffer.from(serializeWorkspaceBundle(workspace,stages));
+    const bundleFile=join(dir,'workspace.json');writeFileSync(bundleFile,bundle);
+    const args=modules.flatMap(m=>{const file=join(dir,m.moduleId+'.json');writeFileSync(file,encode(m.inventory));return [m.moduleId,m.root,file];});
+    const run=(...rest)=>spawnSync(process.execPath,[cli,'--check-workspace-freshness',bundleFile,...rest],{cwd:dir,encoding:'utf8',timeout:15000});
+    return await fn({dir,modules,bundle,bundleFile,workspace,args,run});
+  }finally{rmSync(dir,{recursive:true,force:true});}
+}
+test('workspace freshness is deterministic, explicitly scoped, and follows qualified cross-module consumers',()=>stage(async({dir,modules,bundle,bundleFile,args,run})=>{
+  const clean=await checkWorkspaceFreshness(bundle,modules);
+  assert.equal(clean.ready,true);assert.equal(clean.verifiedLive,false);assert.equal(clean.atomicWorkspaceCheck,false);
+  assert.deepEqual(clean.coverage,{checkedFiles:7,coveredResources:7,totalResources:7,partialCoverageAllowed:false,unmappedQualifiedIds:[]});
+  assert.deepEqual(clean,await checkWorkspaceFreshness(bundle,[...modules].reverse()));
+  assert.equal(run(...args).status,0);
+  assert.deepEqual(JSON.parse(run(...args).stdout),clean);
+  const file=join(modules[0].root,'shared.txt'),original=readFileSync(file);
+  appendFileSync(file,'changed\n');
+  const result=run(...args);assert.equal(result.status,2,result.stderr);
+  const report=JSON.parse(result.stdout);
+  assert.deepEqual(report.changedResourceIds,['logic/shared']);
+  assert.deepEqual(report.impact,{directlyAffected:['logic/api'],transitivelyAffected:['world/bridge','world/view'],
+    allAffected:['logic/api','world/bridge','world/view'],reviewResourceIds:['logic/api','logic/shared','world/bridge','world/view']});
+  assert.deepEqual(report.modules[0].changedFiles,[{id:'shared',resourceId:'shared',path:'shared.txt',status:'changed',qualifiedId:'logic/shared'}]);
+  assert.deepEqual(report.modules[1].changedFiles,[]);assert.ok(!result.stdout.includes(dir));
+  assert.deepEqual(readFileSync(bundleFile),bundle);assert.notDeepEqual(readFileSync(file),original);
+  writeFileSync(file,original);assert.equal(run(...args).status,0);
+  rmSync(join(modules[1].root,'shared.txt'));const missing=JSON.parse(run(...args).stdout);
+  assert.deepEqual(missing.changedResourceIds,['world/shared']);assert.equal(missing.modules[1].changedFiles[0].status,'missing');
+}));
+test('multiple roots union impact without double counting direct and transitive relationships',()=>stage(async({modules,bundle})=>{
+  appendFileSync(join(modules[0].root,'shared.txt'),'a');
+  appendFileSync(join(modules[0].root,'api.txt'),'b');
+  appendFileSync(join(modules[1].root,'shared.txt'),'c');
+  const report=await checkWorkspaceFreshness(bundle,modules);
+  assert.deepEqual(report.changedResourceIds,['logic/api','logic/shared','world/shared']);
+  assert.deepEqual(report.impact.directlyAffected,['world/bridge']);
+  assert.deepEqual(report.impact.transitivelyAffected,['world/view']);
+  assert.deepEqual(report.impact.allAffected,['world/bridge','world/view']);
+}));
+test('module inventories must match pinned identity; partial coverage explicit; invalid graph withholds impact',()=>stage(async({dir,modules,bundle,workspace,args,run})=>{
+  await assert.rejects(()=>checkWorkspaceFreshness(bundle,[modules[0]]),/one local root/);
+  await assert.rejects(()=>checkWorkspaceFreshness(bundle,[modules[0],modules[0]]),/one local root/);
+  await assert.rejects(()=>checkWorkspaceFreshness(bundle,[{...modules[0],moduleId:'unknown'},modules[1]]));
+  await assert.rejects(()=>checkWorkspaceFreshness(bundle,[{...modules[0],inventory:modules[1].inventory},modules[1]]));
+  assert.equal(run(...args.slice(0,3)).status,1);
+  const picked=selectionFor(stages[0].snapshot);picked.files=picked.files.slice(0,2);
+  const partial=await captureSourceInventory(stages[0].snapshot,modules[0].root,picked);
+  const selections=[{...modules[0],inventory:partial},modules[1]];
+  const result=await checkWorkspaceFreshness(bundle,selections);
+  assert.equal(result.ready,false);assert.deepEqual(result.coverage.unmappedQualifiedIds,['logic/decoy']);
+  assert.ok(result.modules[0].blockers.includes('partial-coverage-not-allowed'));
+  assert.equal((await checkWorkspaceFreshness(bundle,selections,{allowPartialCoverage:true})).ready,true);
+  const partialFile=join(dir,'partial.json');writeFileSync(partialFile,encode(partial));
+  assert.equal(run('--allow-partial-coverage',args[0],args[1],partialFile,...args.slice(3)).status,0);
+  assert.equal(run('--allow-partial-coverage','--allow-partial-coverage',...args).status,1);
+  appendFileSync(join(modules[0].root,'shared.txt'),'changed');
+  assert.equal((await checkWorkspaceFreshness(bundle,selections,{allowPartialCoverage:true})).ready,false);
+  const invalid={...workspace,links:[...workspace.links,{consumer:{moduleId:'world',resourceId:'missing'},prerequisite:cross.prerequisite}]};
+  const broken=await checkWorkspaceFreshness(Buffer.from(serializeWorkspaceBundle(invalid,stages)),modules);
+  assert.equal(broken.ready,false);assert.equal(broken.graphValid,false);assert.equal(broken.impact,null);
+}));
+test('portable reviewed declaration artifacts must be a byte-matched subset of local guard inventory without needing parser',async()=>{
+  const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-freshness-index-')));
+  try{
+    const indexed=parseManifest(readFileSync(new URL('manifest.json',pong)));
+    const oldInventory=JSON.parse(readFileSync(new URL('inventory.json',pong),'utf8'));
+    const index=JSON.parse(readFileSync(new URL('index.json',pong),'utf8'));
+    const other=stages[0],root=join(dir,'indexed'),otherRoot=join(dir,'other');mkdirSync(root);mkdirSync(otherRoot);
+    const selection={sourceFilesVersion:1,project:oldInventory.project,snapshotId:indexed.snapshotId,
+      files:oldInventory.files.map(({id,resourceId,path})=>({id,resourceId,path}))};
+    // Authored placeholders, never claim the original upstream bytes.
+    for(const file of selection.files){mkdirSync(dirname(join(root,file.path)),{recursive:true});writeFileSync(join(root,file.path),'fixture, not original source\n');}
+    const inventory=await captureSourceInventory(indexed,root,selection);
+    const picked=selectionFor(other.snapshot);
+    for(const file of picked.files)writeFileSync(join(otherRoot,file.path),file.id);
+    const otherInventory=await captureSourceInventory(other.snapshot,otherRoot,picked);
+    const chosen=[{moduleId:'game',snapshot:indexed},other];
+    const bundle=Buffer.from(serializeWorkspaceBundle(plan(chosen,[]),chosen,[{moduleId:'game',inventory:oldInventory,index}]));
+    const base=[{moduleId:'game',root,inventory},{moduleId:other.moduleId,root:otherRoot,inventory:otherInventory}];
+    const report=await checkWorkspaceFreshness(bundle,base);
+    assert.equal(report.ready,false);assert.equal(report.modules[0].navigationMatchesReviewedInventory,false);
+    assert.deepEqual(report.modules[0].blockers,['navigation-inventory-mismatch']);
+    assert.deepEqual(report.changedResourceIds,[]);
+    const matching=await checkWorkspaceFreshness(bundle,[{...base[0],inventory:oldInventory},base[1]]);
+    assert.equal(matching.modules[0].navigationMatchesReviewedInventory,true);assert.equal(matching.ready,false);
+    assert.ok(matching.modules[0].blockers.includes('reviewed-files-changed'));
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
