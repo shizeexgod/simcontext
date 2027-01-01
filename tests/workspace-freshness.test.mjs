@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,serializeWorkspaceBundle,checkWorkspaceFreshness,createGuardedWorkspaceContext,createGuardedWorkspaceTaskBrief,createGuardedWorkspaceMemoryTaskBrief,createGuardedWorkspaceMemoryContext,evaluateWorkspaceTaskMemory,generateWorkspaceFreshnessInspectorHtml,captureWorkspaceHandoff,checkWorkspaceHandoff,generateWorkspaceInspectorHtml,createWorkspaceTaskBrief,countTokens,WorkspaceFreshnessError,WORKSPACE_TOOL_NAMES,WorkspaceOutputs} from '../dist/index.js';
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const pong=new URL('../examples/csharp-pong-review/',import.meta.url);
 const encode=v=>Buffer.from(JSON.stringify(v));
@@ -446,4 +446,49 @@ test('guarded MCP memory is opt-in, task-qualified, bounded and frozen until an 
   const next=await createGuardedWorkspaceMemoryContext(bundle,newModules,saved);
   assert.equal(next.memory(query).withheldStaleOrMissing,2);assert.deepEqual(next.memory(query).rows,[]);
   assert.deepEqual(next.memory({...query,rootIds:['world/decoy']}).rows.map(n=>n.id),['decoy-note']);
+}));
+
+test('memory regression suite pins all inputs and measures the same fresh-row serialization without prose',()=>stage(async({dir,modules,bundle,bundleFile,args})=>{
+  const handoff=await captureWorkspaceHandoff(bundle,modules,memoryNotes);
+  const suite={evaluationVersion:1,suiteId:'review-memory',bundleId:handoff.basedOn.bundleId,handoffId:handoff.handoffId,
+    inventories:modules.map(m=>({moduleId:m.moduleId,inventoryId:m.inventory.inventoryId})),
+    cases:[
+      {id:'view',query:{rootIds:['world/view'],maxRows:8,maxBytes:4096,maxTokens:1200},
+        expected:{relevant:2,fresh:2,returnedIds:['world-note','logic-note']}},
+      {id:'one-row',query:{rootIds:['world/view'],maxRows:1,maxBytes:4096,maxTokens:1200},
+        expected:{relevant:2,fresh:2,returnedIds:['world-note']}},
+      {id:'decoy',query:{rootIds:['world/decoy'],maxRows:8,maxBytes:4096,maxTokens:1200},
+        expected:{relevant:1,fresh:1,returnedIds:['decoy-note']}},
+      {id:'no-memory',query:{rootIds:['logic/decoy']},expected:{relevant:0,fresh:0,returnedIds:[]}},
+    ]};
+  const evaluate=(s=suite,selected=modules)=>evaluateWorkspaceTaskMemory(bundle,selected,handoff,s);
+  const report=await evaluate();
+  assert.equal(report.allPassed,true);assert.equal(report.passedCases,4);assert.equal(report.checkedFiles,7);
+  assert.equal(report.baseline.rows,3);assert.equal(report.verifiedLive,false);
+  for(const c of report.cases){assert.ok(c.projection.tokens<report.baseline.tokens);assert.ok(!JSON.stringify(c).includes('World integration'));}
+  const view=report.cases.find(c=>c.id==='view');
+  const context=await createGuardedWorkspaceMemoryContext(bundle,modules,handoff),projection=context.memory(suite.cases[0].query);
+  assert.equal(view.projection.bytes,projection.projectedBytes);assert.equal(view.projection.tokens,projection.exactTokens);
+  assert.deepEqual(report,await evaluate({...suite,inventories:[...suite.inventories].reverse()},[...modules].reverse()));
+  const handoffFile=join(dir,'memory.json'),suiteFile=join(dir,'cases.json');writeFileSync(handoffFile,encode(handoff));writeFileSync(suiteFile,encode(suite));
+  const run=(a=args)=>spawnSync(process.execPath,[cli,'--evaluate-workspace-task-memory',bundleFile,handoffFile,suiteFile,...a],{cwd:dir,encoding:'utf8',timeout:15000});
+  const pass=run();assert.equal(pass.status,0,pass.stderr);assert.deepEqual(JSON.parse(pass.stdout),report);
+  const bad=structuredClone(suite);bad.cases[0].expected.returnedIds.reverse();writeFileSync(suiteFile,encode(bad));
+  const fail=run();assert.equal(fail.status,2);assert.deepEqual(JSON.parse(fail.stdout).cases.find(c=>c.id==='view').issues,['ordered-note-recall']);
+  const invalid=structuredClone(suite);invalid.inventories[0].inventoryId='sha256:'+'0'.repeat(64);writeFileSync(suiteFile,encode(invalid));
+  const refuse=run();assert.equal(refuse.status,1);assert.equal(refuse.stdout,'');
+  for(const alter of [s=>s.cases.push(s.cases[0]),s=>s.cases[0].expected.returnedIds.push('world-note'),s=>s.cases[0].expected.relevant=1]){
+    const invalid=structuredClone(suite);alter(invalid);await assert.rejects(()=>evaluate(invalid),/Duplicate|Impossible/);
+  }
+  appendFileSync(join(modules[0].root,'shared.txt'),'changed');
+  writeFileSync(suiteFile,encode(suite));
+  assert.equal(run().status,1);await assert.rejects(()=>evaluate(),WorkspaceFreshnessError);
+  const inventory=await captureSourceInventory(stages[0].snapshot,modules[0].root,selectionFor(stages[0].snapshot));
+  const refreshed=[{...modules[0],inventory},modules[1]];
+  await assert.rejects(()=>evaluate(suite,refreshed),/exact reviewed/);
+  const revised=structuredClone(suite);revised.inventories[0].inventoryId=inventory.inventoryId;
+  for(const c of revised.cases.filter(c=>['view','one-row'].includes(c.id)))c.expected={relevant:2,fresh:0,returnedIds:[]};
+  const check=await evaluate(revised,refreshed);assert.equal(check.allPassed,true);assert.equal(check.baseline.rows,1);
+  assert.equal(check.cases.find(c=>c.id==='view').withheldStaleOrMissing,2);
+  assert.ok(!JSON.stringify(check).includes('Reviewed world view'));
 }));
