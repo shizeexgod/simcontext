@@ -33,6 +33,8 @@ For installed packages substitute the local executable or `simcontext` command; 
 
 All selected files must be complete and match the exact inventory file IDs, resource mapping, paths, byte counts and SHA-256 fingerprints. Capture refuses a different project/snapshot, stale fingerprint, missing file, unsupported extension, invalid UTF-8, or TypeScript parser diagnostics. It supports lower-case extensions `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`. Select only these source files in a TypeScript/JavaScript index. For C#, use a separate homogeneous lower-case `.cs` inventory as described below.
 
+Reviewed fixture files use pinned LF checkout attributes for reproducible test evidence. Real source capture preserves exact bytes: CRLF and LF produce distinct fingerprints and index pins, even if declaration lines match.
+
 The index records project/example, snapshot and inventory IDs, parser version, selected file IDs, corresponding resource IDs, language, byte counts and digests, index identity, and declarations. Supported declarations:
 - Named top-level functions, classes, interfaces, type aliases, enums and simple identifier variable declarations.
 - Named methods (including private identifier methods), constructors and getters/setters of named top-level classes.

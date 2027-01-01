@@ -45,6 +45,13 @@ test('actual C# parser on reviewed Unity-format sources gives exact v2 pins and 
   const i=join(f.dir,'inventory.json'),n=join(f.dir,'index.json');writeFileSync(i,json(inventory));writeFileSync(n,json(index));
   const run=spawnSync(process.execPath,[cli,'--search-source',f.manifest,i,n,'Movement.ReadWalkSpeed'],{cwd:f.dir,encoding:'utf8',timeout:15000});
   assert.equal(run.status,0,run.stderr);assert.deepEqual(JSON.parse(run.stdout),result);
+  // Deliberately different bytes must retain different pins, not normalize.
+  for(const file of unityFiles.files){const path=join(f.root,file.path);const text=readFileSync(path,'utf8');writeFileSync(path,text.replace(/\r?\n/g,'\r\n'));}
+  const crlf=await capture(f.root);
+  assert.equal(crlf.index.indexId,'sha256:2182fefd680138f4e4dab24d6e5ef0acfca12c2b2f39284553125ace088e8135');
+  assert.notEqual(crlf.inventory.inventoryId,inventory.inventoryId);
+  assert.deepEqual(searchSourceNavigation(unity,crlf.inventory,crlf.index,'Movement.ReadWalkSpeed').matches,result.matches);
+  await assert.rejects(captureSourceNavigation(unity,f.root,inventory));
 });
 test('C# declarations are syntax-only, reject unsupported/malformed or stale selections, and preserve v1 bytes',async t=>{
   const f=stage(t),path='Assets/Scripts/Advanced.cs',full=join(f.root,path);
@@ -84,6 +91,10 @@ test('C# declarations are syntax-only, reject unsupported/malformed or stale sel
   const tampered=structuredClone(v1.index);tampered.files[0].symbols[0].kind='property';
   const {indexId,...bodyWithoutId}=tampered;tampered.indexId='sha256:'+createHash('sha256').update(JSON.stringify(bodyWithoutId)).digest('hex');
   assert.throws(()=>searchSourceNavigation(harbor,v1.inventory,tampered,'anything'));
+  for(const file of tsFiles.files){const path=join(f.logic,file.path);writeFileSync(path,readFileSync(path,'utf8').replace(/\r?\n/g,'\r\n'));}
+  const v1Crlf=await capture(f.logic,tsFiles,harbor);
+  assert.equal(v1Crlf.index.indexId,'sha256:39cc6b6643c49625f608f0468ff497c1e26f16d8e7dfbe7448d1db4db87a4222');
+  assert.notEqual(v1Crlf.inventory.inventoryId,v1.inventory.inventoryId);
 });
 test('C# and TS modules federate through task scope and static official MCP after source paths disappear',{timeout:30000},async t=>{
   const f=stage(t),cs=await capture(f.root),ts=await capture(f.logic,tsFiles,harbor);
