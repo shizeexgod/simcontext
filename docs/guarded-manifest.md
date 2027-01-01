@@ -68,19 +68,17 @@ simcontext --guarded-manifest-host-config /canonical/godot/project /absolute/new
 ```
 
 The preparation captures exact selected resource bytes and the documented
-extra `project.godot` before and after the existing reviewed engine
+extra `project.godot` and any existing adjacent selected script `.uid` files before and after the existing reviewed engine
 enumeration, refuses observed drift, and writes four files in a new
 canonical output directory **outside** the project: manifest, explicit
 source-file selection, inventory and preparation report. No project scan,
 gameplay run or inferred script runtime dependency. The project
 configuration fingerprint is bound to one selected resource only as
 inventory bookkeeping; it does not assert a semantic edge or impact
-classification. Unselected resources, optional UID companions, scripts or
-runtime assets are not fingerprints unless explicitly added in a separately
-reviewed inventory. Review any such file before trusting the context.
+classification. Unselected resources, other companions and runtime assets are not fingerprints unless explicitly added in a separately reviewed inventory. Selected scripts without adjacent UID sidecars are listed; the guard does not watch for new sidecars or future changes outside the inventory. Review them before trusting the context.
 
 For selection v2, native engine external reference edges and explicitly
-owner-declared GDScript edges keep their distinct provenance. The guard
+owner-declared GDScript or C# edges keep their distinct provenance. The guard
 validates only the supplied reviewed bytes, not engine runtime behaviour or
 whole-project completeness. The native Godot test uses the bundled actual
 Arena export, verifies prepared context and guarded launch, changes one
@@ -88,3 +86,28 @@ reviewed resource byte and demonstrates unchanged native metadata with a
 refused stale launch; changing project.godot also invalidates the guard.
 No Unreal integration is implied; later engine adapters can reuse the
 same engine-neutral startup boundary.
+
+
+### Combine native Godot scene context with static C# navigation
+
+If selection v2 includes reviewed `.cs` files, opt into the pinned optional
+C# parser with `--index-csharp` (regular preparation has no parser requirement):
+
+```sh
+simcontext --doctor --require csharp
+simcontext --prepare-godot-context /canonical/godot/project reviewed-selection.json /absolute/new-context --index-csharp
+simcontext --guarded-manifest-host-config /canonical/godot/project /absolute/new-context/manifest.json /absolute/new-context/inventory.json --source-navigation /absolute/new-context/navigation-inventory.json /absolute/new-context/navigation-index.json
+```
+
+In addition to the four regular artifacts, this produces
+`navigation-source-files.json`, `navigation-inventory.json`, and
+`navigation-index.json`. Only explicitly selected C# files are indexed.
+Their bytes must agree with the full selected inventory; the full selection
+is rechecked after indexing. Missing parser, no selected C# file, stale
+bytes or invalid graph refuse before creating the output directory. The
+preparation report records the actual worker-reported Godot 4 version
+and counts of adjacent script UID sidecars covered or absent. Syntax
+navigation does not compile or understand semantic C# type references.
+A guard preview and actual later session recheck selected bytes but do not
+launch the engine. See the independently pinned
+[Pong Lobby slice](godot-pong-csharp-review.md#native-lobby-scene-and-c-syntax-in-one-step).

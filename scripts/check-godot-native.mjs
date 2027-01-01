@@ -12,7 +12,7 @@ const mode=process.argv[2];
 assert.ok(process.argv.length===3&&['--source','--package'].includes(mode),'Choose exactly --source or --package.');
 requireGodot(); // Refuse before native tests or packing/installing if the engine is absent or wrong.
 if(mode==='--source'){
-  runNativeTests(root,['tests/godot-native.test.mjs','tests/godot-reviewed-native.test.mjs'],4);
+  runNativeTests(root,['tests/godot-native.test.mjs','tests/godot-reviewed-native.test.mjs'],5);
 }else{
   const temp=mkdtempSync(join(tmpdir(),'simcontext-native-package-'));
   const npm=process.platform==='win32'?'npm.cmd':'npm';

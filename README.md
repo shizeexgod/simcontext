@@ -161,3 +161,5 @@ Optional [Editor-only C# bridge candidate](examples/unity-editor/README.md) prov
 [Guarded manifest startup and one-step native Godot preparation](docs/guarded-manifest.md) bind an explicitly reviewed dependency snapshot to selected local file fingerprints; stale bytes refuse a new session. An already running session remains static.
 
 [Offline Studio freshness inspector](docs/workspace-inspector.md#inspect-selected-file-freshness-before-handing-off-a-task) shows explicit byte-check coverage, blockers and the prior graph review queue without an MCP session.
+
+[Godot native C# context](docs/godot-pong-csharp-review.md#native-lobby-scene-and-c-syntax-in-one-step) combines selected scene metadata, script UID fingerprints and optional static declaration navigation; no Mono or gameplay run required.

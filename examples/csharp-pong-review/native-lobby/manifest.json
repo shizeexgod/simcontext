@@ -1,0 +1,47 @@
+{
+  "manifestVersion": 1,
+  "project": {
+    "id": "pong-lobby-native-review",
+    "name": "Pong Lobby native metadata slice",
+    "sdkVersion": "reviewed",
+    "example": true
+  },
+  "resources": [
+    {
+      "id": "lobby-code",
+      "kind": "shared",
+      "version": "1",
+      "dependencies": [],
+      "description": "Selected C# script, no other reviewed declared edges"
+    },
+    {
+      "id": "lobby-scene",
+      "kind": "asset",
+      "version": "1",
+      "dependencies": [
+        "lobby-code"
+      ],
+      "description": "Reviewed selected lobby scene"
+    }
+  ],
+  "documentation": [],
+  "config": {
+    "name": "reviewed-slice",
+    "tickRate": 20,
+    "maxPlayers": 4,
+    "resources": [
+      "lobby-scene",
+      "lobby-code"
+    ]
+  },
+  "policy": {
+    "tickRate": {
+      "min": 10,
+      "max": 60
+    },
+    "maxPlayers": {
+      "min": 1,
+      "max": 20
+    }
+  }
+}

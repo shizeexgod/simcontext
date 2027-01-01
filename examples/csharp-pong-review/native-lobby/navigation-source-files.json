@@ -1,0 +1,15 @@
+{
+  "sourceFilesVersion": 1,
+  "project": {
+    "id": "pong-lobby-native-review",
+    "example": true
+  },
+  "files": [
+    {
+      "id": "lobby-code",
+      "resourceId": "lobby-code",
+      "path": "logic/Lobby.cs"
+    }
+  ],
+  "snapshotId": "sha256:c711f77e11ba2cb3a9646bf5efe9e25ec24e36fa8be28f61fcc75d760dcad0f7"
+}

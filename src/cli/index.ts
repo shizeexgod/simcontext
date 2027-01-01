@@ -90,7 +90,7 @@ Portable workspaces
 
 Adapters and visualization
   --export-godot <canonical-project-root> <reviewed-selection.json> <new-context.json>
-  --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory>
+  --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory> [--index-csharp]
   --import-unity <reviewed-export.json>
   --check-unity-editor-capture <editor-capture.json>
   --extract-unity-editor-export <editor-capture.json>
@@ -200,8 +200,8 @@ try {
     const result=evaluateHostReceipts(parseContextEvaluationJson(await readExplicitJson(args[1])),
       JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readExplicitJson(args[2],MAX_WORKSPACE_BUNDLE_BYTES))));
     console.log(JSON.stringify(result,null,2));if(!result.qualityGatePassed)process.exitCode=2;
-  } else if(args[0]==='--prepare-godot-context'&&args[1]&&args[2]&&args[3]&&args.length===4){
-    const report=await prepareGodotContext(args[1],args[2],args[3]);console.log(JSON.stringify(report,null,2));
+  } else if(args[0]==='--prepare-godot-context'&&args[1]&&args[2]&&args[3]&&(args.length===4||args.length===5&&args[4]==='--index-csharp')){
+    const report=await prepareGodotContext(args[1],args[2],args[3],{indexCSharp:args[4]==='--index-csharp'});console.log(JSON.stringify(report,null,2));
   } else if(args[0]==='--export-godot'&&args[1]&&args[2]&&args[3]&&args.length===4){
     const exported=await exportReviewedGodot(args[1],args[2],args[3]);
     console.log(exported.report?JSON.stringify(exported.report,null,2):'Wrote reviewed Godot resource manifest.');

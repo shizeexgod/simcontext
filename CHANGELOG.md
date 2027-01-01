@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Native Godot v2 can review explicitly declared C# script references, record the worker-reported engine version, fingerprint existing selected script UID companions and optionally create a byte-matched C# declaration subset in one preparation. Actual pinned Pong Lobby scene and official MCP navigation verified, without Mono/game/model execution.
+
 - Added an offline workspace freshness inspector: explicit local preflight, per-module coverage and exact selected byte blockers, qualified downstream review queue and navigation into the original graph. A blocked report remains exportable for diagnosis; no ongoing source read, network, live engine or atomic state claim.
 
 ## 0.16.0-preview.6 — development candidate (not published to the npm registry)

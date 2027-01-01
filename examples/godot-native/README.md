@@ -31,11 +31,11 @@ Use your own installed Godot 4 command or set `GODOT_BIN` to the executable's pa
 
 ### Selection contract
 
-`selectionVersion:1`, project identity/name/version/example status, documentation, config and policy are explicitly supplied by the project owner. Each of 1–32 resources has a unique identifier, reviewed relative path, kind, version and description. The native worker enumerates direct external resource dependencies via `ResourceLoader.get_dependencies`; each dependency must map to another explicitly selected resource, maximum ten direct dependencies each. The CLI does not invent server settings, read resource bodies, search directories, collect unselected resources, start the game, or execute tool scripts. Selection version 1 supports **text .tscn and .tres only**. Version 2 also allows explicitly reviewed GDScript entries, described below. Texture, binary/imported and other unsupported external references are not silently omitted: a reference outside the selection refuses export. Use a reviewed manual manifest for unsupported assets for now.
+`selectionVersion:1`, project identity/name/version/example status, documentation, config and policy are explicitly supplied by the project owner. Each of 1–32 resources has a unique identifier, reviewed relative path, kind, version and description. The native worker enumerates direct external resource dependencies via `ResourceLoader.get_dependencies`; each dependency must map to another explicitly selected resource, maximum ten direct dependencies each. The CLI does not invent server settings, read resource bodies, search directories, collect unselected resources, start the game, or execute tool scripts. Selection version 1 supports **text .tscn and .tres only**. Version 2 also allows explicitly reviewed GDScript and C# entries, described below. Texture, binary/imported and other unsupported external references are not silently omitted: a reference outside the selection refuses export. Use a reviewed manual manifest for unsupported assets for now.
 
 ### Selection version 2: approved script references
 
-Use `"selectionVersion": 2` with the same top-level owner metadata. For every explicitly approved `.gd` entry provide an owner-reviewed `dependencies` array of distinct selected resource IDs (maximum ten), **including an explicit empty array** when no dependencies are declared. Text `.tscn/.tres` entries must not have this field. At least one text resource is required:
+Use `"selectionVersion": 2` with the same top-level owner metadata. For every explicitly approved `.gd` or `.cs` entry provide an owner-reviewed `dependencies` array of distinct selected resource IDs (maximum ten), **including an explicit empty array** when no dependencies are declared. Text `.tscn/.tres` entries must not have this field. At least one text resource is required:
 
 ```json
 [
@@ -77,3 +77,18 @@ See [guarded-manifest.md](../../docs/guarded-manifest.md). The selected
 resource bytes and project.godot are fingerprinted on both sides of
 native metadata enumeration; local byte drift refuses startup even if
 the declared dependency graph has not changed.
+
+
+## Native scene metadata plus optional C# syntax navigation
+
+Selection v2 can bind a selected scene's external C# script to its reviewed
+resource ID even with the non-Mono Godot 4.8 binary. Script-to-script
+dependencies remain owner-declared. No script load, .NET restore, build
+or game execution is required. Use the optional pinned C# syntax parser
+(see [source navigation](../../docs/source-navigation.md)) and add
+`--index-csharp` to [one-step preparation](../../docs/guarded-manifest.md#godot-one-step-preparation)
+to produce a source-only index bound to the full selected byte inventory.
+The preparation report records the engine version observed from the worker
+itself. Existing adjacent selected script `.uid` files are fingerprinted;
+absent sidecars are listed as absent at preparation, not promised absent
+in future. See the [independent Pong Lobby proof](../../docs/godot-pong-csharp-review.md#native-lobby-scene-and-c-syntax-in-one-step).

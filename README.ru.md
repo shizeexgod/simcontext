@@ -71,3 +71,5 @@ node dist/cli/index.js --host-config examples/harbor-project.json
 [Проверка актуальности перед передачей задачи](docs/workspace-bundle.md#require-current-selected-bytes-before-portable-handoff): добавьте `--guarded-modules` с локальными корнями и полными инвентарями каждого модуля. При изменении выбранных файлов экспорт не состоится; при успехе запись содержит идентификаторы проверенных инвентарей в пределах общего лимита. Это разовая проверка, не живая синхронизация.
 
 [Панель актуальности Studio](docs/workspace-inspector.md#inspect-selected-file-freshness-before-handing-off-a-task): создаёт новый локальный HTML с состоянием выбранных файлов, охватом модулей, причинами блокировки и связанными ресурсами. Не запускает MCP и не следит за файлами после экспорта.
+
+[Godot + C#](docs/godot-pong-csharp-review.md#native-lobby-scene-and-c-syntax-in-one-step): нативная связь сцены со скриптом, проверка UID и выбранных байтов, опциональный индекс C# одной командой. Игра и C#-код не запускаются.

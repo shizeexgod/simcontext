@@ -1,0 +1,51 @@
+{
+  "schema": "simcontext-godot-prepared-context/v1",
+  "evidence": "local-native-metadata-and-selected-byte-fingerprints",
+  "verifiedLive": false,
+  "snapshotId": "sha256:c711f77e11ba2cb3a9646bf5efe9e25ec24e36fa8be28f61fcc75d760dcad0f7",
+  "inventoryId": "sha256:9181e71c2587ff5de9faf14c40bcfaf6f758fa12ffd490af25f7e3c0ece4b9b8",
+  "selectedResources": 2,
+  "selectedFiles": 4,
+  "projectFileIncluded": true,
+  "engineVersion": {
+    "major": 4,
+    "minor": 8,
+    "patch": 0,
+    "status": "stable",
+    "build": "official",
+    "hash": "6b1d9928daae3867beddb1110a99468b4b09cf34"
+  },
+  "scriptUidSidecars": 1,
+  "scriptUidNotPresent": [],
+  "graphValid": true,
+  "nativeMetadata": {
+    "schema": "simcontext-godot-export-report/v1",
+    "selectionVersion": 2,
+    "snapshotId": "sha256:c711f77e11ba2cb3a9646bf5efe9e25ec24e36fa8be28f61fcc75d760dcad0f7",
+    "projectId": "pong-lobby-native-review",
+    "verifiedLive": false,
+    "engineEnumeratedResources": 1,
+    "ownerDeclaredScriptResources": 1,
+    "rows": [
+      {
+        "resourceId": "lobby-code",
+        "evidence": "owner-declared-script-dependencies",
+        "dependencies": []
+      },
+      {
+        "resourceId": "lobby-scene",
+        "evidence": "engine-external-dependency-metadata",
+        "dependencies": [
+          "lobby-code"
+        ]
+      }
+    ]
+  },
+  "sourceNavigation": {
+    "language": "csharp",
+    "inventoryId": "sha256:aad687c406e49ef7d4c164ab254ac01e4a9aa9f57b39fbf8815312de2fb78b2c",
+    "indexId": "sha256:8ac04558f19bfa72c268619007a9eddfb9e227e6dbb6b3fe2eb91e711a969560",
+    "indexedFiles": 1,
+    "indexedDeclarations": 19
+  }
+}

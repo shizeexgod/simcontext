@@ -9,7 +9,7 @@ import {parseManifest,readExplicitJson,MAX_MANIFEST_BYTES} from '../../project/m
 
 const Metadata={project:Manifest.shape.project,documentation:Manifest.shape.documentation,config:Manifest.shape.config,policy:Manifest.shape.policy};
 const TextResource=Resource.omit({dependencies:true}).extend({path:ReviewedRelativePath.refine(p=>/\.(?:tscn|tres)$/.test(p))});
-const ScriptResource=Resource.extend({path:ReviewedRelativePath.refine(p=>/\.gd$/.test(p))});
+const ScriptResource=Resource.extend({path:ReviewedRelativePath.refine(p=>/\.(?:gd|cs)$/.test(p))});
 const Selection=z.discriminatedUnion('selectionVersion',[
   z.strictObject({...Metadata,selectionVersion:z.literal(1),resources:z.array(TextResource).min(1).max(32)}),
   z.strictObject({...Metadata,selectionVersion:z.literal(2),resources:z.array(z.union([TextResource,ScriptResource])).min(1).max(32)}),
@@ -19,6 +19,13 @@ export function parseReviewedGodotSelection(bytes:Uint8Array){
   return Selection.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
 }
 const WorkerRows=z.array(z.strictObject({path:z.string().max(246),dependencies:z.array(z.string().max(246)).max(10)})).min(1).max(32);
+const EngineVersion=z.strictObject({
+  major:z.literal(4),minor:z.number().int().min(0).max(999),patch:z.number().int().min(0).max(999),
+  status:z.string().regex(/^[A-Za-z0-9._-]{1,32}$/),build:z.string().regex(/^[A-Za-z0-9._-]{1,32}$/),
+  hash:z.string().regex(/^[a-fA-F0-9]{0,64}$/)
+});
+export type GodotEngineVersion=z.output<typeof EngineVersion>;
+const WorkerReport=z.strictObject({engineVersion:EngineVersion,rows:WorkerRows});
 const worker=fileURLToPath(new URL('../../../examples/godot-native/export_reviewed_context.gd',import.meta.url));
 const RESULT='SIMCONTEXT_GODOT_RESULT:', FAILURE='SIMCONTEXT_GODOT_ERROR:';
 export class GodotExportError extends Error {}
@@ -58,7 +65,7 @@ function resultFromWorker(project:string,approved:string[],inspect:string[]){
     }
     const results=lines.filter(line=>line.startsWith(RESULT));
     if(results.length!==1)refuse('Godot did not return one reviewed dependency report.');
-    return WorkerRows.parse(JSON.parse(results[0]!.slice(RESULT.length)));
+    return WorkerReport.parse(JSON.parse(results[0]!.slice(RESULT.length)));
   }finally{rmSync(temp,{recursive:true,force:true});}
 }
 export interface GodotReviewedReport {
@@ -67,7 +74,7 @@ export interface GodotReviewedReport {
   rows:{resourceId:string;evidence:'owner-declared-script-dependencies'|'engine-external-dependency-metadata';dependencies:string[]}[];
 }
 /** Explicit native Godot metadata export. This launches a trusted local engine, never an MCP tool. */
-export async function exportReviewedGodot(projectPath:string,selectionFile:string,output:string):Promise<{manifest:ProjectManifest;report?:GodotReviewedReport}>{
+export async function exportReviewedGodot(projectPath:string,selectionFile:string,output:string):Promise<{manifest:ProjectManifest;report?:GodotReviewedReport;engineVersion:GodotEngineVersion}>{
   try{
     const project=canonicalRoot(projectPath);
     const chosen=parseReviewedGodotSelection(await readExplicitJson(selectionFile));
@@ -95,7 +102,7 @@ export async function exportReviewedGodot(projectPath:string,selectionFile:strin
     }
     const inspected=[...ids.keys()].filter(path=>!manual.has(ids.get(path)!)).sort();
     const inspectedSet=new Set(inspected);
-    const rows=resultFromWorker(project,[...ids.keys()].sort(),inspected);
+    const {rows,engineVersion}=resultFromWorker(project,[...ids.keys()].sort(),inspected);
     if(rows.length!==inspected.length||new Set(rows.map(r=>r.path)).size!==inspected.length||rows.some(r=>!inspectedSet.has(r.path)||r.dependencies.some(d=>!ids.has(d))))
       refuse('Godot returned a dependency report outside the reviewed selection.');
     // Validate again after dependency enumeration; no read of unreviewed source files.
@@ -113,7 +120,7 @@ export async function exportReviewedGodot(projectPath:string,selectionFile:strin
     }:undefined;
     if(report&&Buffer.byteLength(JSON.stringify(report,null,2),'utf8')>MAX_MANIFEST_BYTES)refuse('Reviewed export report exceeds its byte limit.');
     writeFileSync(target,json,{encoding:'utf8',flag:'wx'});
-    return {...(report?{report}:{}),manifest};
+    return {...(report?{report}:{}),manifest,engineVersion};
   }catch(error){
     if(error instanceof GodotExportError)throw error;
     throw new GodotExportError('Cannot export reviewed Godot metadata. Select a canonical trusted project, a valid bounded selection and a new writable JSON output.');
