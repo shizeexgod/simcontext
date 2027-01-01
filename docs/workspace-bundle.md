@@ -64,3 +64,28 @@ row projection, not host tokens. If any selected graph is invalid, the
 scope is null and the CLI exits 2; unknown or duplicate root IDs are
 refused. No paths, source bodies, arbitrary commands, or filesystem reads
 are exposed. The SDK method is `parseWorkspaceBundle(bytes).view.taskScope({rootIds,...budgets})`.
+
+
+### Find declarations inside that task scope
+
+When the same portable bundle contains reviewed declaration indexes,
+`--task-scope` also enables the read-only
+`search_workspace_task_declarations` MCP tool. It searches the **complete**
+graph-defined category, not just the sampled task-scope rows returned to
+the client. Use explicit qualified roots and a symbol query:
+
+```sh
+simcontext --workspace-task-declarations harbor.bundle.json all reserveItem core/events services/inventory
+simcontext --workspace-task-declarations harbor.bundle.json dependents reserveItem core/events services/inventory
+```
+
+Categories: `all` (roots plus related), `roots`, `prerequisites` (including
+overlap), `dependents` (including overlap), or `both`. The response reports
+exact scope, indexed and unindexed resource counts, index bindings, globally
+ranked matching declaration rows with their role, and independent whole-row
+projection limits. No matches in an unindexed scope do **not** prove there
+are no declarations. The optional tool is absent when no indexes were
+selected; invalid graph returns null search and CLI exit 2. Relative paths
+and line spans are already-reviewed static index metadata, never current
+file contents. The SDK method is
+`parseWorkspaceBundle(bytes).view.taskDeclarations({rootIds,category,query,...budgets})`.

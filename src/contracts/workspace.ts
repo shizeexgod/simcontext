@@ -4,7 +4,7 @@ import { ResourceId, Resource, SourceDeclarationQuery, ReviewedRelativePath, Sou
 /** Separate workspace session contract; never expands manifest v1 or the normal tool list. */
 export const WORKSPACE_CONTRACT_VERSION='1.0.0' as const;
 export const WORKSPACE_TOOL_NAMES=['get_workspace_summary','search_workspace_resources','analyze_workspace_impact'] as const;
-export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations','get_workspace_revision_brief','get_workspace_task_scope'] as const;
+export const OPTIONAL_WORKSPACE_TOOL_NAMES=['search_workspace_declarations','get_workspace_revision_brief','get_workspace_task_scope','search_workspace_task_declarations'] as const;
 export const ALL_WORKSPACE_TOOL_NAMES=[...WORKSPACE_TOOL_NAMES,...OPTIONAL_WORKSPACE_TOOL_NAMES] as const;
 export const QualifiedWorkspaceId=z.string().max(97).regex(/^[a-z0-9][a-z0-9_-]{0,47}\/[a-z0-9][a-z0-9_-]{0,47}$/);
 const hashId=z.string().regex(/^sha256:[a-f0-9]{64}$/);
@@ -15,6 +15,8 @@ const budgets={
   maxBytes:z.number().int().min(128).max(8192).default(4096),
   maxTokens:z.number().int().min(32).max(2048).default(700),
 };
+const TaskRoots=z.array(QualifiedWorkspaceId).min(1).max(8).refine(ids=>new Set(ids).size===ids.length,'Use distinct task roots.');
+const TaskCategory=z.enum(['all','roots','prerequisites','dependents','both']);
 export const WorkspaceInputs={
   get_workspace_summary:z.strictObject(budgets),
   search_workspace_resources:z.strictObject({
@@ -31,9 +33,10 @@ export const WorkspaceInputs={
   get_workspace_revision_brief:z.strictObject({category:z.enum(['all','roots','before-impact','after-impact','source']).default('all'),...budgets}),
   analyze_workspace_impact:z.strictObject({resourceId:QualifiedWorkspaceId,...budgets}),
   get_workspace_task_scope:z.strictObject({
-    rootIds:z.array(QualifiedWorkspaceId).min(1).max(8).refine(ids=>new Set(ids).size===ids.length,'Use distinct task roots.'),
+    rootIds:TaskRoots,
     ...budgets,
   }),
+  search_workspace_task_declarations:z.strictObject({rootIds:TaskRoots,category:TaskCategory.default('all'),query:SourceDeclarationQuery,...budgets}),
 } as const;
 const provenance={
   source:z.literal('reviewed-workspace'),contractVersion:z.literal(WORKSPACE_CONTRACT_VERSION),
@@ -60,8 +63,10 @@ const TaskScopeRow=z.strictObject({
 const IndexBinding=z.strictObject({moduleId:ResourceId,projectId:ResourceId,snapshotId:hashId,inventoryId:hashId,indexId:hashId,
   parserVersion:z.literal('5.9.3'),fileCount:z.number().int().min(1).max(64),resourceCount:z.number().int().min(1).max(32),
   declarationCount:z.number().int().min(0).max(256)});
-const DeclarationRow=z.strictObject({moduleId:ResourceId,qualifiedResourceId:QualifiedWorkspaceId,fileId:ResourceId,resourceId:ResourceId,
-  path:ReviewedRelativePath,language:z.enum(['typescript','javascript']),...SourceDeclarationSymbol.shape})
+const declarationFields={moduleId:ResourceId,qualifiedResourceId:QualifiedWorkspaceId,fileId:ResourceId,resourceId:ResourceId,
+  path:ReviewedRelativePath,language:z.enum(['typescript','javascript']),...SourceDeclarationSymbol.shape};
+const DeclarationRow=z.strictObject(declarationFields).refine(s=>s.endLine>=s.startLine,'Invalid declaration span.');
+const TaskDeclarationRow=z.strictObject({...declarationFields,relation:z.enum(['root','prerequisite','dependent','both'])})
   .refine(s=>s.endLine>=s.startLine,'Invalid declaration span.');
 const SourceRevisionStatus=z.enum(['changed','coverage-changed','matching-selected','uncovered-before','uncovered-after','uncovered-both']);
 const fileCount=z.number().int().min(0).max(64);
@@ -97,6 +102,11 @@ export const WorkspaceOutputs={
     comparisonSampleLimit:z.literal(24),availableSampleRows:z.number().int().min(0).max(640),
     comparisonTruncated:z.boolean(),budgetTruncated:z.boolean(),
     ...projection,matchedRows:z.number().int().min(0).max(640),rows:z.array(RevisionRow).max(32),
+  }),
+  search_workspace_task_declarations:z.strictObject({...provenance,evidence:z.literal('reviewed-task-scoped-static-syntax-indexes'),
+    rootIds:TaskRoots,category:TaskCategory,indexBindings:z.array(IndexBinding).min(1).max(8),health:GraphHealth,
+    search:z.strictObject({scopeResources:count,indexedScopeResources:count,unindexedScopeResources:count,
+      ...projection,matchedRows:z.number().int().min(0).max(2048),rows:z.array(TaskDeclarationRow).max(32)}).nullable(),
   }),
   get_workspace_task_scope:z.strictObject({...provenance,evidence:z.literal('reviewed-workspace-multi-root-scope'),
     roots:z.array(z.strictObject({qualifiedId:QualifiedWorkspaceId,kind:Resource.shape.kind,indexed:z.boolean()})).min(1).max(8),

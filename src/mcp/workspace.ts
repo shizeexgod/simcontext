@@ -44,5 +44,9 @@ export function createWorkspaceServer(view:ReturnType<typeof createWorkspaceView
     description:'Plan a change across one to eight explicit qualified resource roots. Exact deduplicated prerequisite/dependent sets, overlaps and index coverage, bounded rows. Null scope for invalid graphs. No live data, source bodies or file access.',
     inputSchema:WorkspaceInputs.get_workspace_task_scope,outputSchema:WorkspaceOutputs.get_workspace_task_scope,annotations,
   },args=>response('get_workspace_task_scope',()=>view.taskScope(args)));
+  if(enableTaskScope&&view.capabilities.includes('search_workspace_declarations'))server.registerTool('search_workspace_task_declarations',{
+    description:'Search reviewed static declarations only inside the complete graph-defined scope for explicit qualified task roots. Select all, roots, prerequisites, dependents or overlap. Exact coverage and globally ranked bounded rows, null for invalid graph. No code bodies or live filesystem.',
+    inputSchema:WorkspaceInputs.search_workspace_task_declarations,outputSchema:WorkspaceOutputs.search_workspace_task_declarations,annotations,
+  },args=>response('search_workspace_task_declarations',()=>view.taskDeclarations(args)));
   return server;
 }
