@@ -1,0 +1,91 @@
+{
+  "unityAssetRevisionVersion": 1,
+  "reviewedExport": {
+    "unityExportVersion": 1,
+    "project": {
+      "id": "mirror-basic-selected",
+      "name": "Mirror Basic reviewed prefab slice",
+      "sdkVersion": "static-text-example",
+      "example": true
+    },
+    "assets": [
+      {
+        "guid": "a472ac3ae1701d149861871cf416a46d",
+        "path": "Assets/Mirror/Examples/Basic/Scripts/Player.cs",
+        "type": "script",
+        "directDependencies": []
+      },
+      {
+        "guid": "dc2c4328591bef748abb8df795c17202",
+        "path": "Assets/Mirror/Examples/Basic/Prefabs/Player.prefab",
+        "type": "prefab",
+        "directDependencies": [
+          "22f1fa3a0aff72b46a371f667bb4fb30",
+          "9b91ecbcc199f4492b9a91e820070131",
+          "a472ac3ae1701d149861871cf416a46d"
+        ]
+      }
+    ],
+    "documentation": [],
+    "config": {
+      "name": "illustrative-only",
+      "tickRate": 20,
+      "maxPlayers": 2
+    },
+    "policy": {
+      "tickRate": {
+        "min": 10,
+        "max": 60
+      },
+      "maxPlayers": {
+        "min": 1,
+        "max": 32
+      }
+    }
+  },
+  "inventory": {
+    "inventoryVersion": 1,
+    "project": {
+      "id": "mirror-basic-selected",
+      "example": true
+    },
+    "snapshotId": "sha256:d11d88be0f60dd22d29e09f6c671757f8d1d3193a74c4bafb106bcd698cd6f29",
+    "complete": true,
+    "files": [
+      {
+        "id": "unity-a472ac3ae1701d149861871cf416a46d-body",
+        "resourceId": "unity-a472ac3ae1701d149861871cf416a46d",
+        "path": "Assets/Mirror/Examples/Basic/Scripts/Player.cs",
+        "state": "present",
+        "bytes": 6972,
+        "digest": "sha256:cc0fb208625268a146c79bfcde3eaf881f7a941f645ebbbbef6d61a0387caf2b"
+      },
+      {
+        "id": "unity-a472ac3ae1701d149861871cf416a46d-meta",
+        "resourceId": "unity-a472ac3ae1701d149861871cf416a46d",
+        "path": "Assets/Mirror/Examples/Basic/Scripts/Player.cs.meta",
+        "state": "present",
+        "bytes": 243,
+        "digest": "sha256:b87dd23d82e3ebf31d29efab43d6d4aa3f01add31d7fe4b79ec6ebfab92945d3"
+      },
+      {
+        "id": "unity-dc2c4328591bef748abb8df795c17202-body",
+        "resourceId": "unity-dc2c4328591bef748abb8df795c17202",
+        "path": "Assets/Mirror/Examples/Basic/Prefabs/Player.prefab",
+        "state": "present",
+        "bytes": 2032,
+        "digest": "sha256:4b9502b719de89034aee4b341c7f25424684a985cd89d936a14610844a27e509"
+      },
+      {
+        "id": "unity-dc2c4328591bef748abb8df795c17202-meta",
+        "resourceId": "unity-dc2c4328591bef748abb8df795c17202",
+        "path": "Assets/Mirror/Examples/Basic/Prefabs/Player.prefab.meta",
+        "state": "present",
+        "bytes": 154,
+        "digest": "sha256:cfd144e6fae513a3f8c0ffbd0a45be9e7d1763d386ff3c4c0a29d110f2bd7c89"
+      }
+    ],
+    "inventoryId": "sha256:556ab4e77f0cbc9d4cda10758d1c94be563d214e9a91e3fca79d6c9961aa377a"
+  },
+  "revisionId": "sha256:55b40a557a4b29aed4d8ae9a236590365f67d80cbe1e5fbf55cd867be763f861"
+}

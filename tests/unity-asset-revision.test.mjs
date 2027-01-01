@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync,cpSync,realpathSync,renameSync,appendFileSync,mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {spawnSync} from 'node:child_process';
+import {captureUnityAssetRevision,checkUnityAssetRevision,parseUnityAssetRevisionJson} from '../dist/index.js';
+const example=new URL('../examples/unity-reviewed/',import.meta.url);
+const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
+const reviewed=readFileSync(new URL('reviewed-export.json',example));
+const metadata=()=>JSON.parse(reviewed);
+const bytes=v=>Buffer.from(JSON.stringify(v));
+const rid=n=>'unity-'+metadata().assets[n].guid;
+const exec=args=>spawnSync(process.execPath,[cli,...args],{encoding:'utf8',timeout:15000});
+const withProject=fn=>async()=>{const temp=mkdtempSync(join(tmpdir(),'simcontext-unity-revision-')),root=realpathSync.native(temp);
+  try{cpSync(fileURLToPath(new URL('Assets/',example)),join(root,'Assets'),{recursive:true});return await fn(root);}
+  finally{rmSync(temp,{recursive:true,force:true});}};
+test('capture all ten reviewed asset/meta bytes; byte-only prefab drift reaches both scenes but not scripts',withProject(async root=>{
+  const baseline=await captureUnityAssetRevision(root,reviewed);
+  assert.equal(baseline.inventory.complete,true);assert.equal(baseline.inventory.files.length,10);
+  const stable=await checkUnityAssetRevision(root,reviewed,baseline);
+  assert.equal(stable.allFresh,true);assert.equal(stable.verifiedEditor,false);assert.equal(stable.verifiedLive,false);
+  assert.deepEqual(stable.impact.roots,[]);assert.equal(stable.graph.afterValid,true);
+  const path=metadata().assets[1].path;
+  appendFileSync(join(root,path),'\n# a harmless byte-only fixture change\n');
+  const report=await checkUnityAssetRevision(root,reviewed,baseline);
+  assert.equal(report.metadataSnapshotChanged,false);assert.equal(report.allFresh,false);
+  assert.equal(report.currentComplete,true);assert.deepEqual(report.impact.roots,[rid(1)]);
+  assert.deepEqual(report.impact.affected,[rid(0),rid(4)]);
+  assert.deepEqual(report.rows.find(r=>r.resourceId===rid(1)).changedFields,['asset-bytes']);
+  assert.ok(!JSON.stringify(report).includes('a harmless byte-only fixture change'));
+  const recaptured=await captureUnityAssetRevision(root,reviewed);
+  assert.notEqual(recaptured.revisionId,baseline.revisionId);
+  assert.equal((await checkUnityAssetRevision(root,reviewed,recaptured)).allFresh,true);
+}));
+test('meta remains bound to GUID through rename; meta byte drift and invalid identity are distinct',withProject(async root=>{
+  const old=await captureUnityAssetRevision(root,reviewed),selected=metadata(),a=selected.assets[1];
+  const oldPath=a.path,renamed='Assets/Prefabs/MovedPlayer.prefab';
+  renameSync(join(root,oldPath),join(root,renamed));renameSync(join(root,oldPath+'.meta'),join(root,renamed+'.meta'));a.path=renamed;
+  const moved=await checkUnityAssetRevision(root,bytes(selected),old);
+  assert.equal(moved.metadataSnapshotChanged,true);assert.equal(moved.currentComplete,true);
+  assert.equal(moved.rows.find(r=>r.resourceId===rid(1)).status,'moved');
+  appendFileSync(join(root,renamed+'.meta'),'\n# harmless importer meta edit\n');
+  const changed=await checkUnityAssetRevision(root,bytes(selected),old);
+  assert.deepEqual(changed.rows.find(r=>r.resourceId===rid(1)).changedFields,['path','meta-bytes']);
+  assert.equal(changed.rows.find(r=>r.resourceId===rid(1)).status,'moved-and-changed');
+  const replaced='f0000000000000000000000000000001';
+  writeFileSync(join(root,renamed+'.meta'),'fileFormatVersion: 2\nguid: '+replaced+'\n');
+  const wrong=await checkUnityAssetRevision(root,bytes(selected),old);
+  assert.equal(wrong.currentComplete,false);
+  const row=wrong.rows.find(r=>r.resourceId===rid(1));
+  assert.equal(row.status,'meta-identity-invalid');assert.equal(row.metaGuid.state,'guid-mismatch');assert.equal(row.metaGuid.observedGuid,replaced);
+  await assert.rejects(()=>captureUnityAssetRevision(root,bytes(selected)),/missing or meta GUID invalid/);
+  appendFileSync(join(root,renamed+'.meta'),'guid: '+a.guid+'\n');
+  const malformed=await checkUnityAssetRevision(root,bytes(selected),old);
+  assert.equal(malformed.rows.find(r=>r.resourceId===rid(1)).metaGuid.state,'invalid-meta');
+}));
+test('missing file and removed-from-selection are not confused; incomplete declared graph stays explicit',withProject(async root=>{
+  const old=await captureUnityAssetRevision(root,reviewed),selected=metadata(),a=selected.assets[1];
+  rmSync(join(root,a.path));
+  const missing=await checkUnityAssetRevision(root,reviewed,old);
+  assert.equal(missing.currentComplete,false);assert.equal(missing.allFresh,false);
+  assert.equal(missing.rows.find(r=>r.resourceId===rid(1)).status,'missing-file');
+  assert.equal(missing.rows.find(r=>r.resourceId===rid(1)).metaGuid.state,'match');
+  selected.assets.splice(1,1);
+  const removed=await checkUnityAssetRevision(root,bytes(selected),old);
+  assert.equal(removed.currentComplete,true);assert.equal(removed.graph.afterValid,false);
+  assert.equal(removed.impact.graphComplete,false);assert.equal(removed.rows.find(r=>r.resourceId===rid(1)).status,'removed-from-selection');
+  assert.equal(removed.graph.missingAfter.length,2);
+  const partial=await captureUnityAssetRevision(root,bytes(selected));
+  const stable=await checkUnityAssetRevision(root,bytes(selected),partial);
+  assert.equal(stable.allFresh,true);assert.equal(stable.graph.afterValid,false);
+}));
+test('bounded binary assets are hashed without interpreting content; revision refuses mutated baseline, unsafe paths and oversized files',withProject(async root=>{
+  const selected=metadata(),guid='a0000000000000000000000000000001';
+  mkdirSync(join(root,'Assets','Data'));writeFileSync(join(root,'Assets','Data','mesh.bin'),Buffer.from([0,1,255,0]));
+  writeFileSync(join(root,'Assets','Data','mesh.bin.meta'),'fileFormatVersion: 2\nguid: '+guid+'\n');
+  selected.assets.push({guid,path:'Assets/Data/mesh.bin',type:'asset',directDependencies:[]});
+  const old=await captureUnityAssetRevision(root,bytes(selected));
+  const stable=await checkUnityAssetRevision(root,bytes(selected),old);
+  assert.equal(stable.allFresh,true);assert.equal(old.inventory.files.find(f=>f.id==='unity-'+guid+'-body').bytes,4);
+  const altered=structuredClone(old);altered.inventory.files[0].digest='sha256:'+'0'.repeat(64);
+  await assert.rejects(()=>checkUnityAssetRevision(root,bytes(selected),altered),/baseline|inventory/i);
+  const shape=structuredClone(old);shape.reviewedExport.assets[0].path='Packages/unreviewed';
+  await assert.rejects(()=>checkUnityAssetRevision(root,bytes(selected),shape),/Assets/);
+  writeFileSync(join(root,'Assets','Data','mesh.bin'),Buffer.alloc(1024*1024+1));
+  await assert.rejects(()=>captureUnityAssetRevision(root,bytes(selected)),/file-byte-limit/);
+}));
+test('CLI captures and checks selected files, refuses output on invalid baseline and reports byte drift',withProject(async root=>{
+  const exportPath=join(root,'reviewed.json'),baselinePath=join(root,'revision.json');
+  writeFileSync(exportPath,reviewed);
+  const created=exec(['--capture-unity-asset-revision',root,exportPath]);assert.equal(created.status,0,created.stderr);
+  writeFileSync(baselinePath,created.stdout);
+  const checked=exec(['--check-unity-asset-revision',root,exportPath,baselinePath]);assert.equal(checked.status,0,checked.stderr);
+  assert.equal(JSON.parse(checked.stdout).allFresh,true);
+  appendFileSync(join(root,metadata().assets[3].path),'\n');
+  const drift=exec(['--check-unity-asset-revision',root,exportPath,baselinePath]);assert.equal(drift.status,2,drift.stderr);
+  assert.equal(JSON.parse(drift.stdout).metadataSnapshotChanged,false);assert.ok(JSON.parse(drift.stdout).impact.affected.includes(rid(4)));
+  const corrupt=parseUnityAssetRevisionJson(readFileSync(baselinePath));corrupt.revisionId='sha256:'+'0'.repeat(64);
+  writeFileSync(baselinePath,bytes(corrupt));
+  const invalid=exec(['--check-unity-asset-revision',root,exportPath,baselinePath]);assert.equal(invalid.status,1);assert.equal(invalid.stdout,'');
+}));
+
+test('real Mirror portable revision is validated but absent upstream files remain missing',async()=>{
+  const root=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-mirror-absent-')));
+  try{
+    const pinned=readFileSync(new URL('mirror-basic-candidate.json',example));
+    const artifact=parseUnityAssetRevisionJson(readFileSync(new URL('mirror-basic-asset-revision.json',example)));
+    const checked=await checkUnityAssetRevision(root,pinned,artifact);
+    assert.equal(checked.baselineRevisionId,'sha256:55b40a557a4b29aed4d8ae9a236590365f67d80cbe1e5fbf55cd867be763f861');
+    assert.equal(checked.currentComplete,false);assert.equal(checked.allFresh,false);
+    assert.equal(checked.graph.missingAfter.length,2);assert.equal(checked.impact.graphComplete,false);
+    assert.ok(checked.rows.every(r=>r.status==='missing-file'));
+  }finally{rmSync(root,{recursive:true,force:true});}
+});

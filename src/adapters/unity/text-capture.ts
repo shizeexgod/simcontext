@@ -45,7 +45,8 @@ function walk(parser:Parser,roots:readonly unknown[],visit:(map:Map<string,unkno
     else if(!parser.isScalar(raw))throw new Error('Unsupported Unity YAML structure.');
   }
 }
-function metaGuid(parser:Parser,text:string){
+export function parseUnityMetaGuid(parser:Parser,content:Buffer){
+  const text=decode(content);
   const doc=parser.parseDocument(text,opts);
   if(doc.errors.length||doc.warnings.length||!parser.isMap(doc.contents))throw new Error('Invalid Unity meta file.');
   walk(parser,[doc.contents],()=>{});
@@ -85,11 +86,15 @@ function sceneReferences(parser:Parser,text:string){
 }
 /** Capture a review candidate using only explicit selected text assets and
  * their adjacent metas. No Editor, import, script execution, scan, or source-body output. */
-export async function captureUnityTextExport(root:string,input:unknown){
+export async function loadUnityYamlParser():Promise<Parser>{
   let parser:Parser;
   try{const metadata=createRequire(import.meta.url)('yaml/package.json') as {version?:unknown};
     if(metadata.version!=='2.8.3')throw new Error('Unsupported parser version.');
     parser=await import('yaml');}catch{throw new UnityTextParserUnavailableError();}
+  return parser;
+}
+export async function captureUnityTextExport(root:string,input:unknown){
+  const parser=await loadUnityYamlParser();
   const selection=Selection.parse(input);
   const paths=[...selection.assets].sort();
   if(new Set(paths.map(p=>p.normalize('NFC').toLowerCase())).size!==paths.length)throw new Error('Duplicate selected asset path.');
@@ -105,7 +110,7 @@ export async function captureUnityTextExport(root:string,input:unknown){
   const guids=new Map<string,string>(),refs=new Map<string,string[]>();
   await inspectReviewedInventory(snapshot,root,inventory,(choice,content)=>{
     const asset=selected.find(a=>a.id===choice.resourceId)!;
-    if(choice.id.endsWith('-meta'))guids.set(asset.id,metaGuid(parser,decode(content)));
+    if(choice.id.endsWith('-meta'))guids.set(asset.id,parseUnityMetaGuid(parser,content));
     else if(asset.type==='script')refs.set(asset.id,[]); // Not C# semantic dependency analysis.
     else refs.set(asset.id,sceneReferences(parser,decode(content)));
   });
