@@ -130,3 +130,39 @@ startup check. Calls perform no new reads, writes, engine launch, network
 calls or model invocation. After source edits, restart using explicitly
 reviewed fresh artifacts. A running session intentionally represents its
 selected startup evidence, **not** current source or runtime truth.
+
+## Known-answer memory regression gate
+
+Use a reviewed local case suite to test whether task memory returns the exact
+expected note IDs, in expected order, with correct fresh/relevant counts and
+row budgets. Pin the current bundle, captured handoff and every selected
+inventory ID (from complete workspace preflight). These are distinct pins:
+the bundle can remain unchanged while selected bytes change. Example case
+(the exact SHA-256 pins must come from your reviewed artifacts):
+
+```json
+{
+  "id": "view-task",
+  "query": {"rootIds": ["world/view"], "maxRows": 2, "maxBytes": 4096, "maxTokens": 700},
+  "expected": {"relevant": 2, "fresh": 2, "returnedIds": ["scene-context", "shared-rule"]}
+}
+```
+
+Wrap one to sixteen cases in an object with `evaluationVersion: 1`,
+`suiteId`, `bundleId`, `handoffId`, `inventories` (an array of
+`{moduleId, inventoryId}` pairs), and `cases`. Empty expected ID arrays
+allow explicit negative/no-memory cases. Run after choosing current
+inventories:
+
+```sh
+simcontext --evaluate-workspace-task-memory workspace.bundle.json memory.json cases.json logic /canonical/logic logic.inventory.json world /canonical/world world.inventory.json
+```
+
+The report measures all fresh note rows serialized as a JSON array versus
+the actual task projection using the same row selection and budgets as MCP.
+It does not emit note prose, local paths, or baseline text. Status 0 means
+all known answers match; status 2 means a regression; an invalid pin or stale
+selected-file guard exits 1 without a report. Review updated case expectations
+and inventory pins after intentional edits; don't silently recapture stale
+notes. This is local metadata recall and serialization evidence, not measured
+host token savings, inference quality, or a live/atomic check.

@@ -71,3 +71,5 @@ export { captureWorkspaceHandoff, checkWorkspaceHandoff, createGuardedWorkspaceM
 export type { ReviewedWorkspaceHandoff } from './project/workspace-handoff.js';
 
 export { parseUnrealExport, loadUnrealExport, unrealPackageResourceId } from './adapters/unreal/reviewed-export.js';
+
+export { evaluateWorkspaceTaskMemory } from './project/memory-evaluation.js';

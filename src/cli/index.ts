@@ -25,6 +25,7 @@ import { createGuardedUnityContext, UnityGuardError } from '../adapters/unity/gu
 import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView, type WorkspaceSelection, type ReviewedWorkspacePlan, type WorkspaceNavigationSelection } from '../project/workspace.js';
 import { compareWorkspaceBundles } from '../project/workspace-diff.js';
 import { checkWorkspaceFreshness, createGuardedWorkspaceContext, WorkspaceFreshnessError, type WorkspaceFreshnessSelection } from '../project/workspace-freshness.js';
+import { evaluateWorkspaceTaskMemory } from '../project/memory-evaluation.js';
 import { evaluateWorkspaceTaskBrief } from '../project/task-evaluation.js';
 import { createWorkspaceTaskBrief, createGuardedWorkspaceTaskBrief, createGuardedWorkspaceMemoryTaskBrief } from '../project/task-brief.js';
 import {captureWorkspaceHandoff,checkWorkspaceHandoff,createGuardedWorkspaceMemoryContext} from '../project/workspace-handoff.js';
@@ -79,6 +80,7 @@ Portable workspaces
   --guarded-workspace-bundle <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--task-scope] [--memory <handoff.json>] <module> <root> <inventory.json> ...
   --capture-workspace-handoff <bundle.json> <reviewed-notes.json> <new-handoff.json> <module> <root> <inventory> ...
   --check-workspace-handoff <bundle.json> <handoff.json> <module> <root> <inventory> ...
+  --evaluate-workspace-task-memory <bundle.json> <handoff.json> <cases.json> <module> <root> <inventory> ...
   --check-workspace-freshness <bundle.json> [--allow-partial-coverage] <module> <root> <inventory.json> ...
   --check-workspace-bundle <bundle.json>
   --workspace-bundle-host-config <bundle.json> [--baseline <before.json>] [--task-scope]
@@ -341,6 +343,11 @@ try {
     const result=await captureWorkspaceHandoff(bytes,selections,reviewed);
     writeFileSync(args[3],JSON.stringify(result,null,2)+'\n',{encoding:'utf8',flag:'wx'});
     console.log(JSON.stringify({handoffId:result.handoffId,basedOn:result.basedOn,notes:result.notes.length,verifiedLive:false}));
+  } else if(args[0]==='--evaluate-workspace-task-memory'&&args[1]&&args[2]&&args[3]){
+    const {selections}=await workspaceByteSelections(args.slice(4));
+    const result=await evaluateWorkspaceTaskMemory(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,
+      parseHandoffJson(await readExplicitJson(args[2])),parseContextEvaluationJson(await readExplicitJson(args[3])));
+    console.log(JSON.stringify(result,null,2));if(!result.allPassed)process.exitCode=2;
   } else if(args[0]==='--check-workspace-handoff'&&args[1]&&args[2]){
     const {selections}=await workspaceByteSelections(args.slice(3));
     const result=await checkWorkspaceHandoff(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,parseHandoffJson(await readExplicitJson(args[2])));
