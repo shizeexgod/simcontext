@@ -97,7 +97,7 @@ Maps ScriptableObjects and prefabs. Does not open the Unity Editor or scan Asset
 
 ## Unity reviewed export ingestion
 
-The [Unity reviewed metadata contract](../examples/unity-reviewed/README.md) maps asset GUIDs, project-relative navigation paths and direct references into a static manifest. A hand-authored Unity-format fixture tests the known reference graph and the CLI/MCP path, not engine import. No Unity Editor collector has been verified.
+The [Unity reviewed metadata contract](../examples/unity-reviewed/README.md) maps asset GUIDs, project-relative navigation paths and direct references into a static manifest. A hand-authored Unity-format fixture tests the known reference graph and the CLI/MCP path, not engine import. An optional [Unity 6 Editor bridge candidate](../examples/unity-editor/README.md) provides reviewed direct imported dependency metadata and a separate comparison with the text capture. The C# source and portable contract are present, but no actual Unity Editor compilation or native run has been verified.
 
 ## Native Godot 4 example
 

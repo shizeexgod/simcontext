@@ -55,3 +55,7 @@ node dist/cli/index.js --host-config examples/harbor-project.json
 [Подготовка статического контекста Unity и C#](examples/unity-reviewed/README.md#prepare-c-navigation-in-one-step) одной командой из проверенного списка ресурсов. Нативный Unity Editor ещё не проверен.
 
 `simcontext --doctor` проверяет локальную готовность парсеров без чтения проекта, подключения к сети или изменения настроек ИИ. [Подробности](docs/host-setup.md#check-local-installation-readiness-first).
+
+### Кандидат интеграции Unity Editor
+
+[Исходник Editor-расширения и инструкция](examples/unity-editor/README.md): явный выбор ресурсов, предпросмотр прямых зависимостей, проверка и экспорт локальных метаданных. CLI сравнивает данные AssetDatabase и сырого текстового формата без подмены понятий. Контракт и синтаксис C# проверяются; компиляция и запуск в реальном Unity пока не подтверждены.

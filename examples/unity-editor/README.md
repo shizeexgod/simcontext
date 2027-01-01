@@ -1,0 +1,92 @@
+# Unity 6 Editor bridge candidate (not yet Editor-compiled)
+
+This optional, original editor-only C# bridge is a **candidate** for direct
+imported asset metadata, not a native integration proven in Unity yet. The
+portable envelope, comparison, and official MCP protocol are separately tested
+in Node. The checked-in synthetic JSON was authored by hand; it is not an
+actual Unity capture.
+
+## Install and use on an authorized Unity 6 installation
+
+1. In a disposable copy or otherwise reviewed Unity project, copy
+   `Editor/SimContextCaptureWindow.cs` into a new folder such as
+   `Assets/SimContext/Editor/`. Do not overwrite project scripts. Let the
+   Editor compile it; resolve any compilation issues before proceeding.
+2. In the Project window select 1–32 assets (not folders or scene objects).
+   Choose **Tools → SimContext → Review selected assets**. Enter a stable
+   project ID and safe display label; leave Public example off unless this is
+   an actual public example.
+3. Click Preview. Inspect the exact JSON and partial-selection warning.
+   Dependencies outside the explicit selection remain GUIDs, never silently
+   dropped. Unresolved built-in/package paths and more than ten distinct direct
+   dependencies block export; reduce the selected scope or resolve the
+   unsupported case explicitly.
+4. Save to a **new JSON file** outside the project. The bridge re-captures the
+   exact original selection and current project fields before writing and
+   refuses changed previews or existing destinations. It does not modify the
+   selected assets, start a server, execute scripts, or send network requests.
+5. With the local SimContext CLI:
+
+```sh
+simcontext --check-unity-editor-capture unity-editor-capture.json
+simcontext --extract-unity-editor-export unity-editor-capture.json > reviewed-export.json
+simcontext --import-unity reviewed-export.json > manifest.json
+simcontext --check-manifest manifest.json
+simcontext --host-config manifest.json
+```
+
+Use new output filenames and UTF-8 shell output. Exit 2 emits valid partial
+metadata if GUIDs are missing or the declared graph contains cycles; it is not
+a complete capture. Exit 1 refuses malformed input. To prepare a C# static
+index as well, select scripts and use the existing `--prepare-unity-context`
+with the extracted reviewed export and optional parser. The MCP runtime reads
+only the portable files, not Unity. Engine version is reported by the envelope;
+the CLI validates structure, not the truth or freshness of that claim.
+
+The capture uses
+[AssetDatabase.GetDependencies(path, false)](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/AssetDatabase.GetDependencies.html)
+and [AssetPathToGUID(...OnlyExistingAssets)](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/AssetDatabase.AssetPathToGUID.html).
+It exposes direct imported dependencies, not file-level serialized refs,
+C# calls, runtime-loaded assets, subobjects, build inclusion, or every asset in a
+project. The config/policy values exist solely for Manifest v1 compatibility.
+They are not Unity settings.
+
+## Compare direct imported and raw serialized evidence
+
+Use the existing text collector with precisely the same project ID and
+selected GUIDs where their asset formats are supported; the CLI compares the
+two evidence domains without treating differences as errors:
+
+```sh
+simcontext --compare-unity-evidence unity-editor-capture.json reviewed-text.json
+```
+
+Report: shared, Editor-only and text-only direct references for each common
+asset; selected GUID differences, path/type mismatch and graph validity.
+Exit 2 means selections differ or a declared graph is invalid; distinct
+reference sets alone are not a failure. No source bodies are opened.
+
+## Native acceptance checklist (pending)
+
+On an already available licensed Unity 6 Editor, use an authored disposable
+project, with independent expected edges scene → prefab → material and an
+unrelated decoy. If the material needs a shader or built-in resources, include
+or explicitly classify them; do not force equality with raw YAML. Record exact
+Editor version, fixture revision and selected GUIDs, then check:
+
+- Scene's direct edges include prefab, not its transitive material as a
+  manufactured direct edge. Prefab references material. No fabricated decoy
+  edge. If the Editor actually reports extra direct edges, record and review.
+- Omit the material from selection and confirm exit 2/missing GUID (or an
+  explicit refusal for an unresolved dependency), not a complete graph.
+- Rename a selected asset and confirm stable existing GUID and changed path;
+  delete an asset and ensure deleted-cache GUIDs cannot stand in for existence.
+- Change selected asset dependencies after preview and verify Save refuses a
+  stale preview; existing files must not be overwritten.
+- Round-trip the complete or partial capture through the installed CLI, official
+  MCP client, and inspect the graph. Keep compilation/UI/import logs separate
+  from the Node contract tests; no successful Editor run is claimed here.
+
+Native API behavior, package/built-in references, compile compatibility and UI
+are unverified until these checks run. No Unity installation or license is
+provided by this repository.

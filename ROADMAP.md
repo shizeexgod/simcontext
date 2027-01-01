@@ -20,7 +20,7 @@
 
 - Evaluate practical source navigation with real tasks; explore semantic navigation and evaluate optional static MCP search against representative developer tasks
 - Verify the installed local launch in entitled interactive MCP hosts
-- Compile and test a selected-asset Unity Editor collector on an authorized Unity installation; extend C# syntax navigation with validated real developer tasks
+- Compile and test the shipped selected-asset Unity Editor bridge candidate on an authorized Unity installation; extend C# syntax navigation with validated real developer tasks
 - Pilot reviewed exports on small, independent developer-owned projects
 - Extend reviewed context-quality cases to independent real projects; compare actual host outputs and tokens separately from local projection measurements
 - Contribution examples and issue templates

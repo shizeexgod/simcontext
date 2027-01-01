@@ -39,6 +39,7 @@
     "examples/colyseus-style",
     "examples/unity-style",
     "examples/unity-reviewed",
+    "examples/unity-editor",
     "examples/godot-native/README.md",
     "examples/godot-native/project.godot",
     "examples/godot-native/Arena.tscn",
@@ -54,7 +55,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test tests/adaptive.test.mjs tests/demo.test.mjs tests/exporter.test.mjs tests/godot-exporter.test.mjs tests/manifest.test.mjs tests/colyseus-exporter.test.mjs tests/unity-exporter.test.mjs tests/impact.test.mjs tests/briefing-obsidian.test.mjs tests/stdio.test.mjs tests/snapshot-diff.test.mjs tests/host-config.test.mjs tests/unity-reviewed.test.mjs tests/reviewed-handoff.test.mjs tests/mcp-handoff.test.mjs tests/context-evaluation.test.mjs tests/context-comparison.test.mjs tests/source-inventory.test.mjs tests/source-handoff.test.mjs tests/source-navigation.test.mjs tests/mcp-source-navigation.test.mjs tests/workspace-map.test.mjs tests/mcp-workspace.test.mjs tests/mcp-workspace-navigation.test.mjs tests/workspace-inspector.test.mjs tests/workspace-inspector-navigation.test.mjs tests/workspace-bundle.test.mjs tests/workspace-diff.test.mjs tests/godot-native-gate.test.mjs tests/workspace-revision-brief.test.mjs tests/workspace-revision-inspector.test.mjs tests/retained-package.test.mjs tests/workspace-task-scope.test.mjs tests/csharp-navigation.test.mjs tests/workspace-task-brief.test.mjs tests/workspace-task-evaluation.test.mjs tests/workspace-obsidian.test.mjs tests/unity-text.test.mjs tests/unity-prepare.test.mjs tests/unity-mirror-mcp.test.mjs tests/doctor.test.mjs",
+    "test": "npm run build && node --test tests/adaptive.test.mjs tests/demo.test.mjs tests/exporter.test.mjs tests/godot-exporter.test.mjs tests/manifest.test.mjs tests/colyseus-exporter.test.mjs tests/unity-exporter.test.mjs tests/impact.test.mjs tests/briefing-obsidian.test.mjs tests/stdio.test.mjs tests/snapshot-diff.test.mjs tests/host-config.test.mjs tests/unity-reviewed.test.mjs tests/reviewed-handoff.test.mjs tests/mcp-handoff.test.mjs tests/context-evaluation.test.mjs tests/context-comparison.test.mjs tests/source-inventory.test.mjs tests/source-handoff.test.mjs tests/source-navigation.test.mjs tests/mcp-source-navigation.test.mjs tests/workspace-map.test.mjs tests/mcp-workspace.test.mjs tests/mcp-workspace-navigation.test.mjs tests/workspace-inspector.test.mjs tests/workspace-inspector-navigation.test.mjs tests/workspace-bundle.test.mjs tests/workspace-diff.test.mjs tests/godot-native-gate.test.mjs tests/workspace-revision-brief.test.mjs tests/workspace-revision-inspector.test.mjs tests/retained-package.test.mjs tests/workspace-task-scope.test.mjs tests/csharp-navigation.test.mjs tests/workspace-task-brief.test.mjs tests/workspace-task-evaluation.test.mjs tests/workspace-obsidian.test.mjs tests/unity-text.test.mjs tests/unity-prepare.test.mjs tests/unity-mirror-mcp.test.mjs tests/doctor.test.mjs tests/unity-editor-capture.test.mjs tests/unity-editor-syntax.test.mjs",
     "start": "node dist/cli/index.js",
     "test:package": "node scripts/check-package.mjs",
     "schema:generate": "npm run build && node scripts/generate-schema.mjs",
