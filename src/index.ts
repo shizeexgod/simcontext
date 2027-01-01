@@ -58,3 +58,4 @@ export type { DoctorFeature } from './doctor/check.js';
 export { parseUnityEditorCapture, compareUnityEvidence } from './adapters/unity/editor-capture.js';
 export { prepareHostEvaluation, checkHostEvaluationArtifacts, evaluateHostReceipts } from './context/host-evaluation.js';
 export { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson } from './adapters/unity/asset-revision.js';
+export { createGuardedUnityContext, UnityGuardError } from './adapters/unity/guarded-context.js';

@@ -73,3 +73,7 @@ Install only an optional peer listed in the report if the associated
 feature is needed, in the same installation as SimContext. This is local
 installation readiness, not real Claude/Codex host connectivity, Unity
 Editor compatibility, or evidence that a particular project can be indexed.
+
+## Optional Unity startup freshness gate
+
+For explicitly reviewed local Unity assets, [guarded Unity startup](unity-asset-revision.md#guarded-mcp-startup-reject-stale-agent-inputs) validates the selected asset/.meta bytes and optional static C# index each time the operator starts the MCP. The already-running server remains an immutable static snapshot; new tool requests cannot access the filesystem.
