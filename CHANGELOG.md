@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added opt-in complete reviewed revision evidence for guarded MCP sessions via explicit historical module inventories. Shares bounded non-indexed changes and selection-review roots with agents, using current full byte guard and frozen startup data.
+
 - Added optional complete reviewed before/after inventories to portable workspace revision comparison, including selected non-code assets and files without declaration indexes. Separately flags reviewed coverage changes for downstream review; no source reads or live claim.
 
 - Added opt-in incremental workspace preparation with a trusted prior reviewed bundle. Rechecks every explicitly selected current file, reuses only matching declaration rows, reports reparsed/reused file IDs, and preserves the exact output bundle produced by full recapture.

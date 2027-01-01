@@ -72,7 +72,7 @@ const TaskDeclarationRow=z.strictObject({...declarationFields,relation:z.enum(['
 const SourceRevisionStatus=z.enum(['changed','coverage-changed','matching-selected','uncovered-before','uncovered-after','uncovered-both']);
 const fileCount=z.number().int().min(0).max(64);
 const RevisionRow=z.discriminatedUnion('kind',[
-  z.strictObject({kind:z.literal('root'),qualifiedId:QualifiedWorkspaceId}),
+  z.strictObject({kind:z.literal('root'),qualifiedId:QualifiedWorkspaceId,selectionChanged:z.literal(true).optional()}),
   z.strictObject({kind:z.literal('impact'),side:z.enum(['before','after']),relation:z.enum(['direct-dependent','transitive-dependent']),qualifiedId:QualifiedWorkspaceId}),
   z.strictObject({kind:z.literal('source-evidence'),qualifiedId:QualifiedWorkspaceId,status:SourceRevisionStatus,
     beforeFiles:fileCount,afterFiles:fileCount,matchedFiles:fileCount,beforeOnly:fileCount,afterOnly:fileCount,contentChanged:fileCount,locationChanged:fileCount}),
@@ -81,6 +81,10 @@ const RevisionImpact=z.strictObject({presentRoots:count,directCount:count,transi
 const RevisionCoverage=z.strictObject({scope:z.literal('common-resources-reviewed-files-only'),commonResources:count,
   knownChangedResources:count,contentChangedFiles:z.number().int().min(0).max(512),locationChangedFiles:z.number().int().min(0).max(512),
   groups:z.array(z.strictObject({status:SourceRevisionStatus,count})).length(6)});
+const RevisionInventoryPin=z.strictObject({moduleId:ResourceId,inventoryId:hashId,files:z.number().int().min(1).max(64)});
+const RevisionInventoryEvidence=z.strictObject({scope:z.literal('complete-reviewed-resource-coverage'),
+  before:z.array(RevisionInventoryPin).min(2).max(8),after:z.array(RevisionInventoryPin).min(2).max(8),
+  selectionReviewRootCount:count,selectionChangesAreNotSourceEdits:z.literal(true),verifiedLive:z.literal(false)});
 const MemoryRow=z.strictObject({id:ResourceId,kind:z.enum(['decision','handoff']),title:z.string().min(1).max(100),
   summary:z.string().min(1).max(800),rootIds:TaskRoots});
 export const WorkspaceOutputs={
@@ -108,7 +112,7 @@ export const WorkspaceOutputs={
     beforeBundleId:hashId,afterBundleId:hashId,beforePlanId:hashId,afterPlanId:hashId,
     graph:z.strictObject({beforeValid:z.boolean(),afterValid:z.boolean(),beforeBlocked:count,afterBlocked:count}),
     resources:z.strictObject({before:count,after:count,added:count,removed:count,modified:count}),
-    rootCount:z.number().int().min(0).max(256),beforeImpact:RevisionImpact,afterImpact:RevisionImpact,sourceCoverage:RevisionCoverage,
+    rootCount:z.number().int().min(0).max(256),beforeImpact:RevisionImpact,afterImpact:RevisionImpact,sourceCoverage:RevisionCoverage,inventoryEvidence:RevisionInventoryEvidence.optional(),
     category:z.enum(['all','roots','before-impact','after-impact','source']),
     comparisonSampleLimit:z.literal(24),availableSampleRows:z.number().int().min(0).max(640),
     comparisonTruncated:z.boolean(),budgetTruncated:z.boolean(),
