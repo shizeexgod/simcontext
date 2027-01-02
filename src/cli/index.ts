@@ -23,6 +23,7 @@ import { prepareGodotContext,loadGodotPreviousContext } from '../adapters/godot/
 import { prepareUnityContext } from '../adapters/unity/prepare-context.js';
 import { captureUnityTextExport, UnityTextParserUnavailableError } from '../adapters/unity/text-capture.js';
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
+import { prepareUnrealContext,checkGuardedUnrealContext,createGuardedUnrealContext } from '../adapters/unreal/prepared-context.js';
 import { loadUnrealExport } from '../adapters/unreal/reviewed-export.js';
 import { parseUnityEditorCapture, compareUnityEvidence } from '../adapters/unity/editor-capture.js';
 import { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson, validateUnityAssetRevision } from '../adapters/unity/asset-revision.js';
@@ -115,6 +116,10 @@ Adapters and visualization
   --guarded-godot-context <canonical-project-root> <prepared-kit> [--handoff <json> [--revision <sha>]]
   --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory> [--index-csharp]
   --refresh-godot-context <canonical-project-root> <reviewed-selection.json> <prior-kit> <new-directory> [--index-csharp]
+  --prepare-unreal-context <canonical-root> <reviewed-export.json> <reviewed-files.json> <new-directory>
+  --check-guarded-unreal-context <canonical-root> <prepared-kit>
+  --guarded-unreal-context-host-config <canonical-root> <prepared-kit> [--handoff <json> [--revision <sha>]]
+  --guarded-unreal-context <canonical-root> <prepared-kit> [--handoff <json> [--revision <sha>]]
   --import-unreal <reviewed-export.json>        Reviewed package manifest; no Editor launch
   --check-unreal-export <reviewed-export.json>  Separate hard/soft package evidence
   --import-unity <reviewed-export.json>
@@ -650,6 +655,24 @@ try {
     const diff = compareSnapshots(await loadManifest(args[1]), await loadManifest(args[2]));
     console.log(JSON.stringify(diff, null, 2));
     if (!diff.graph.after.valid) process.exitCode = 2;
+  } else if(args[0]==='--prepare-unreal-context'&&args.length===5&&args[1]&&args[2]&&args[3]&&args[4]){
+    const report=await prepareUnrealContext(args[1],await readExplicitJson(args[2]),await readExplicitJson(args[3]),args[4]);
+    console.log(JSON.stringify(report,null,2));
+  } else if(args[0]==='--check-guarded-unreal-context'&&args.length===3&&args[1]&&args[2]){
+    const report=await checkGuardedUnrealContext(args[1],args[2]);console.log(JSON.stringify(report,null,2));if(!report.ready)process.exitCode=2;
+  } else if((args[0]==='--guarded-unreal-context'||args[0]==='--guarded-unreal-context-host-config')&&args[1]&&args[2]){
+    const root=resolve(args[1]),kit=resolve(args[2]);let handoffPath:string|undefined,sourceRevision:string|undefined;
+    for(let i=3;i<args.length;i++){
+      if(args[i]==='--handoff'&&!handoffPath&&args[i+1]&&!args[i+1]!.startsWith('--'))handoffPath=resolve(args[++i]!);
+      else if(args[i]==='--revision'&&!sourceRevision&&args[i+1]&&!args[i+1]!.startsWith('--'))sourceRevision=args[++i]!;
+      else throw new Error('Invalid guarded Unreal startup options.');
+    }
+    if(sourceRevision&&!handoffPath)throw new Error('Choose a handoff for its revision marker.');
+    const handoff=handoffPath?{artifact:parseHandoffJson(await readExplicitJson(handoffPath)),...(sourceRevision?{sourceRevision}:{})}:undefined;
+    const guarded=await createGuardedUnrealContext(root,kit,handoff?{handoff}:{});
+    if(args[0]==='--guarded-unreal-context')serveStdio(()=>createServer(guarded.adapter));
+    else console.log(JSON.stringify({mcpServers:{'simcontext-unreal':{command:process.execPath,args:[fileURLToPath(import.meta.url),
+      '--guarded-unreal-context',root,kit,...(handoffPath?['--handoff',handoffPath]:[]),...(sourceRevision?['--revision',sourceRevision]:[])]}}},null,2));
   } else if(args.length===2&&(args[0]==='--import-unreal'||args[0]==='--check-unreal-export')&&args[1]){
     const {manifest,evidence}=await loadUnrealExport(args[1]),graph=analyzeGraph(manifest.resources);
     console.log(JSON.stringify(args[0]==='--import-unreal'?manifest:{evidence,graph},null,2));
@@ -739,6 +762,8 @@ try {
     console.error('SimContext: guarded manifest startup requires a matching complete inventory, canonical local files, valid reviewed metadata and a source-bound handoff if selected.');
   } else if(args[0]==='--guarded-unity'||args[0]==='--guarded-unity-host-config'){
     console.error('SimContext: guarded Unity startup requires exact reviewed metadata, a complete matching asset revision, canonical local files, matching reviewed navigation and a source-bound handoff if selected.');
+  } else if(args[0]?.includes('unreal-context')){
+    console.error('SimContext: select matching reviewed Unreal metadata, explicit small package files and canonical project/kit paths. Prepare a new kit after changes.');
   } else if(args[0]==='--import-unreal'||args[0]==='--check-unreal-export'){
     console.error('SimContext: choose a bounded reviewed Unreal package metadata JSON. No engine or asset paths are read.');
   } else if(args[0]==='--capture-unity-text'){

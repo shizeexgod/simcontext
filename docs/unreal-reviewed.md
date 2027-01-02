@@ -55,8 +55,8 @@ category and arbitrary object paths/asset bodies are refused.
    project, without blind package discovery or loading arbitrary objects.
 3. Compare known-answer native package evidence with this importer,
    including omissions, rename semantics and external dependencies.
-4. Add explicit file fingerprints and reviewed C++/Blueprint navigation
-   only where separately supported. Do not confuse a C++ text index
+4. Extend selected package fingerprints to larger files and add reviewed
+   C++/Blueprint navigation only where separately supported. Do not confuse a C++ text index
    with compiled semantics or a Blueprint graph.
 
 ## Opt-in Editor collector source candidate
@@ -112,3 +112,49 @@ This exercises a deliberately injected registry fixture, not Unreal
 Editor. Linux package CI runs the same check; the native milestone
 still requires an actual authorized Editor installation and known
 answer authored assets.
+
+## Guarded small-package context prototype
+
+The optional local kit binds an explicit owner-reviewed file selection to
+the portable metadata. The shipped `reviewed-files.json` is a selection
+example for the synthetic Arena metadata, not a real project. Replace both
+with your own reviewed files and registry export from an authorized
+project before using this workflow:
+
+```sh
+simcontext --prepare-unreal-context /canonical/unreal/project reviewed-export.json reviewed-files.json /absolute/new-kit
+simcontext --check-guarded-unreal-context /canonical/unreal/project /absolute/new-kit
+simcontext --guarded-unreal-context-host-config /canonical/unreal/project /absolute/new-kit
+```
+
+The owner explicitly maps every reviewed /Game package in
+`unrealPackageFilesVersion: 1` to a primary project-relative Content
+path (`.umap` for maps, `.uasset` otherwise) and explicitly selected
+neighboring companions. The prototype supports only the conventional
+neighboring suffixes `.uexp`, `.ubulk`, and `.uptnl`; this is not a
+comprehensive Unreal file-format inventory. Existing companions in those
+three exact names cannot be silently omitted. No other filename is
+discovered, and no asset is loaded or parsed. The current bounded source
+inventory supports **at most 64 selected files, 1 MiB each and 8 MiB
+total**. Large packages refuse; larger streaming support is future work.
+
+The output is a separate local kit, not an engine project. It binds
+exact reviewed export and file-selection byte digests (including soft
+reference changes that do not affect the hard graph), manifest identity
+and selected-file inventory identity. These are integrity checks, not
+signatures proving that an Editor generated the input. A valid complete
+selected hard graph is required, but unselected soft and external
+references retain their distinct evidence; none are claimed missing files.
+The guard checks actual selected bytes and expected-absent companion
+names before starting MCP. If they change, prepare a new reviewed kit.
+The preview may be regenerated if moved; optional source-bound
+`--handoff reviewed-handoff.json` and `--revision <sha>` work as for
+other guarded contexts. No host config is changed. Existing sessions
+remain frozen; there is no live watcher or Editor call.
+
+This prototype has an actual official local MCP test using intentionally
+synthetic nonasset byte fixtures, including companion appearance, selected
+byte drift, a soft-reference-only metadata edit, and wrong path refusal.
+No real Unreal binaries, Blueprint graphs, C++ compilation, native Editor
+execution or gameplay has been verified. Do not present it as production
+Unreal support.
