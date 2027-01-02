@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFileSync,writeFileSync,mkdtempSync,rmSync,cpSync,realpathSync,appendFileSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync,cpSync,realpathSync,appendFileSync,mkdirSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {captureUnityAssetRevision,prepareUnityContext,createGuardedUnityContext,Outputs} from '../dist/index.js';
+import {captureUnityAssetRevision,prepareUnityContext,prepareUnityEditorContext,createGuardedUnityContext,Outputs} from '../dist/index.js';
 const example=new URL('../examples/unity-reviewed/',import.meta.url);
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const reviewed=readFileSync(new URL('reviewed-export.json',example));
@@ -98,3 +98,49 @@ test('guarded CLI refuses arbitrary flags, duplicate navigation, and changed met
   const preview=exec(['--guarded-unity-host-config',root,exportPath,baselinePath]);assert.equal(preview.status,1);
   assert.equal(preview.stdout,'');
 }));
+
+test('one-step declared Editor envelope preparation validates local guard and generates usable MCP preview',async()=>{
+  const base=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-editor-prep-'))),root=join(base,'project');
+  try{
+    mkdirSync(root);cpSync(fileURLToPath(new URL('Assets/',example)),join(root,'Assets'),{recursive:true});
+    // Deliberately authored envelope around the original Unity-format files.
+    const data=metadata();data.project.sdkVersion='6000.0.1f1';
+    const envelope={editorCaptureVersion:1,collector:'simcontext-unity-editor-v1',dependencyMethod:'AssetDatabase.GetDependencies:false',
+      editorVersion:'6000.0.1f1',reviewedExport:data};
+    const capture=Buffer.from(JSON.stringify(envelope,null,2)+'\n'),input=join(base,'capture.json');writeFileSync(input,capture);
+    const out=join(base,'prepared'),run=(dest,...flags)=>exec(['--prepare-unity-editor-context',root,input,dest,...flags]);
+    const done=run(out);assert.equal(done.status,0,done.stderr);
+    const report=JSON.parse(done.stdout);assert.equal(report.verifiedEditor,false);assert.equal(report.verifiedLive,false);
+    assert.equal(report.checkedFiles,10);assert.equal(report.selectedAssets,5);assert.equal(report.indexedScripts,0);
+    assert.equal(report.hostConfigured,false);assert.ok(!JSON.stringify(report).includes(base));
+    assert.deepEqual(readFileSync(join(out,'editor-capture.json')),capture);
+    assert.equal(readJson(join(out,'preparation.json')).captureId,report.captureId);
+    assert.equal(existsSync(join(out,'index.json')),false);
+    const indexed=join(base,'indexed'),withIndex=run(indexed,'--index');assert.equal(withIndex.status,0,withIndex.stderr);
+    const ix=JSON.parse(withIndex.stdout);assert.equal(ix.indexedScripts,2);assert.ok(ix.indexedDeclarations>=1);
+    const preview=readJson(join(indexed,'MCP-preview.json')).mcpServers['simcontext-unity'];
+    const c=new Client({name:'one-step-unity-guard-test',version:'1.0.0'});
+    try{
+      await c.connect(new StdioClientTransport(preview));
+      const result=await c.callTool({name:'search_source_declarations',arguments:{query:'Movement.ReadWalkSpeed'}});
+      assert.equal(result.isError??false,false);
+      assert.equal(Outputs.search_source_declarations.parse(result.structuredContent).data.matches[0].startLine,7);
+      appendFileSync(join(root,data.assets[1].path),'\n');
+      const stale=exec(['--guarded-unity-host-config',root,join(indexed,'reviewed-export.json'),join(indexed,'revision.json')]);
+      assert.equal(stale.status,1);assert.equal(stale.stdout,'');
+    }finally{await c.close();}
+    assert.equal(run(out).status,1);assert.deepEqual(readFileSync(join(out,'editor-capture.json')),capture);
+    const nested=join(root,'nested');assert.equal(run(nested).status,1);assert.equal(existsSync(nested),false);
+    const unknown=join(base,'unknown');assert.equal(run(unknown,'--index','--index').status,1);assert.equal(existsSync(unknown),false);
+    const partial=structuredClone(envelope);partial.reviewedExport.assets.splice(1,1);
+    writeFileSync(input,bytes(partial));const refused=join(base,'refused');
+    assert.equal(run(refused).status,1);assert.equal(existsSync(refused),false);
+    const partialOut=join(base,'partial');const allowed=run(partialOut,'--allow-partial');assert.equal(allowed.status,2,allowed.stderr);
+    assert.equal(JSON.parse(allowed.stdout).missingReferences,2);
+    const wrong=structuredClone(envelope);wrong.editorVersion='6000.0.2f1';writeFileSync(input,bytes(wrong));
+    assert.equal(run(refused).status,1);assert.equal(existsSync(refused),false);
+    const mismatch=structuredClone(envelope);mismatch.reviewedExport.assets[0].guid='f0000000000000000000000000000001';
+    writeFileSync(input,bytes(mismatch));assert.equal(run(refused,'--allow-partial').status,1);assert.equal(existsSync(refused),false);
+    await assert.rejects(()=>prepareUnityEditorContext(root,capture,join(root,'unsafe-output')),/outside the project/);
+  }finally{rmSync(base,{recursive:true,force:true});}
+});
