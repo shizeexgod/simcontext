@@ -18,6 +18,7 @@ import { captureHandoff, checkHandoff, parseHandoffJson } from '../handoff/revie
 import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from '../context/evaluation.js';
 import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
 import { exportReviewedGodot,GodotExportError } from '../adapters/godot/native.js';
+import { checkGuardedGodotContext,createGuardedGodotContext } from '../adapters/godot/guarded-context.js';
 import { prepareGodotContext,loadGodotPreviousContext } from '../adapters/godot/prepare-context.js';
 import { prepareUnityContext } from '../adapters/unity/prepare-context.js';
 import { captureUnityTextExport, UnityTextParserUnavailableError } from '../adapters/unity/text-capture.js';
@@ -109,6 +110,9 @@ Portable workspaces
 
 Adapters and visualization
   --export-godot <canonical-project-root> <reviewed-selection.json> <new-context.json>
+  --check-guarded-godot-context <canonical-project-root> <prepared-kit>
+  --guarded-godot-context-host-config <canonical-project-root> <prepared-kit> [--handoff <json> [--revision <sha>]]
+  --guarded-godot-context <canonical-project-root> <prepared-kit> [--handoff <json> [--revision <sha>]]
   --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory> [--index-csharp]
   --refresh-godot-context <canonical-project-root> <reviewed-selection.json> <prior-kit> <new-directory> [--index-csharp]
   --import-unreal <reviewed-export.json>        Reviewed package manifest; no Editor launch
@@ -232,6 +236,21 @@ try {
     const result=evaluateHostReceipts(parseContextEvaluationJson(await readExplicitJson(args[1])),
       JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readExplicitJson(args[2],MAX_WORKSPACE_BUNDLE_BYTES))));
     console.log(JSON.stringify(result,null,2));if(!result.qualityGatePassed)process.exitCode=2;
+  } else if(args[0]==='--check-guarded-godot-context'&&args[1]&&args[2]&&args.length===3){
+    const report=await checkGuardedGodotContext(args[1],args[2]);console.log(JSON.stringify(report,null,2));if(!report.ready)process.exitCode=2;
+  } else if((args[0]==='--guarded-godot-context'||args[0]==='--guarded-godot-context-host-config')&&args[1]&&args[2]){
+    const root=resolve(args[1]),kit=resolve(args[2]);let handoffPath:string|undefined,sourceRevision:string|undefined;
+    for(let i=3;i<args.length;i++){
+      if(args[i]==='--handoff'&&!handoffPath&&args[i+1]&&!args[i+1]!.startsWith('--'))handoffPath=resolve(args[++i]!);
+      else if(args[i]==='--revision'&&!sourceRevision&&args[i+1]&&!args[i+1]!.startsWith('--'))sourceRevision=args[++i]!;
+      else throw new GodotExportError('Invalid guarded Godot startup options.');
+    }
+    if(sourceRevision&&!handoffPath)throw new GodotExportError('Choose a handoff for its revision marker.');
+    const handoff=handoffPath?{artifact:parseHandoffJson(await readExplicitJson(handoffPath)),...(sourceRevision?{sourceRevision}:{})}:undefined;
+    const guarded=await createGuardedGodotContext(root,kit,handoff?{handoff}:{});
+    if(args[0]==='--guarded-godot-context')serveStdio(()=>createServer(guarded.adapter));
+    else console.log(JSON.stringify({mcpServers:{'simcontext-godot':{command:process.execPath,args:[fileURLToPath(import.meta.url),
+      '--guarded-godot-context',root,kit,...(handoffPath?['--handoff',handoffPath]:[]),...(sourceRevision?['--revision',sourceRevision]:[])]}}},null,2));
   } else if(args[0]==='--prepare-godot-context'&&args[1]&&args[2]&&args[3]&&(args.length===4||args.length===5&&args[4]==='--index-csharp')){
     const report=await prepareGodotContext(args[1],args[2],args[3],{indexCSharp:args[4]==='--index-csharp'});console.log(JSON.stringify(report,null,2));
   } else if(args[0]==='--refresh-godot-context'&&args[1]&&args[2]&&args[3]&&args[4]&&(args.length===5||args.length===6&&args[5]==='--index-csharp')){
