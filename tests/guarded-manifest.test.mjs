@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {parseManifest,captureSourceInventory,captureSourceNavigation,checkGuardedManifest,createGuardedManifestContext,Outputs} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,captureSourceNavigation,captureHandoff,checkGuardedManifest,createGuardedManifestContext,Outputs} from '../dist/index.js';
 const fixture=new URL('../examples/godot-native/',import.meta.url);
 const snapshot=parseManifest(readFileSync(new URL('../examples/context-evaluation/godot-native-context.json',import.meta.url)));
 const navigation=new URL('../examples/source-navigation/',import.meta.url);
@@ -140,4 +140,52 @@ test('invalid reviewed dependency graph reports blockers without making an impac
   assert.equal(report.ready,false);assert.deepEqual(report.blockers,['invalid-reviewed-graph']);
   assert.equal(report.graph.valid,false);assert.equal(report.impact,null);assert.equal(report.reviewResourceIds,null);
   await assert.rejects(()=>createGuardedManifestContext(root,broken,baseline),/graph is invalid/);
+}));
+
+
+test('guarded handoff capture and MCP preserve unaffected notes after refreshing, reject stale and treat project config globally', {timeout:60000},()=>stage(async(dir,root)=>{
+ const baseline=await captureSourceInventory(snapshot,root,selection);
+ const manifest=join(dir,'manifest.json'),artifact=join(dir,'inventory.json'),review=join(dir,'notes.json'),handoff=join(dir,'handoff.json');
+ write(manifest,snapshot.manifest);write(artifact,baseline);
+ const notes={reviewedNotesVersion:1,project:selection.project,notes:[
+   {id:'arena-note',kind:'handoff',title:'Arena note',summary:'Arena depends on spawn rules.',resourceIds:['arena']},
+   {id:'decor-note',kind:'decision',title:'Decoration note',summary:'Decoration independent.',resourceIds:['decor']}
+ ]};write(review,notes);
+ const capture=run(['--capture-guarded-manifest-handoff',root,manifest,artifact,review]);
+ assert.equal(capture.status,0,capture.stderr);const saved=JSON.parse(capture.stdout);write(handoff,saved);
+ assert.equal(saved.sourceInventory.inventoryId,baseline.inventoryId);
+ const oldBytes=readFileSync(handoff);
+ const hostArgs=['--guarded-manifest-host-config',root,manifest,artifact,'--handoff',handoff];
+ const preview=run(hostArgs);assert.equal(preview.status,0,preview.stderr);
+ const endpoint=JSON.parse(preview.stdout).mcpServers['simcontext-guarded'];
+ assert.deepEqual(endpoint.args,[cli,'--guarded-manifest',root,manifest,artifact,'--handoff',handoff]);
+ const c=new Client({name:'guarded-handoff-fixture',version:'1.0.0'}),next=new Client({name:'refreshed-handoff-fixture',version:'1.0.0'});
+ const brief=async(client)=>Outputs.get_agent_briefing.parse((await client.callTool({name:'get_agent_briefing',arguments:{handoff:{}}})).structuredContent).data.handoff;
+ try{
+   await c.connect(new StdioClientTransport(endpoint));
+   const first=await brief(c);assert.deepEqual(first.notes.map(n=>n.id),['arena-note','decor-note']);assert.equal(first.revisionVerified,false);
+   appendFileSync(join(root,'SpawnRules.tres'),'\n');
+   assert.equal(run(hostArgs).status,1);assert.equal(run(['--capture-guarded-manifest-handoff',root,manifest,artifact,review]).status,1);
+   assert.deepEqual(await brief(c),first);
+   const refreshed=await captureSourceInventory(snapshot,root,selection);write(artifact,refreshed);
+   const cfg=run(hostArgs);assert.equal(cfg.status,0,cfg.stderr);
+   await next.connect(new StdioClientTransport(JSON.parse(cfg.stdout).mcpServers['simcontext-guarded']));
+   const result=await brief(next);assert.deepEqual(result.counts,{fresh:1,stale:1,missing:0,unverified:0});
+   assert.deepEqual(result.notes.map(n=>n.id),['decor-note']);assert.ok(!JSON.stringify(result).includes('Arena depends on spawn rules.'));
+   appendFileSync(join(root,'project.godot'),'\n');
+   const configRevision=await captureSourceInventory(snapshot,root,selection);
+   const guarded=await createGuardedManifestContext(root,snapshot,configRevision,{handoff:{artifact:saved}});
+   const global=(await guarded.adapter.invoke('get_agent_briefing',{handoff:{}},new AbortController().signal)).data.handoff;
+   assert.deepEqual(global.counts,{fresh:0,stale:2,missing:0,unverified:0});assert.deepEqual(global.notes,[]);
+   assert.deepEqual(readFileSync(handoff),oldBytes);
+   assert.equal(run(['--guarded-manifest-host-config',root,manifest,artifact,'--revision','a'.repeat(40)]).status,1);
+
+   const metadataOnly=captureHandoff(snapshot,notes);await assert.rejects(()=>createGuardedManifestContext(root,snapshot,configRevision,{handoff:{artifact:metadataOnly}}));
+   const subset={...selection,files:selection.files.filter(f=>f.resourceId!=='spawn-rules')};
+   const partial=await captureSourceInventory(snapshot,root,subset);
+   const reviewedPartial=captureHandoff(snapshot,notes,partial);
+   const limited=await createGuardedManifestContext(root,snapshot,partial,{allowPartialCoverage:true,handoff:{artifact:reviewedPartial}});
+   const coverage=(await limited.adapter.invoke('get_agent_briefing',{handoff:{}},new AbortController().signal)).data.handoff;
+   assert.deepEqual(coverage.counts,{fresh:1,stale:0,missing:0,unverified:1});assert.deepEqual(coverage.notes.map(n=>n.id),['decor-note']);
+ }finally{await next.close();await c.close();}
 }));

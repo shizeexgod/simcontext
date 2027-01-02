@@ -6,6 +6,7 @@ import { selectAdaptiveContext } from '../context/adaptive.js';
 import {manifestIdentity} from '../project/manifest.js';
 import type { Snapshot } from '../project/manifest.js';
 import { checkHandoff, type HandoffReport } from '../handoff/reviewed.js';
+import { inventoryForSnapshot } from '../source/inventory.js';
 import { createSourceNavigationLookup } from '../source/navigation.js';
 import { countTokens } from '../context/tokens.js';
 import { projectFreshHandoff } from '../handoff/projection.js';
@@ -16,6 +17,8 @@ export interface SnapshotOptions {
   readonly handoff?:unknown;
   readonly sourceRevision?:string;
   readonly sourceInventory?:unknown;
+  /** Require complete source coverage for note scopes and allow only byte-matched navigation subsets. */
+  readonly completeHandoffSourceScope?:boolean;
   readonly sourceNavigation?:{readonly inventory:unknown;readonly index:unknown};
 }
 type Issue={code:string;field:string;message:string};
@@ -51,11 +54,18 @@ export class SnapshotAdapter implements DevelopmentAdapter {
     if(options && mode!=='local-manifest') throw new Error('Reviewed artifacts are only supported for a selected local manifest.');
     if(options?.handoff===undefined&&(options?.sourceRevision!==undefined||options?.sourceInventory!==undefined))throw new Error('Select a handoff for its source evidence.');
     const selected={manifest:this.manifest,snapshotId:snapshot.snapshotId};
-    this.handoffReport=options?.handoff!==undefined?checkHandoff(selected,options.handoff,options.sourceRevision,options.sourceInventory):undefined;
+    if(options?.completeHandoffSourceScope&&(!options.handoff||options.sourceInventory===undefined))
+      throw new Error('Complete handoff scope requires a source-bound handoff and current reviewed inventory.');
+    this.handoffReport=options?.handoff!==undefined?checkHandoff(selected,options.handoff,options.sourceRevision,options.sourceInventory,{completeSourceScope:options.completeHandoffSourceScope===true}):undefined;
     this.sourceLookup=options?.sourceNavigation?createSourceNavigationLookup(selected,options.sourceNavigation.inventory,options.sourceNavigation.index):undefined;
     const handoffInventoryId=this.handoffReport?.sourceEvidence?.currentInventoryId;
-    if(handoffInventoryId&&this.sourceLookup&&handoffInventoryId!==this.sourceLookup.inventoryId)
-      throw new Error('Use the same current source inventory for handoff and declaration navigation.');
+    if(handoffInventoryId&&this.sourceLookup&&handoffInventoryId!==this.sourceLookup.inventoryId){
+      if(!options?.completeHandoffSourceScope||!options.sourceNavigation)
+        throw new Error('Use the same current source inventory for handoff and declaration navigation.');
+      const full=inventoryForSnapshot(selected,options.sourceInventory),navigation=inventoryForSnapshot(selected,options.sourceNavigation.inventory);
+      if(navigation.files.some(f=>!full.files.some(p=>p.path===f.path&&p.resourceId===f.resourceId&&p.digest===f.digest&&p.bytes===f.bytes)))
+        throw new Error('Declaration navigation must match the current full handoff source inventory.');
+    }
     this.capabilities=this.sourceLookup?Object.freeze([...TOOL_NAMES,'search_source_declarations'] as const):TOOL_NAMES;
     this.descriptor=Object.freeze({id:this.manifest.project.id,mode,contractVersion:CONTRACT_VERSION,
       example:mode==='synthetic-demo'||this.manifest.project.example,snapshotId:snapshot.snapshotId});

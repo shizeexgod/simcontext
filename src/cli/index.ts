@@ -22,7 +22,7 @@ import { captureUnityTextExport, UnityTextParserUnavailableError } from '../adap
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
 import { loadUnrealExport } from '../adapters/unreal/reviewed-export.js';
 import { parseUnityEditorCapture, compareUnityEvidence } from '../adapters/unity/editor-capture.js';
-import { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson } from '../adapters/unity/asset-revision.js';
+import { captureUnityAssetRevision, checkUnityAssetRevision, parseUnityAssetRevisionJson, validateUnityAssetRevision } from '../adapters/unity/asset-revision.js';
 import { createGuardedUnityContext, UnityGuardError } from '../adapters/unity/guarded-context.js';
 import { checkWorkspacePlan, analyzeWorkspaceImpact, parseWorkspacePlanJson, createWorkspaceView, type WorkspaceSelection, type ReviewedWorkspacePlan, type WorkspaceNavigationSelection } from '../project/workspace.js';
 import { compareWorkspaceBundles,type WorkspaceRevisionInventorySelection } from '../project/workspace-diff.js';
@@ -52,9 +52,11 @@ Start here
   --doctor [--require <feature>]               Local parser readiness (no project scan)
   --check-manifest <manifest.json>             Validate selected metadata
   --host-config <manifest.json>                Preview local MCP settings
+  --capture-guarded-manifest-handoff <root> <manifest> <inventory> <reviewed-notes.json>
+  --capture-guarded-unity-handoff <root> <reviewed-export> <revision> <reviewed-notes.json>
   --check-guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage]
-  --guarded-manifest-host-config <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>]
-  --guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>]
+  --guarded-manifest-host-config <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>] [--handoff <json> [--revision <sha>]]
+  --guarded-manifest <root> <manifest> <inventory> [--allow-partial-coverage] [--source-navigation <inventory> <index>] [--handoff <json> [--revision <sha>]]
   --demo | --manifest <manifest.json>          Read-only MCP stdio (waits for a client)
 
 Reviewed source and context
@@ -113,8 +115,8 @@ Adapters and visualization
   --compare-unity-evidence <editor-capture.json> <reviewed-text.json>
   --capture-unity-asset-revision <canonical-root> <reviewed-export.json>
   --check-unity-asset-revision <canonical-root> <current-reviewed-export.json> <baseline.json>
-  --guarded-unity-host-config <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>]
-  --guarded-unity <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>]
+  --guarded-unity-host-config <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] [--handoff <json> [--revision <sha>]]
+  --guarded-unity <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>] [--handoff <json> [--revision <sha>]]
   --capture-unity-text <canonical-root> <selection.json> <new-reviewed-candidate.json>
   --prepare-unity-editor-context <canonical-root> <editor-capture.json> <new-directory> [--index] [--allow-partial]
   --refresh-unity-editor-context <canonical-root> <new-capture.json> <prior-kit> <new-directory> [--index] [--allow-partial]
@@ -228,6 +230,18 @@ try {
   } else if(args[0]==='--export-godot'&&args[1]&&args[2]&&args[3]&&args.length===4){
     const exported=await exportReviewedGodot(args[1],args[2],args[3]);
     console.log(exported.report?JSON.stringify(exported.report,null,2):'Wrote reviewed Godot resource manifest.');
+  } else if((args[0]==='--capture-guarded-manifest-handoff'||args[0]==='--capture-guarded-unity-handoff')&&args.length===5&&args[1]&&args[2]&&args[3]&&args[4]){
+    const notes=parseHandoffJson(await readExplicitJson(args[4]));
+    if(args[0]==='--capture-guarded-manifest-handoff'){
+      const snapshot=await loadManifest(args[2]),inventory=parseSourceInventoryJson(await readExplicitJson(args[3]));
+      await createGuardedManifestContext(resolve(args[1]),snapshot,inventory);
+      console.log(JSON.stringify(captureHandoff(snapshot,notes,inventory),null,2));
+    }else{
+      const metadata=await readExplicitJson(args[2]),raw=parseUnityAssetRevisionJson(await readExplicitJson(args[3],MAX_WORKSPACE_BUNDLE_BYTES));
+      const revision=validateUnityAssetRevision(raw);
+      await createGuardedUnityContext(resolve(args[1]),metadata,raw);
+      console.log(JSON.stringify(captureHandoff(revision.selected.snapshot,notes,revision.inventory),null,2));
+    }
   } else if(args[0]==='--check-guarded-manifest'&&args[1]&&args[2]&&args[3]&&(args.length===4||(args.length===5&&args[4]==='--allow-partial-coverage'))){
     const report=await checkGuardedManifest(resolve(args[1]),await loadManifest(args[2]),
       parseSourceInventoryJson(await readExplicitJson(args[3])),{allowPartialCoverage:args[4]==='--allow-partial-coverage'});
@@ -236,42 +250,50 @@ try {
     throw new ManifestGuardError('Invalid guarded manifest check options.');
   } else if((args[0]==='--guarded-manifest'||args[0]==='--guarded-manifest-host-config')&&args[1]&&args[2]&&args[3]){
     const root=resolve(args[1]),manifest=resolve(args[2]),baseline=resolve(args[3]);
-    let allowPartialCoverage=false,navPaths:string[]|undefined;
+    let allowPartialCoverage=false,navPaths:string[]|undefined,handoffPath:string|undefined,sourceRevision:string|undefined;
     for(let i=4;i<args.length;i++){
       if(args[i]==='--allow-partial-coverage'&&!allowPartialCoverage)allowPartialCoverage=true;
       else if(args[i]==='--source-navigation'&&!navPaths&&args[i+1]&&args[i+2]&&!args[i+1]!.startsWith('--')&&!args[i+2]!.startsWith('--'))
         navPaths=[resolve(args[++i]!),resolve(args[++i]!)];
+      else if(args[i]==='--handoff'&&!handoffPath&&args[i+1]&&!args[i+1]!.startsWith('--'))handoffPath=resolve(args[++i]!);
+      else if(args[i]==='--revision'&&!sourceRevision&&args[i+1]&&!args[i+1]!.startsWith('--'))sourceRevision=args[++i]!;
       else throw new ManifestGuardError('Invalid guarded manifest startup options.');
     }
+    if(sourceRevision&&!handoffPath)throw new ManifestGuardError('Choose a handoff for its revision marker.');
+    const handoff=handoffPath?{artifact:parseHandoffJson(await readExplicitJson(handoffPath)),...(sourceRevision?{sourceRevision}:{})}:undefined;
     const sourceNavigation=navPaths?{
       inventory:parseSourceInventoryJson(await readExplicitJson(navPaths[0]!)),
       index:parseSourceNavigationJson(await readExplicitJson(navPaths[1]!))
     }:undefined;
     const guarded=await createGuardedManifestContext(root,await loadManifest(manifest),
-      parseSourceInventoryJson(await readExplicitJson(baseline)),{allowPartialCoverage,...(sourceNavigation?{sourceNavigation}:{})});
+      parseSourceInventoryJson(await readExplicitJson(baseline)),{allowPartialCoverage,...(sourceNavigation?{sourceNavigation}:{}),...(handoff?{handoff}:{})});
     if(args[0]==='--guarded-manifest')serveStdio(()=>createServer(guarded.adapter));
     else console.log(JSON.stringify({mcpServers:{'simcontext-guarded':{command:process.execPath,
       args:[fileURLToPath(import.meta.url),'--guarded-manifest',root,manifest,baseline,...(allowPartialCoverage?['--allow-partial-coverage']:[]),
-        ...(navPaths?['--source-navigation',...navPaths]:[])]}}},null,2));
+        ...(navPaths?['--source-navigation',...navPaths]:[]),...(handoffPath?['--handoff',handoffPath]:[]),...(sourceRevision?['--revision',sourceRevision]:[])]}}},null,2));
   } else if((args[0]==='--guarded-unity'||args[0]==='--guarded-unity-host-config')&&args[1]&&args[2]&&args[3]){
     const root=resolve(args[1]),metadata=resolve(args[2]),baseline=resolve(args[3]);
-    let allowPartial=false,navPaths:string[]|undefined;
+    let allowPartial=false,navPaths:string[]|undefined,handoffPath:string|undefined,sourceRevision:string|undefined;
     for(let i=4;i<args.length;i++){
       if(args[i]==='--allow-partial'&&!allowPartial)allowPartial=true;
       else if(args[i]==='--source-navigation'&&!navPaths&&args[i+1]&&args[i+2]&&!args[i+1]!.startsWith('--')&&!args[i+2]!.startsWith('--'))
         navPaths=[resolve(args[++i]!),resolve(args[++i]!)];
+      else if(args[i]==='--handoff'&&!handoffPath&&args[i+1]&&!args[i+1]!.startsWith('--'))handoffPath=resolve(args[++i]!);
+      else if(args[i]==='--revision'&&!sourceRevision&&args[i+1]&&!args[i+1]!.startsWith('--'))sourceRevision=args[++i]!;
       else throw new UnityGuardError('Invalid guarded Unity startup options.');
     }
+    if(sourceRevision&&!handoffPath)throw new UnityGuardError('Choose a handoff for its revision marker.');
+    const handoff=handoffPath?{artifact:parseHandoffJson(await readExplicitJson(handoffPath)),...(sourceRevision?{sourceRevision}:{})}:undefined;
     const sourceNavigation=navPaths?{
       inventory:parseSourceInventoryJson(await readExplicitJson(navPaths[0]!)),
       index:parseSourceNavigationJson(await readExplicitJson(navPaths[1]!))
     }:undefined;
     const guarded=await createGuardedUnityContext(root,await readExplicitJson(metadata),
-      parseUnityAssetRevisionJson(await readExplicitJson(baseline,MAX_WORKSPACE_BUNDLE_BYTES)),{allowPartial,...(sourceNavigation?{sourceNavigation}:{})});
+      parseUnityAssetRevisionJson(await readExplicitJson(baseline,MAX_WORKSPACE_BUNDLE_BYTES)),{allowPartial,...(sourceNavigation?{sourceNavigation}:{}),...(handoff?{handoff}:{})});
     if(args[0]==='--guarded-unity')serveStdio(()=>createServer(guarded.adapter));
     else console.log(JSON.stringify({mcpServers:{'simcontext-unity':{command:process.execPath,
       args:[fileURLToPath(import.meta.url),'--guarded-unity',root,metadata,baseline,...(allowPartial?['--allow-partial']:[]),
-        ...(navPaths?['--source-navigation',...navPaths]:[])]}}},null,2));
+        ...(navPaths?['--source-navigation',...navPaths]:[]),...(handoffPath?['--handoff',handoffPath]:[]),...(sourceRevision?['--revision',sourceRevision]:[])]}}},null,2));
   } else if(args[0]==='--capture-unity-asset-revision'&&args[1]&&args[2]&&args.length===3){
     const revision=await captureUnityAssetRevision(args[1],await readExplicitJson(args[2]));
     console.log(JSON.stringify(revision,null,2));
@@ -681,10 +703,12 @@ try {
     console.error('SimContext: '+error.message);
   } else if(error instanceof UnityTextParserUnavailableError){
     console.error('SimContext: '+error.message);
+  } else if(args[0]==='--capture-guarded-manifest-handoff'||args[0]==='--capture-guarded-unity-handoff'){
+    console.error('SimContext: guarded handoff capture requires a complete current local selection and valid reviewed notes for the same project.');
   } else if(args[0]==='--check-guarded-manifest'||args[0]==='--guarded-manifest'||args[0]==='--guarded-manifest-host-config'){
-    console.error('SimContext: guarded manifest startup requires a matching complete inventory, canonical local files and valid reviewed metadata.');
+    console.error('SimContext: guarded manifest startup requires a matching complete inventory, canonical local files, valid reviewed metadata and a source-bound handoff if selected.');
   } else if(args[0]==='--guarded-unity'||args[0]==='--guarded-unity-host-config'){
-    console.error('SimContext: guarded Unity startup requires exact reviewed metadata, a complete matching asset revision, canonical local files and matching reviewed navigation artifacts.');
+    console.error('SimContext: guarded Unity startup requires exact reviewed metadata, a complete matching asset revision, canonical local files, matching reviewed navigation and a source-bound handoff if selected.');
   } else if(args[0]==='--import-unreal'||args[0]==='--check-unreal-export'){
     console.error('SimContext: choose a bounded reviewed Unreal package metadata JSON. No engine or asset paths are read.');
   } else if(args[0]==='--capture-unity-text'){

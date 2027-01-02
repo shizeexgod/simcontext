@@ -123,7 +123,8 @@ function compareScopedSource(baseline:SourceInventory,current:SourceInventory|un
 }
 
 /** Compare only explicitly provided metadata and optional precomputed source inventory artifacts. Source revision is a caller-declared marker, not a Git verification. */
-export function checkHandoff(snapshot:Snapshot,reviewedHandoff:unknown,currentRevision?:string,currentSourceInventory?:unknown):HandoffReport {
+export function checkHandoff(snapshot:Snapshot,reviewedHandoff:unknown,currentRevision?:string,currentSourceInventory?:unknown,
+  options:{completeSourceScope?:boolean}={}):HandoffReport {
   const manifest=checkedSnapshot(snapshot), saved=Handoff.parse(reviewedHandoff);
   assertUniqueNotes(saved.notes);
   if(saved.project.id!==manifest.project.id || saved.project.example!==manifest.project.example)
@@ -134,10 +135,16 @@ export function checkHandoff(snapshot:Snapshot,reviewedHandoff:unknown,currentRe
   if(baseline?.snapshotId===snapshot.snapshotId) inventoryForSnapshot(snapshot,baseline);
   if(currentSourceInventory!==undefined&&!baseline) throw new Error('Current inventory requires a source-bound handoff.');
   const currentInventory=currentSourceInventory===undefined?undefined:inventoryForSnapshot(snapshot,currentSourceInventory);
+  // A selected Godot project file is global configuration, not a semantic
+  // dependency of whichever resource owns its inventory bookkeeping row.
+  const globalConfigurationChanged=options.completeSourceScope===true&&['project.godot'].some(path=>{
+    const old=baseline?.files.find(f=>f.path===path),now=currentInventory?.files.find(f=>f.path===path);
+    return !!(old||now)&&(!old||!now||old.bytes!==now.bytes||old.digest!==now.digest);
+  });
   const current=currentRevision===undefined?null:revision.parse(currentRevision);
   const recorded=saved.basedOn.sourceRevision;
   const revisionStatus:HandoffRevisionStatus = recorded===null?'not-recorded':current===null?'unverified':recorded===current?'same':'changed';
-  const environmentChanged=saved.basedOn.environmentDigest!==environmentFingerprint(manifest);
+  const environmentChanged=saved.basedOn.environmentDigest!==environmentFingerprint(manifest)||globalConfigurationChanged;
   const freshNotes:FreshNote[]=[];
   const notes=[...saved.notes].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(note=>{
     const oldIds=uniqueSorted(note.references.map(r=>r.resourceId));
@@ -150,7 +157,11 @@ export function checkHandoff(snapshot:Snapshot,reviewedHandoff:unknown,currentRe
     }).map(r=>r.resourceId));
     const scopeChanged=JSON.stringify(oldIds)!==JSON.stringify(covered.present);
     const source=baseline?compareScopedSource(baseline,currentInventory,oldIds,covered.present):undefined;
-    const status:HandoffStatus = missing.length?'missing':changed.length||scopeChanged||!covered.valid||environmentChanged||revisionStatus==='changed'||source?.status==='changed'?'stale':revisionStatus==='unverified'||(source&&source.status!=='unchanged')?'unverified':'fresh';
+    // In the guarded mode every prerequisite must have a matching file
+    // footprint in BOTH revisions. A partly covered scope is not fresh.
+    const fullCoverage=options.completeSourceScope!==true||!!source&&oldIds.every(id=>baseline?.files.some(f=>f.resourceId===id&&f.path!=='project.godot'))&&
+      covered.present.every(id=>currentInventory?.files.some(f=>f.resourceId===id&&f.path!=='project.godot'));
+    const status:HandoffStatus = missing.length?'missing':changed.length||scopeChanged||!covered.valid||environmentChanged||revisionStatus==='changed'||source?.status==='changed'?'stale':revisionStatus==='unverified'||!fullCoverage||(source&&source.status!=='unchanged')?'unverified':'fresh';
     if(status==='fresh') freshNotes.push({id:note.id,kind:note.kind,title:note.title,summary:note.summary,resourceIds:uniqueSorted(note.resourceIds),...(source?{sourceResourceIds:source.currentResourceIds}:{})});
     return {id:note.id,kind:note.kind,status,reviewedResourceIds:uniqueSorted(note.resourceIds),coveredResourceIds:covered.present,missingResources:missing,changedResources:changed,scopeChanged,scopeValid:covered.valid,...(source?{source}:{})};
   });
