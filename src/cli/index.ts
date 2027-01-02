@@ -16,7 +16,7 @@ import { captureHandoff, checkHandoff, parseHandoffJson } from '../handoff/revie
 import { evaluateContext, formatContextEvaluation, parseContextEvaluationJson, compareContextEvaluations, formatContextComparison } from '../context/evaluation.js';
 import { compareSnapshots, SnapshotComparisonError } from '../project/diff.js';
 import { exportReviewedGodot,GodotExportError } from '../adapters/godot/native.js';
-import { prepareGodotContext } from '../adapters/godot/prepare-context.js';
+import { prepareGodotContext,loadGodotPreviousContext } from '../adapters/godot/prepare-context.js';
 import { prepareUnityContext } from '../adapters/unity/prepare-context.js';
 import { captureUnityTextExport, UnityTextParserUnavailableError } from '../adapters/unity/text-capture.js';
 import { loadUnityExport } from '../adapters/unity/reviewed-export.js';
@@ -104,6 +104,7 @@ Portable workspaces
 Adapters and visualization
   --export-godot <canonical-project-root> <reviewed-selection.json> <new-context.json>
   --prepare-godot-context <canonical-project-root> <reviewed-selection.json> <new-directory> [--index-csharp]
+  --refresh-godot-context <canonical-project-root> <reviewed-selection.json> <prior-kit> <new-directory> [--index-csharp]
   --import-unreal <reviewed-export.json>        Reviewed package manifest; no Editor launch
   --check-unreal-export <reviewed-export.json>  Separate hard/soft package evidence
   --import-unity <reviewed-export.json>
@@ -220,6 +221,10 @@ try {
     console.log(JSON.stringify(result,null,2));if(!result.qualityGatePassed)process.exitCode=2;
   } else if(args[0]==='--prepare-godot-context'&&args[1]&&args[2]&&args[3]&&(args.length===4||args.length===5&&args[4]==='--index-csharp')){
     const report=await prepareGodotContext(args[1],args[2],args[3],{indexCSharp:args[4]==='--index-csharp'});console.log(JSON.stringify(report,null,2));
+  } else if(args[0]==='--refresh-godot-context'&&args[1]&&args[2]&&args[3]&&args[4]&&(args.length===5||args.length===6&&args[5]==='--index-csharp')){
+    const previous=await loadGodotPreviousContext(args[3],args[1],args[4]);
+    const report=await prepareGodotContext(args[1],args[2],args[4],{previous,indexCSharp:args[5]==='--index-csharp'});
+    console.log(JSON.stringify(report,null,2));
   } else if(args[0]==='--export-godot'&&args[1]&&args[2]&&args[3]&&args.length===4){
     const exported=await exportReviewedGodot(args[1],args[2],args[3]);
     console.log(exported.report?JSON.stringify(exported.report,null,2):'Wrote reviewed Godot resource manifest.');

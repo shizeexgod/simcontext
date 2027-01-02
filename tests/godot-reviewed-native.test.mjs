@@ -188,6 +188,23 @@ test('native Godot export stays guarded by selected scene, rules, decoration and
     const diagnosis=JSON.parse(drift.stdout);assert.deepEqual(diagnosis.changedResourceIds,['spawn-rules']);
     assert.deepEqual(diagnosis.reviewResourceIds,['arena','spawn-rules']);
     assert.equal(diagnosis.snapshotId,snapshot.snapshotId);assert.equal(diagnosis.verifiedEngine,false);
+    const oldArtifacts=['manifest.json','source-files.json','inventory.json','preparation.json'].map(f=>[f,readFileSync(join(prepared,f))]);
+    const next=join(dir,'prepared-refresh'),refresh=run('--refresh-godot-context',project,join(fixture,'reviewed-selection.json'),prepared,next);
+    assert.equal(refresh.status,0,refresh.stderr);
+    const comparison=JSON.parse(readFileSync(join(next,'comparison.json')));
+    assert.equal(comparison.beforeSnapshotId,comparison.afterSnapshotId);
+    assert.deepEqual(comparison.rows,[{resourceId:'spawn-rules',added:[],removed:[],changed:['SpawnRules.tres']}]);
+    assert.deepEqual(comparison.impact.roots,['spawn-rules']);assert.deepEqual(comparison.impact.affected,['arena']);
+    assert.equal(comparison.projectConfigChanged,false);
+    assert.equal(run('--check-guarded-manifest',project,join(next,'manifest.json'),join(next,'inventory.json')).status,0);
+    assert.equal(preflight().status,2);
+    for(const [f,bytes] of oldArtifacts)assert.deepEqual(readFileSync(join(prepared,f)),bytes);
+    assert.equal(run('--refresh-godot-context',project,join(fixture,'reviewed-selection.json'),prepared,join(prepared,'nested')).status,1);
+    const foreign=JSON.parse(readFileSync(join(fixture,'reviewed-selection.json')));foreign.project.id='foreign-project';
+    const wrong=join(dir,'foreign.json'),rejected=join(dir,'wrong-project-context');write(wrong,foreign);
+    assert.equal(run('--refresh-godot-context',project,wrong,prepared,rejected).status,1);
+    assert.equal(existsSync(rejected),false);
+
     writeFileSync(rules,original);assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,0);assert.equal(preflight().status,0);
     const config=join(project,'project.godot');writeFileSync(config,Buffer.concat([readFileSync(config),Buffer.from('\n')]));
     assert.equal(run('--guarded-manifest-host-config',project,manifest,inventory).status,1);
@@ -246,6 +263,38 @@ test('native Godot reads reviewed C# scene metadata without Mono; optional synta
       assert.equal(host().status,1);writeFileSync(join(project,'Player.cs'),player);assert.equal(host().status,0);
       writeFileSync(join(project,'Player.cs.uid'),'uid://bba0o2sydwjoq\n\n');assert.equal(host().status,1);
       writeFileSync(join(project,'Player.cs.uid'),'uid://bba0o2sydwjoq\n');assert.equal(host().status,0);
+    }
+    const configOnly=join(dir,'config-only');writeFileSync(join(project,'project.godot'),readFileSync(join(project,'project.godot'),'utf8')+'\n');
+    const changedConfig=run('--refresh-godot-context',project,selected,base,configOnly);
+    assert.equal(changedConfig.status,0,changedConfig.stderr);
+    const configDiff=JSON.parse(readFileSync(join(configOnly,'comparison.json')));
+    assert.equal(configDiff.projectConfigChanged,true);assert.deepEqual(configDiff.rows,[]);
+    assert.deepEqual(configDiff.impact.roots,[]);assert.equal(configDiff.impact.configurationImpactUnclassified,true);
+    if(available){
+      const oldBytes=readFileSync(join(indexed,'navigation-index.json'));
+      const changedPlayer=player.replace('    public int Limit()', '    // revised\n    public int Limit()');
+      writeFileSync(join(project,'Player.cs'),changedPlayer);
+      writeFileSync(join(project,'Rules.cs.uid'),'uid://bba0o2sydwjoa\n');
+      const updated=join(dir,'updated'),reindex=run('--refresh-godot-context',project,selected,indexed,updated);
+      assert.equal(reindex.status,0,reindex.stderr);
+      const report=JSON.parse(reindex.stdout),comparison=JSON.parse(readFileSync(join(updated,'comparison.json')));
+      assert.deepEqual(report.refresh.navigation.reusedFileIds,['rules']);assert.deepEqual(report.refresh.navigation.parsedFileIds,['player']);
+      assert.deepEqual(comparison.rows,[{resourceId:'player',added:[],removed:[],changed:['Player.cs']},{resourceId:'rules',added:['Rules.cs.uid'],removed:[],changed:[]}]);
+      assert.deepEqual(comparison.impact.affected,['scene']);assert.equal(comparison.projectConfigChanged,true);
+      const full=join(dir,'full-new'),fullRun=run('--prepare-godot-context',project,selected,full,'--index-csharp');
+      assert.equal(fullRun.status,0,fullRun.stderr);
+      for(const f of ['manifest.json','inventory.json','navigation-inventory.json','navigation-index.json'])
+        assert.deepEqual(readFileSync(join(updated,f)),readFileSync(join(full,f)));
+      assert.deepEqual(readFileSync(join(indexed,'navigation-index.json')),oldBytes);
+      const fresh=await createGuardedManifestContext(project,parseManifest(readFileSync(join(updated,'manifest.json'))),
+        JSON.parse(readFileSync(join(updated,'inventory.json'))),{sourceNavigation:{inventory:JSON.parse(readFileSync(join(updated,'navigation-inventory.json'))),
+          index:JSON.parse(readFileSync(join(updated,'navigation-index.json')))}});
+      const declaration=await fresh.adapter.invoke('search_source_declarations',{query:'Player.Limit'},new AbortController().signal);
+      assert.deepEqual(declaration.data.matches.map(r=>[r.path,r.startLine]),[['Player.cs',5]]);
+      const damaged=JSON.parse(oldBytes);damaged.indexId='sha256:'+'0'.repeat(64);
+      writeFileSync(join(indexed,'navigation-index.json'),JSON.stringify(damaged));
+      const invalid=join(dir,'invalid-refresh');assert.equal(run('--refresh-godot-context',project,selected,indexed,invalid).status,1);
+      assert.equal(existsSync(invalid),false);
     }
     assert.equal(existsSync(join(project,'Unused.cs')),true);assert.equal(run('--prepare-godot-context',project,selected,base,'--index-csharp').status,1);
   }finally{rmSync(dir,{recursive:true,force:true});}
