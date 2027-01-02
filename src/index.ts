@@ -79,3 +79,5 @@ export type { WorkspacePreparationSelection, WorkspacePreparationOptions } from 
 
 export { prepareUnityEditorContext } from './adapters/unity/prepare-editor-context.js';
 export type { UnityEditorPreparationOptions } from './adapters/unity/prepare-editor-context.js';
+
+export { normalizeHostUsage } from './context/host-usage.js';

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { prepareUnityEditorContext,loadUnityEditorPreviousKit } from '../adapters/unity/prepare-editor-context.js';
 import {runArenaQuickstart} from '../project/arena-quickstart.js';
+import { normalizeHostUsage } from '../context/host-usage.js';
 import { prepareHostEvaluation, checkHostEvaluationArtifacts, evaluateHostReceipts } from '../context/host-evaluation.js';
 import { checkInstallation, DOCTOR_FEATURES, type DoctorFeature } from '../doctor/check.js';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
@@ -69,6 +70,7 @@ Reviewed source and context
   --check-handoff <manifest> <handoff.json> [sourceRevision] [--source-inventory <inventory.json>]
   --evaluate-context <manifest> <cases.json> [--text]
   --compare-context <before> <after> <cases.json> [--text]
+  --normalize-host-usage <redacted-counters.json>
   --prepare-host-evaluation <suite.json> <new-directory>
   --check-host-evaluation-artifacts <suite.json> <artifact-id> <file.json> ...
   --evaluate-host-receipts <suite.json> <receipt.json>
@@ -203,6 +205,9 @@ try {
     console.log(helpText.trimEnd());
   } else if (!args.length || (args.length === 1 && args[0] === '--demo')) {
     serveStdio(() => createServer(new DemoAdapter()));
+  } else if(args[0]==='--normalize-host-usage'&&args[1]&&args.length===2){
+    const result=normalizeHostUsage(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readExplicitJson(args[1]))));
+    console.log(JSON.stringify(result,null,2));if(result.usage.source==='unavailable')process.exitCode=2;
   } else if(args[0]==='--prepare-host-evaluation'&&args[1]&&args[2]&&args.length===3){
     const suite=parseContextEvaluationJson(await readExplicitJson(args[1])),plan=prepareHostEvaluation(suite);
     const directory=resolve(args[2]);
