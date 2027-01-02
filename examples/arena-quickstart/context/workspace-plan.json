@@ -1,0 +1,31 @@
+{
+  "workspaceVersion": 1,
+  "workspace": {
+    "id": "arena-quickstart",
+    "example": true
+  },
+  "modules": [
+    {
+      "id": "server",
+      "projectId": "arena-server-demo",
+      "snapshotId": "sha256:d01cc5457e0d54205a619f1316f868e2bc63371e4b42306d5b28410f71dc95d3"
+    },
+    {
+      "id": "arena",
+      "projectId": "godot-arena",
+      "snapshotId": "sha256:9f5e5a8966630401cc9f1965e3f9e3488fa4cca5860f4bc517e091a83c7b99bb"
+    }
+  ],
+  "links": [
+    {
+      "consumer": {
+        "moduleId": "arena",
+        "resourceId": "arena"
+      },
+      "prerequisite": {
+        "moduleId": "server",
+        "resourceId": "controller"
+      }
+    }
+  ]
+}

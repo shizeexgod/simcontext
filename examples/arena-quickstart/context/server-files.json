@@ -1,0 +1,1 @@
+{"sourceFilesVersion":1,"project":{"id":"arena-server-demo","example":true},"files":[{"id":"rules-file","resourceId":"rules","path":"src/rules.ts"},{"id":"controller-file","resourceId":"controller","path":"src/controller.ts"},{"id":"telemetry-file","resourceId":"telemetry","path":"src/telemetry.ts"}]}

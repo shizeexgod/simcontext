@@ -901,3 +901,35 @@ test('guarded Obsidian memory graph exports note states and links, fresh prose o
   assert.ok(!all(missingDir).includes('untrusted-link'));assert.ok(readFileSync(join(missingDir,'memory/n-decoy-note.md'),'utf8').includes('world/decoy'));
   checkGraph(missingDir);
 }));
+
+test('shipped Arena quickstart works parser-free, verifies known-answer memory and generates usable MCP preview',()=>stage(async({dir})=>{
+  const output=join(dir,'arena-demo'),run=(...flags)=>spawnSync(process.execPath,[cli,'--quickstart-arena',...flags],{encoding:'utf8',timeout:25000});
+  const done=run(output);assert.equal(done.status,0,done.stderr);
+  const report=JSON.parse(done.stdout);
+  assert.equal(report.checkedFiles,7);assert.equal(report.coveredResources,6);assert.equal(report.indexedFiles,0);
+  assert.equal(report.knownAnswerPassed,true);assert.deepEqual(report.relevantNoteIds,['scene-contract','rule-contract']);
+  assert.equal(report.verifiedEngine,false);assert.equal(report.modelInvocations,0);assert.equal(report.hostConfigured,false);
+  assert.ok(!JSON.stringify(report).includes(dir));
+  assert.deepEqual(JSON.parse(readFileSync(join(output,'Quickstart.json'))),report);
+  for(const path of Object.values(report.outputs))assert.ok(existsSync(join(output,path)));
+  const brief=JSON.parse(readFileSync(join(output,report.outputs.task)));
+  assert.deepEqual(brief.memory.rows.map(n=>n.id),report.relevantNoteIds);
+  assert.ok(!JSON.stringify(brief).includes('Independent metrics'));
+  const studio=readFileSync(join(output,report.outputs.studio),'utf8');
+  assert.ok(studio.includes('scene-contract')&&!studio.includes('The Arena depends on the controller'));
+  assert.ok(existsSync(join(output,report.outputs.vault,'Memory.md')));
+  const config=JSON.parse(readFileSync(join(output,report.outputs.mcpPreview))).mcpServers['simcontext-workspace-guarded'];
+  const c=new Client({name:'arena-quickstart-package-test',version:'1.0.0'});
+  try{
+    await c.connect(new StdioClientTransport(config));
+    const query=await c.callTool({name:'get_workspace_task_memory',arguments:{rootIds:['arena/arena']}});
+    assert.deepEqual(WorkspaceOutputs.get_workspace_task_memory.parse(query.structuredContent).rows.map(n=>n.id),report.relevantNoteIds);
+  }finally{await c.close();}
+  assert.equal(run(output).status,1);
+  assert.deepEqual(JSON.parse(readFileSync(join(output,'Quickstart.json'))),report);
+  const invalid=join(dir,'invalid');assert.equal(run(invalid,'--unknown').status,1);assert.equal(existsSync(invalid),false);
+  const optional=join(dir,'indexed'),indexed=run(optional,'--index');
+  const parser=await import('typescript').then(m=>m.default.version==='5.9.3',()=>false);
+  if(parser){assert.equal(indexed.status,0,indexed.stderr);assert.equal(JSON.parse(indexed.stdout).indexedFiles,3);}
+  else{assert.equal(indexed.status,1);assert.equal(existsSync(optional),false);}
+}));

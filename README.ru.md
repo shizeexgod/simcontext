@@ -9,6 +9,20 @@ npm test
 node dist/cli/index.js --check-manifest examples/harbor-project.json
 ```
 
+### Готовый пример Arena за одну команду
+
+После установки проверенного CI-архива:
+
+```sh
+npx --no-install simcontext --quickstart-arena arena-demo
+```
+
+В собранном репозитории: `node dist/cli/index.js --quickstart-arena arena-demo`.
+В новой папке получатся проверенная карта проекта, память, офлайн Studio,
+отдельный vault Obsidian, компактный контекст задачи и предпросмотр MCP.
+По умолчанию не нужен парсер, движок или LLM. Это оригинальные примеры
+Godot и TypeScript, не работающий игровой сервер. [Инструкция](examples/arena-quickstart/README.md).
+
 Для своего проекта подготовьте разрешённый экспорт метаданных по [схеме](schemas/project-manifest.v1.json) и [спецификации](docs/manifest.md). Включайте только намеренно отобранные сведения о ресурсах, фрагменты документации и безопасные настройки. Пример Harbor показывает зависимости core → inventory → jobs → HUD и проверку конфигурации. Он не является действующим сервером.
 
 Команды MCP (выбрать одну, процесс ждёт клиента):

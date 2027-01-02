@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {runArenaQuickstart} from '../project/arena-quickstart.js';
 import { prepareHostEvaluation, checkHostEvaluationArtifacts, evaluateHostReceipts } from '../context/host-evaluation.js';
 import { checkInstallation, DOCTOR_FEATURES, type DoctorFeature } from '../doctor/check.js';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
@@ -77,6 +78,7 @@ Portable workspaces
   --workspace-host-config <plan.json> <module> <manifest> ...
   --inspect-workspace <plan.json> <new-output.html> <module> <manifest> ...
   --export-workspace-bundle <plan.json> <new-bundle.json> <module> <manifest> ...
+  --quickstart-arena <new-directory> [--index]
   --prepare-workspace-context <plan.json> <new-directory> [--previous-bundle <bundle.json>] <module> <root> <manifest> <source-files> ... [--index-module <module> <file-id> ...]
   --guarded-workspace-bundle-host-config <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--baseline-inventory <module> <json> ...] [--task-scope] [--memory <handoff.json>] <module> <root> <inventory.json> ...
   --guarded-workspace-bundle <bundle.json> [--allow-partial-coverage] [--baseline <before.json>] [--baseline-inventory <module> <json> ...] [--task-scope] [--memory <handoff.json>] <module> <root> <inventory.json> ...
@@ -307,6 +309,9 @@ try {
     if(!args[2].toLowerCase().endsWith('.json'))throw new Error('Choose a new bundle JSON filename.');
     writeFileSync(args[2],serializeWorkspaceBundle(plan,selections,navigation),{encoding:'utf8',flag:'wx'});
     console.log('Wrote reviewed workspace bundle.');
+  } else if(args[0]==='--quickstart-arena'){
+    if(!args[1]||args[1].startsWith('--')||!(args.length===2||args.length===3&&args[2]==='--index'))throw new Error('Invalid quickstart arguments.');
+    console.log(JSON.stringify(await runArenaQuickstart(args[1],args[2]==='--index'),null,2));
   } else if(args[0]==='--prepare-workspace-context'&&args[1]&&args[2]){
     const plan=parseWorkspacePlanJson(await readExplicitJson(args[1]));
     let tail=args.slice(3),previousBundleBytes:Uint8Array|undefined;
@@ -671,6 +676,8 @@ try {
     console.error('SimContext: choose a new or empty directory for the Obsidian snapshot. Existing vault files were not overwritten.');
   } else if(args[0]==='--capture-workspace-handoff'||args[0]==='--check-workspace-handoff'||args[0]==='--update-workspace-handoff'){
     console.error('SimContext: workspace handoff requires complete checked module inventories, valid scoped notes and matching reviewed artifacts. Existing outputs are never overwritten.');
+  } else if(args[0]==='--quickstart-arena'){
+    console.error('SimContext: choose a new canonical quickstart directory; --index requires optional TypeScript 5.9.3.');
   } else if(args[0]==='--prepare-workspace-context'&&!(error instanceof SourceParserUnavailableError)&&!(error instanceof CSharpParserUnavailableError)){
     console.error('SimContext: preparation requires exact reviewed module snapshots, complete file selections and a new canonical output outside all project roots.');
   } else if(args[0]==='--inspect-workspace-memory'){

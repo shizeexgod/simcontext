@@ -21,6 +21,20 @@ See [verification scope and reproduction](VERIFICATION.md) and [roadmap](ROADMAP
 
 **Try a verified development build:** From a successful main-branch [CI run](https://github.com/shizeexgod/simcontext/actions/workflows/ci.yml), signed-in GitHub users can download the `simcontext-verified-<commit>` artifact when available. It contains the exact tested npm archive and its verification manifest. [Installation and integrity check](docs/verified-package.md). These short-lived CI artifacts are not npm releases.
 
+**Try the complete Arena workflow:** after installation of the verified archive
+(or `npm run build` in a source checkout):
+
+```sh
+npx --no-install simcontext --quickstart-arena arena-demo
+# Source checkout:
+node dist/cli/index.js --quickstart-arena arena-demo
+```
+
+One command generates a reviewed project map, scoped memory, offline Studio,
+standalone Obsidian vault, bounded task context and local MCP preview from
+an authored Godot + TypeScript fixture. No engine or model required.
+[Quickstart guide](examples/arena-quickstart/README.md).
+
 **Build from source:**
 
 ```sh

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added one-command Arena quickstart shipped in the installable package: original Godot/TypeScript reviewed fixture, exact selected-byte preparation, known-answer scoped memory, offline Studio, standalone Obsidian vault and local MCP preview. Default parser-free; optional declaration index. No external model or engine execution.
+
 - Added guarded standalone Obsidian workspace memory vault: metadata-only note status by default, linked qualified roots and changed evidence, Canvas note edges, explicit fresh-prose opt-in and no stale/missing prose. Existing vaults are never adopted or overwritten.
 
 - Added explicit selective workspace handoff updates with expected prior identity, human-reviewed replacement/addition notes, explicit removals and unchanged bindings for untouched notes. Unreviewed stale notes remain stale and withheld; no automatic prose refresh.
