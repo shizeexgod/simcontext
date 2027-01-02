@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readFileSync,writeFileSync,mkdtempSync,rmSync,cpSync,realpathSync,appendFileSync,mkdirSync,existsSync} from 'node:fs';
-import {join} from 'node:path';
+import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {captureUnityAssetRevision,prepareUnityContext,prepareUnityEditorContext,createGuardedUnityContext,Outputs} from '../dist/index.js';
+import {captureUnityAssetRevision,prepareUnityContext,prepareUnityEditorContext,createGuardedUnityContext,Outputs,verifyUnityNativeSceneFixture,UNITY_NATIVE_SCENE_FIXTURE,UNITY_NATIVE_MOVED_PREFAB} from '../dist/index.js';
 const example=new URL('../examples/unity-reviewed/',import.meta.url);
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const reviewed=readFileSync(new URL('reviewed-export.json',example));
@@ -142,5 +142,44 @@ test('one-step declared Editor envelope preparation validates local guard and ge
     const mismatch=structuredClone(envelope);mismatch.reviewedExport.assets[0].guid='f0000000000000000000000000000001';
     writeFileSync(input,bytes(mismatch));assert.equal(run(refused,'--allow-partial').status,1);assert.equal(existsSync(refused),false);
     await assert.rejects(()=>prepareUnityEditorContext(root,capture,join(root,'unsafe-output')),/outside the project/);
+  }finally{rmSync(base,{recursive:true,force:true});}
+});
+
+test('native scene post-capture loop uses the matching moved project bytes, official MCP and stale refusal (authored fixture only)',async()=>{
+  const {verifyGuardedSceneContext}=await import(new URL('../examples/unity-editor/native-acceptance/run-scene.mjs',import.meta.url));
+  const base=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-scene-loop-'))),project=join(base,'project'),output=join(base,'output');
+  try{
+    mkdirSync(project);mkdirSync(output);
+    const token='authored-fixture-only';writeFileSync(join(project,'simcontext-native-fixture.marker'),token);
+    const ids=Object.fromEntries(Object.keys(UNITY_NATIVE_SCENE_FIXTURE).map((k,i)=>[k,(i+1).toString(16).repeat(32)]));
+    const asset=(k,type,deps)=>({guid:ids[k],path:UNITY_NATIVE_SCENE_FIXTURE[k],type,directDependencies:deps.map(d=>ids[d])});
+    const reviewed=metadata();reviewed.documentation=[];reviewed.project={id:'unity-native-scene-acceptance',name:'Authored test fixture',sdkVersion:'6000.0.1f1',example:true};
+    reviewed.assets=[asset('nodeScript','script',[]),asset('componentScript','script',['nodeScript']),asset('value','scriptable-object',['nodeScript']),
+      asset('decoy','scriptable-object',['nodeScript']),asset('prefab','prefab',['componentScript','value']),asset('scene','scene',['prefab','value'])];
+    const full={editorCaptureVersion:1,collector:'simcontext-unity-editor-v1',dependencyMethod:'AssetDatabase.GetDependencies:false',
+      editorVersion:'6000.0.1f1',reviewedExport:reviewed};
+    const partial=structuredClone(full);partial.reviewedExport.assets=partial.reviewedExport.assets.filter(a=>a.guid!==ids.value);
+    const moved=structuredClone(full);moved.reviewedExport.assets.find(a=>a.guid===ids.prefab).path=UNITY_NATIVE_MOVED_PREFAB;
+    const oracle=verifyUnityNativeSceneFixture(bytes(full),bytes(partial),bytes(moved),'6000.0.1f1');
+    for(const a of moved.reviewedExport.assets){
+      const target=join(project,a.path);mkdirSync(dirname(target),{recursive:true});
+      writeFileSync(target,'Authored selected bytes, not a native scene: '+a.type+'\n');
+      writeFileSync(target+'.meta','fileFormatVersion: 2\nguid: '+a.guid+'\n');
+    }
+    const capture=join(output,'scene-moved.json'),wrong=join(output,'scene-full.json');
+    writeFileSync(capture,bytes(moved));writeFileSync(wrong,bytes(full));
+    const meta=join(project,UNITY_NATIVE_MOVED_PREFAB+'.meta'),original=readFileSync(meta);
+    await assert.rejects(()=>verifyGuardedSceneContext(project,output,capture,oracle,'wrong-marker'),/fixture marker/);
+    await assert.rejects(()=>verifyGuardedSceneContext(project,output,wrong,oracle,token),/CLI check failed/);
+    assert.ok(!existsSync(join(output,'scene-moved-guarded')));
+    const result=await verifyGuardedSceneContext(project,output,capture,oracle,token);
+    assert.equal(result.verifiedEditor,false);assert.equal(result.verifiedLive,false);
+    assert.equal(result.checkedFiles,12);
+    assert.deepEqual(result.knownConsumer,{prefab:'unity-'+ids.prefab,scene:'unity-'+ids.scene});
+    assert.equal(result.staleStartupExitCode,1);assert.equal(result.existingSessionFrozen,true);
+    assert.equal(result.restoredPreviewMatches,true);assert.equal(result.ephemeralPreviewRemoved,true);
+    assert.ok(!existsSync(join(output,'scene-moved-guarded','MCP-preview.json')));
+    assert.deepEqual(readFileSync(meta),original);
+    assert.ok(!JSON.stringify(result).includes(base));
   }finally{rmSync(base,{recursive:true,force:true});}
 });

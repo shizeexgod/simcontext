@@ -161,13 +161,30 @@ npm run test:unity-native-scene -- --unity /absolute/path/to/Unity --version 600
 node node_modules/simcontext/examples/unity-editor/native-acceptance/run-scene.mjs --unity /absolute/path/to/Unity --version 6000.0.1f1 --output /absolute/new-scene-output
 ```
 
+The scene runner also requires local optional `yaml@2.8.3` and
+`@modelcontextprotocol/client@2.6.0` in the same consumer as SimContext.
+A source checkout installs these with the locked dev dependencies; a minimal
+installed consumer can explicitly install them using
+`npm install --ignore-scripts yaml@2.8.3 @modelcontextprotocol/client@2.6.0`.
+The runner checks these prerequisites before launching the Editor.
+
 The runner accepts an existing trusted Unity 6 executable with the exact
 version, uses a fresh disposable project and never modifies an existing
 user project, installs Unity or activates a license. It records all three
-captures, reviewed exports, manifests, move diff and editor log. Only a
-successful observed process, oracle and installed CLI round-trip produce
-`native-scene-report.json`; otherwise the fixture is retained for local
-diagnosis. Do not publish raw Editor logs without review.
+captures, reviewed exports, manifests, move diff and editor log. The
+complete **moved** capture is prepared against the still-existing matching
+local asset and .meta bytes before the disposable project is cleaned up.
+The local official MCP client checks the prefab's known consuming scene.
+A temporary metadata change must make new guarded startup exit 1 while
+the existing session remains frozen; the exact metadata bytes are restored
+and the guarded preview must match again. The ephemeral absolute-path
+preview is removed after success because the disposable project no longer
+exists. The retained `scene-moved-guarded/` is historical evidence only,
+not a runnable context kit. `scene-guarded-loop.json` records these results
+without local absolute paths. Only a successful observed process, oracle,
+installed CLI round-trip and guarded loop produce `native-scene-report.json`;
+otherwise the fixture is retained for local diagnosis. Do not publish raw
+Editor logs or local diagnostic previews without review.
 
 The current shipped candidate passes pinned C# syntax tests and an offline
 synthetic oracle/installed CLI/MCP test. **It has not been compiled or run

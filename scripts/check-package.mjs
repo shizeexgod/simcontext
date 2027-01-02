@@ -488,7 +488,8 @@ test('installed optional revision brief finds actual source-only change without 
   const unityGuardTests=readFileSync(join(root,'tests','unity-guarded-context.test.mjs'),'utf8')
     .replace("from '../dist/index.js'","from 'simcontext'")
     .replace("new URL('../dist/cli/index.js',import.meta.url)","new URL('./node_modules/simcontext/dist/cli/index.js',import.meta.url)")
-    .replace("new URL('../examples/unity-reviewed/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-reviewed/',import.meta.url)");
+    .replace("new URL('../examples/unity-reviewed/',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-reviewed/',import.meta.url)")
+    .replace("new URL('../examples/unity-editor/native-acceptance/run-scene.mjs',import.meta.url)","new URL('./node_modules/simcontext/examples/unity-editor/native-acceptance/run-scene.mjs',import.meta.url)");
   writeFileSync(join(installed,'unity-guarded-context.test.mjs'),unityGuardTests);
   const genericGuardTests=readFileSync(join(root,'tests','guarded-manifest.test.mjs'),'utf8')
     .replace("from '../dist/index.js'","from 'simcontext'")
