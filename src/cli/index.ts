@@ -35,7 +35,7 @@ import { MAX_WORKSPACE_BUNDLE_BYTES,serializeWorkspaceBundle,loadWorkspaceBundle
 import { analyzeGraph } from '../project/graph.js';
 import { generateWorkspaceInspectorHtml,generateWorkspaceRevisionInspectorHtml,generateWorkspaceTaskInspectorHtml,generateWorkspaceFreshnessInspectorHtml,generateWorkspaceMemoryInspectorHtml } from '../inspector/workspace.js';
 import { generateInspectorHtml } from '../inspector/generate.js';
-import { exportWorkspaceObsidianVault } from '../obsidian/workspace.js';
+import { exportWorkspaceObsidianVault, exportWorkspaceMemoryObsidianVault } from '../obsidian/workspace.js';
 import { exportObsidianVault, ObsidianDestinationError } from '../obsidian/export.js';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -116,6 +116,7 @@ Adapters and visualization
   --inspect <manifest.json> [new-output.html]
   --obsidian <manifest.json> [new-vault-directory]
   --export-workspace-obsidian <bundle.json> <new-vault-directory>
+  --export-workspace-memory-obsidian <bundle.json> <handoff.json> <new-vault-directory> [--include-fresh-prose] <module> <root> <inventory> ...
 
 See the local package README and docs for explicit module/index configuration
 and optional parser setup. No arguments starts the synthetic demo MCP server.
@@ -336,6 +337,13 @@ try {
   } else if(args[0]==='--export-workspace-obsidian'&&args[1]&&args[2]&&args.length===3){
     const result=exportWorkspaceObsidianVault(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),args[2]);
     console.log(JSON.stringify(result,null,2));
+  } else if(args[0]==='--export-workspace-memory-obsidian'&&args[1]&&args[2]&&args[3]){
+    const includeFreshProse=args[4]==='--include-fresh-prose';
+    const {selections}=await workspaceByteSelections(args.slice(includeFreshProse?5:4));
+    const result=await exportWorkspaceMemoryObsidianVault(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),selections,
+      parseHandoffJson(await readExplicitJson(args[2])),args[3],{includeFreshProse});
+    console.log(JSON.stringify(result,null,2));
+    if(result.memory&&(result.memory.stale||result.memory.missing))process.exitCode=2;
   } else if(args[0]==='--evaluate-workspace-task-brief'&&args[1]&&args[2]&&args.length===3){
     const report=evaluateWorkspaceTaskBrief(await readExplicitJson(args[1],MAX_WORKSPACE_BUNDLE_BYTES),
       parseContextEvaluationJson(await readExplicitJson(args[2])));
@@ -673,6 +681,8 @@ try {
     console.error('SimContext: choose matching reviewed workspace bundles and, if supplied, complete matching inventories for every module on both revisions.');
   } else if(args[0]==='--check-workspace-freshness'){
     console.error('SimContext: freshness requires one explicit canonical local root and complete matching inventory for each reviewed bundle module.');
+  } else if(args[0]==='--export-workspace-memory-obsidian'){
+    console.error('SimContext: memory vault requires complete freshly checked selections and a new canonical output outside project roots.');
   } else if(args[0]==='--export-workspace-obsidian'){
     console.error('SimContext: workspace vault export requires a valid reviewed bundle and a new directory with an existing parent.');
   } else if(args[0]==='--evaluate-workspace-task-brief'){
