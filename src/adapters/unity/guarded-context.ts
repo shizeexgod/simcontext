@@ -28,7 +28,8 @@ export function validateUnityNavigationInventory(baseline:ReturnType<typeof vali
  * Compare selected bytes once, validate exact static navigation bindings,
  * then construct an ordinary in-memory read-only snapshot adapter. */
 export async function createGuardedUnityContext(root:string,reviewedBytes:Uint8Array,baselineInput:unknown,
-  options:{allowPartial?:boolean;sourceNavigation?:{inventory:unknown;index:unknown}}={}){
+  options:{allowPartial?:boolean;sourceNavigation?:{inventory:unknown;index:unknown};handoff?:{artifact:unknown;sourceRevision?:string}}={}){
+  const handoff=options.handoff?structuredClone(options.handoff):undefined;
   const baseline=validateUnityAssetRevision(baselineInput);
   const report=await checkUnityAssetRevision(root,reviewedBytes,baselineInput);
   if(!report.allFresh)throw new UnityGuardError('Reviewed Unity assets or metadata changed. Run --check-unity-asset-revision, review changes, and refresh the baseline before starting.');
@@ -39,10 +40,12 @@ export async function createGuardedUnityContext(root:string,reviewedBytes:Uint8A
   const navigation=options.sourceNavigation? validateUnityNavigationInventory(baseline,reviewedBytes,options.sourceNavigation):undefined;
   // No project root or filesystem callback is stored in the adapter.
   // The regular constructor also validates index identity and inventory binding.
-  const adapter=new SnapshotAdapter(snapshot,'local-manifest',navigation?{sourceNavigation:navigation}:undefined);
+  const adapter=new SnapshotAdapter(snapshot,'local-manifest',navigation||handoff?{...(navigation?{sourceNavigation:navigation}:{}),
+    ...(handoff?{handoff:handoff.artifact,sourceInventory:baseline.inventory,...(handoff.sourceRevision?{sourceRevision:handoff.sourceRevision}:{}),
+      completeHandoffSourceScope:true}:{})}:undefined);
   return {adapter,report:{schema:'simcontext-unity-startup-guard/v1' as const,
     evidence:'startup-selected-local-byte-check' as const,verifiedLive:false as const,verifiedEditor:false as const,
     revisionId:baseline.revisionId,snapshotId:snapshot.snapshotId,graphValid:graph.valid,
     partialAllowed:options.allowPartial===true,missingReferences:graph.missing.length,
-    sourceNavigation:!!navigation,capabilities:adapter.capabilities}};
+    sourceNavigation:!!navigation,...(handoff?{sourceBoundHandoff:true}:{}),capabilities:adapter.capabilities}};
 }

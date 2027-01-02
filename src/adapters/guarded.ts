@@ -58,7 +58,8 @@ export type GuardedManifestCheck=Awaited<ReturnType<typeof checkGuardedManifest>
 /** Explicit local file byte check at startup for any reviewed manifest.
  * The returned adapter contains the immutable metadata/index only; no watcher or file tool. */
 export async function createGuardedManifestContext(root:string,snapshot:Snapshot,baselineInput:unknown,
-  options:{allowPartialCoverage?:boolean;sourceNavigation?:{inventory:unknown;index:unknown}}={}){
+  options:{allowPartialCoverage?:boolean;sourceNavigation?:{inventory:unknown;index:unknown};handoff?:{artifact:unknown;sourceRevision?:string}}={}){
+  const handoff=options.handoff?structuredClone(options.handoff):undefined;
   // Preserve early metadata/coverage refusal before any local file inspection.
   const description=describeBaseline(snapshot,baselineInput);
   const {baseline,graph,covered,unmapped}=description;
@@ -79,10 +80,12 @@ export async function createGuardedManifestContext(root:string,snapshot:Snapshot
     }
     navigation={inventory,index:options.sourceNavigation.index};
   }
-  const adapter=new SnapshotAdapter(snapshot,'local-manifest',navigation?{sourceNavigation:navigation}:undefined);
+  const adapter=new SnapshotAdapter(snapshot,'local-manifest',navigation||handoff?{...(navigation?{sourceNavigation:navigation}:{}),
+    ...(handoff?{handoff:handoff.artifact,sourceInventory:baseline,...(handoff.sourceRevision?{sourceRevision:handoff.sourceRevision}:{}),
+      completeHandoffSourceScope:true}:{})}:undefined);
   return {adapter,report:{schema:'simcontext-manifest-startup-guard/v1' as const,evidence:'startup-selected-local-byte-check' as const,
     verifiedLive:false as const,verifiedEngine:false as const,snapshotId:snapshot.snapshotId,inventoryId:baseline.inventoryId,
     checkedFiles:baseline.files.length,coveredResources:covered.size,totalResources:snapshot.manifest.resources.length,
     unmappedResourceIds:unmapped,partialCoverageAllowed:options.allowPartialCoverage===true,
-    sourceNavigation:!!navigation,capabilities:adapter.capabilities}};
+    sourceNavigation:!!navigation,...(handoff?{sourceBoundHandoff:true}:{}),capabilities:adapter.capabilities}};
 }

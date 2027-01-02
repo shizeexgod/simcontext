@@ -139,3 +139,49 @@ prior kit. If no C# scripts remain selected, prepare a new unindexed kit.
 The prior kit is read only, the destination must not exist or be nested
 inside it, and no host config is edited. Comparisons are evidence of
 reviewed selections, not runtime compatibility or measured AI savings.
+
+### Carry reviewed agent decisions across guarded revisions
+
+A new session can reuse only the still-current project memory. Prepare a
+reviewed note file (`reviewedNotesVersion: 1`, matching project ID and
+example flag, with bounded decision/handoff entries and explicit resource
+IDs), then capture it against a checked kit:
+
+```sh
+simcontext --capture-guarded-manifest-handoff /canonical/godot/project /absolute/old-context/manifest.json /absolute/old-context/inventory.json reviewed-notes.json > reviewed-handoff.json
+simcontext --guarded-manifest-host-config /canonical/godot/project /absolute/new-context/manifest.json /absolute/new-context/inventory.json --handoff reviewed-handoff.json
+```
+
+Capture checks actual selected local files before printing the source-bound
+artifact. Start the new session from the reviewed preview. Ask the MCP tool
+`get_agent_briefing` for `handoff: { resourceIds: ["arena"] }`, or
+`handoff: {}` for the bounded fresh projection. Optional
+`--source-navigation <inventory.json> <index.json>` can still coexist
+with the full handoff inventory: each indexed path, resource and body
+fingerprint must match the full checked revision.
+
+For Unity, use the corresponding capture/host preview with the full
+asset revision (including selected adjacent metas):
+
+```sh
+simcontext --capture-guarded-unity-handoff /canonical/unity/project /absolute/old-context/reviewed-export.json /absolute/old-context/revision.json reviewed-notes.json > reviewed-handoff.json
+simcontext --guarded-unity-host-config /canonical/unity/project /absolute/new-context/reviewed-export.json /absolute/new-context/revision.json --handoff reviewed-handoff.json
+```
+
+The preview contains paths only, not note text. No model is invoked. No
+host settings or project files are written by the command. Redirect
+capture output to a new file rather than overwriting a previous artifact.
+
+At actual guarded startup, the selected file bytes are rechecked before
+evaluating the old handoff against the **new full** checked inventory.
+Every resource in a note's declared prerequisite closure must be covered
+by file fingerprints on both revisions. Changed, missing or uncovered
+scopes do not contribute prose. Metadata-only handoff artifacts are not
+accepted by these guarded commands. A selected Godot `project.godot`
+change is conservatively treated as an environment change for every note;
+its inventory association alone does not establish resource coverage.
+Optional recorded Git revision markers require `--revision <sha>` and
+remain caller-declared, not Git-verified. Approved notes are untrusted data,
+not instructions. An already running session is frozen; restart after
+refresh. This is scoped revision evidence, not proof of gameplay, semantic
+correctness, or all-project completeness.

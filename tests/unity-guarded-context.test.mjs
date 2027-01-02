@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {Client} from '@modelcontextprotocol/client';
 import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
-import {captureUnityAssetRevision,prepareUnityContext,prepareUnityEditorContext,createGuardedUnityContext,Outputs,verifyUnityNativeSceneFixture,UNITY_NATIVE_SCENE_FIXTURE,UNITY_NATIVE_MOVED_PREFAB} from '../dist/index.js';
+import {captureUnityAssetRevision,parseManifest,parseUnityExport,prepareUnityContext,prepareUnityEditorContext,createGuardedUnityContext,Outputs,verifyUnityNativeSceneFixture,UNITY_NATIVE_SCENE_FIXTURE,UNITY_NATIVE_MOVED_PREFAB} from '../dist/index.js';
 const example=new URL('../examples/unity-reviewed/',import.meta.url);
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const reviewed=readFileSync(new URL('reviewed-export.json',example));
@@ -268,3 +268,40 @@ test('Unity refresh accepts a metadata-only prior kit, requires explicit partial
     assert.ok(existsSync(join(indexed,'index.json')));assert.equal(JSON.parse(addIndex.stdout).refresh.navigation,null);
   }finally{rmSync(base,{recursive:true,force:true});}
 });
+
+
+test('Unity guarded memory uses full asset and meta revision alongside optional static C# subset', {timeout:90000},withProject(async root=>{
+ const {exportPath,baselinePath,baseline}=await initial(root),out=join(root,'prepared');
+ await prepareUnityContext(root,reviewed,out);
+ const nav=['--source-navigation',join(out,'inventory.json'),join(out,'index.json')];
+ const snapshot=parseManifest(bytes(parseUnityExport(reviewed)));
+ const id=i=>'unity-'+metadata().assets[i].guid;
+ const notes={reviewedNotesVersion:1,project:{id:snapshot.manifest.project.id,example:true},notes:[
+   {id:'scene-note',kind:'handoff',title:'Scene note',summary:'Reviewed scene depends on prefab and scripts.',resourceIds:[id(0)]},
+   {id:'spawner-note',kind:'decision',title:'Spawner note',summary:'Reviewed spawner remains unchanged.',resourceIds:[id(2)]}
+ ]},notePath=join(root,'notes.json'),handoff=join(root,'handoff.json');
+ writeFileSync(notePath,bytes(notes));
+ const captured=exec(['--capture-guarded-unity-handoff',root,exportPath,baselinePath,notePath]);assert.equal(captured.status,0,captured.stderr);
+ const saved=JSON.parse(captured.stdout);assert.equal(saved.sourceInventory.inventoryId,baseline.inventory.inventoryId);writeFileSync(handoff,captured.stdout);
+ const host=['--guarded-unity-host-config',root,exportPath,baselinePath,...nav,'--handoff',handoff];
+ const preview=exec(host);assert.equal(preview.status,0,preview.stderr);
+ assert.deepEqual(JSON.parse(preview.stdout).mcpServers['simcontext-unity'].args,[cli,'--guarded-unity',root,exportPath,baselinePath,...nav,'--handoff',handoff]);
+ const first=new Client({name:'unity-memory-old',version:'1.0.0'}),next=new Client({name:'unity-memory-new',version:'1.0.0'});
+ const brief=async(c)=>Outputs.get_agent_briefing.parse((await c.callTool({name:'get_agent_briefing',arguments:{handoff:{}}})).structuredContent).data.handoff;
+ try{
+   await first.connect(new StdioClientTransport(JSON.parse(preview.stdout).mcpServers['simcontext-unity']));
+   const old=await brief(first);assert.deepEqual(old.notes.map(n=>n.id),['scene-note','spawner-note']);
+   const query=await first.callTool({name:'search_source_declarations',arguments:{query:'Movement.ReadWalkSpeed'}});
+   assert.equal(Outputs.search_source_declarations.parse(query.structuredContent).data.matches[0].startLine,7);
+   appendFileSync(join(root,metadata().assets[1].path+'.meta'),'\n');
+   assert.equal(exec(host).status,1);assert.equal(exec(['--capture-guarded-unity-handoff',root,exportPath,baselinePath,notePath]).status,1);
+   assert.deepEqual(await brief(first),old);
+   const revised=await captureUnityAssetRevision(root,reviewed);writeFileSync(baselinePath,bytes(revised));
+   // Only a non-script .meta changed, so the original static declaration subset still matches.
+   const updated=exec(host);assert.equal(updated.status,0,updated.stderr);
+   await next.connect(new StdioClientTransport(JSON.parse(updated.stdout).mcpServers['simcontext-unity']));
+   const fresh=await brief(next);assert.deepEqual(fresh.counts,{fresh:1,stale:1,missing:0,unverified:0});
+   assert.deepEqual(fresh.notes.map(n=>n.id),['spawner-note']);assert.ok(!JSON.stringify(fresh).includes('Reviewed scene depends on prefab and scripts.'));
+   assert.equal(exec([...host,'--handoff',handoff]).status,1);
+ }finally{await next.close();await first.close();}
+}));
