@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFileSync,writeFileSync,mkdtempSync,rmSync,cpSync,realpathSync,appendFileSync,mkdirSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync,cpSync,realpathSync,appendFileSync,mkdirSync,existsSync,readdirSync,renameSync} from 'node:fs';
 import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {fileURLToPath} from 'node:url';
@@ -181,5 +181,90 @@ test('native scene post-capture loop uses the matching moved project bytes, offi
     assert.ok(!existsSync(join(output,'scene-moved-guarded','MCP-preview.json')));
     assert.deepEqual(readFileSync(meta),original);
     assert.ok(!JSON.stringify(result).includes(base));
+  }finally{rmSync(base,{recursive:true,force:true});}
+});
+
+test('incremental Unity Editor refresh preserves the previous kit and reuses only matching C# declaration rows',async()=>{
+  const base=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-unity-refresh-'))),root=join(base,'project');
+  try{
+    mkdirSync(root);cpSync(fileURLToPath(new URL('Assets/',example)),join(root,'Assets'),{recursive:true});
+    const data=metadata();data.project.sdkVersion='6000.0.1f1';
+    const envelope={editorCaptureVersion:1,collector:'simcontext-unity-editor-v1',dependencyMethod:'AssetDatabase.GetDependencies:false',
+      editorVersion:'6000.0.1f1',reviewedExport:data};
+    const capture=join(base,'capture.json'),old=join(base,'v1');writeFileSync(capture,bytes(envelope));
+    const initial=exec(['--prepare-unity-editor-context',root,capture,old,'--index']);assert.equal(initial.status,0,initial.stderr);
+    const oldFiles=Object.fromEntries(readdirSync(old).map(name=>[name,readFileSync(join(old,name))]));
+    const refresh=(prior,out,...flags)=>exec(['--refresh-unity-editor-context',root,capture,prior,out,...flags]);
+    const unchanged=join(base,'unchanged'),same=refresh(old,unchanged);assert.equal(same.status,0,same.stderr);
+    const sameReport=JSON.parse(same.stdout);
+    assert.equal(sameReport.refresh.changedResources,0);assert.equal(sameReport.refresh.navigation.reusedFileIds.length,2);
+    assert.deepEqual(sameReport.refresh.navigation.parsedFileIds,[]);
+    assert.deepEqual(readFileSync(join(unchanged,'index.json')),oldFiles['index.json']);
+    assert.equal(readJson(join(unchanged,'comparison.json')).allFresh,true);
+    // Move one declared prefab preserving its GUID, and edit one C# source.
+    const prefab=data.assets.find(a=>a.type==='prefab'),movement=data.assets.find(a=>a.path.endsWith('Movement.cs'));
+    const originalPrefab=join(root,prefab.path);prefab.path='Assets/Prefabs/MovedPlayer.prefab';
+    renameSync(originalPrefab,join(root,prefab.path));renameSync(originalPrefab+'.meta',join(root,prefab.path+'.meta'));
+    const source=join(root,movement.path);writeFileSync(source,'// reviewed edit\n'+readFileSync(source,'utf8'));
+    writeFileSync(capture,bytes(envelope));
+    const next=join(base,'v2'),updated=refresh(old,next);assert.equal(updated.status,0,updated.stderr);
+    const report=JSON.parse(updated.stdout);assert.equal(report.verifiedEditor,false);assert.equal(report.verifiedLive,false);
+    assert.equal(report.refresh.changedResources,2);
+    const nav=report.refresh.navigation;
+    assert.deepEqual(nav.parsedFileIds,['script-'+movement.guid]);assert.equal(nav.reusedFileIds.length,1);
+    assert.equal(report.refresh.baselineRevisionId,JSON.parse(initial.stdout).revisionId);
+    const comparison=readJson(join(next,'comparison.json'));
+    assert.equal(comparison.rows.find(r=>r.resourceId==='unity-'+prefab.guid).status,'moved');
+    assert.deepEqual(comparison.rows.find(r=>r.resourceId==='unity-'+movement.guid).changedFields,['asset-bytes']);
+    assert.ok(comparison.impact.affected.includes('unity-'+data.assets[0].guid));
+    assert.ok(!JSON.stringify(report).includes(base));assert.ok(!JSON.stringify(comparison).includes(base));
+    const rebuilt=join(base,'rebuilt'),full=exec(['--prepare-unity-editor-context',root,capture,rebuilt,'--index']);
+    assert.equal(full.status,0,full.stderr);
+    assert.deepEqual(readFileSync(join(next,'index.json')),readFileSync(join(rebuilt,'index.json')));
+    assert.deepEqual(readFileSync(join(next,'revision.json')),readFileSync(join(rebuilt,'revision.json')));
+    const stale=exec(['--guarded-unity-host-config',root,join(old,'reviewed-export.json'),join(old,'revision.json')]);
+    assert.equal(stale.status,1);
+    const c=new Client({name:'unity-refresh-fresh-mcp',version:'1.0.0'});
+    try{
+      await c.connect(new StdioClientTransport(readJson(join(next,'MCP-preview.json')).mcpServers['simcontext-unity']));
+      const found=await c.callTool({name:'search_source_declarations',arguments:{query:'Movement.ReadWalkSpeed'}});
+      assert.equal(found.isError??false,false);
+      assert.equal(Outputs.search_source_declarations.parse(found.structuredContent).data.matches[0].startLine,8);
+    }finally{await c.close();}
+    assert.equal(refresh(old,old).status,1);assert.equal(refresh(old,join(old,'nested')).status,1);
+    assert.deepEqual(Object.fromEntries(readdirSync(old).map(name=>[name,readFileSync(join(old,name))])),oldFiles);
+    // Prior artifacts are trusted reviewed inputs; malformed or incomplete pairs never silently rebuild.
+    const bad=join(base,'bad');cpSync(old,bad,{recursive:true});writeFileSync(join(bad,'index.json'),'{}');
+    const denied=join(base,'denied');assert.equal(refresh(bad,denied).status,1);assert.equal(existsSync(denied),false);
+    rmSync(join(bad,'index.json'));assert.equal(refresh(bad,denied).status,1);assert.equal(existsSync(denied),false);
+    const badProject=structuredClone(envelope);badProject.reviewedExport.project.id='different-project';writeFileSync(capture,bytes(badProject));
+    assert.equal(refresh(old,denied).status,1);assert.equal(existsSync(denied),false);
+    writeFileSync(capture,bytes(envelope));
+    rmSync(join(root,movement.path+'.meta'));
+    assert.equal(refresh(old,denied).status,1);assert.equal(existsSync(denied),false);
+  }finally{rmSync(base,{recursive:true,force:true});}
+});
+
+test('Unity refresh accepts a metadata-only prior kit, requires explicit partial opt-in, and can add C# indexing',async()=>{
+  const base=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-unity-metadata-refresh-'))),root=join(base,'project');
+  try{
+    mkdirSync(root);cpSync(fileURLToPath(new URL('Assets/',example)),join(root,'Assets'),{recursive:true});
+    const data=metadata();data.project.sdkVersion='6000.0.1f1';
+    const envelope={editorCaptureVersion:1,collector:'simcontext-unity-editor-v1',dependencyMethod:'AssetDatabase.GetDependencies:false',
+      editorVersion:'6000.0.1f1',reviewedExport:data};
+    const capture=join(base,'capture.json'),old=join(base,'v1');writeFileSync(capture,bytes(envelope));
+    const initial=exec(['--prepare-unity-editor-context',root,capture,old]);assert.equal(initial.status,0,initial.stderr);
+    data.assets.splice(1,1);writeFileSync(capture,bytes(envelope));
+    const next=join(base,'v2'),refresh=(dest,...flags)=>exec(['--refresh-unity-editor-context',root,capture,old,dest,...flags]);
+    assert.equal(refresh(next).status,1);assert.ok(!existsSync(next));
+    const partial=refresh(next,'--allow-partial');assert.equal(partial.status,2,partial.stderr);
+    const report=JSON.parse(partial.stdout);assert.equal(report.refresh.navigation,null);assert.equal(report.indexedScripts,0);
+    assert.equal(report.graphValid,false);assert.equal(report.missingReferences,2);
+    const comparison=readJson(join(next,'comparison.json'));
+    assert.equal(comparison.rows.filter(r=>r.status==='removed-from-selection').length,1);
+    assert.equal(comparison.impact.graphComplete,false);assert.equal(existsSync(join(next,'index.json')),false);
+    const indexed=join(base,'indexed'),addIndex=refresh(indexed,'--allow-partial','--index');
+    assert.equal(addIndex.status,2,addIndex.stderr);assert.equal(JSON.parse(addIndex.stdout).indexedScripts,2);
+    assert.ok(existsSync(join(indexed,'index.json')));assert.equal(JSON.parse(addIndex.stdout).refresh.navigation,null);
   }finally{rmSync(base,{recursive:true,force:true});}
 });

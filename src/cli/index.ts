@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { prepareUnityEditorContext } from '../adapters/unity/prepare-editor-context.js';
+import { prepareUnityEditorContext,loadUnityEditorPreviousKit } from '../adapters/unity/prepare-editor-context.js';
 import {runArenaQuickstart} from '../project/arena-quickstart.js';
 import { prepareHostEvaluation, checkHostEvaluationArtifacts, evaluateHostReceipts } from '../context/host-evaluation.js';
 import { checkInstallation, DOCTOR_FEATURES, type DoctorFeature } from '../doctor/check.js';
@@ -116,6 +116,7 @@ Adapters and visualization
   --guarded-unity <root> <reviewed-export.json> <baseline.json> [--allow-partial] [--source-navigation <inventory> <index>]
   --capture-unity-text <canonical-root> <selection.json> <new-reviewed-candidate.json>
   --prepare-unity-editor-context <canonical-root> <editor-capture.json> <new-directory> [--index] [--allow-partial]
+  --refresh-unity-editor-context <canonical-root> <new-capture.json> <prior-kit> <new-directory> [--index] [--allow-partial]
   --prepare-unity-context <canonical-root> <reviewed-export.json> <new-directory>
   --inspect <manifest.json> [new-output.html]
   --obsidian <manifest.json> [new-vault-directory]
@@ -273,15 +274,18 @@ try {
     const report=await checkUnityAssetRevision(args[1],await readExplicitJson(args[2]),
       parseUnityAssetRevisionJson(await readExplicitJson(args[3],MAX_WORKSPACE_BUNDLE_BYTES)));
     console.log(JSON.stringify(report,null,2));if(!report.allFresh)process.exitCode=2;
-  } else if(args[0]==='--prepare-unity-editor-context'){
-    if(!args[1]||!args[2]||!args[3])throw new Error('Choose root, Editor capture and new output.');
+  } else if(args[0]==='--prepare-unity-editor-context'||args[0]==='--refresh-unity-editor-context'){
+    const refreshing=args[0]==='--refresh-unity-editor-context';
+    const out=refreshing?args[4]:args[3];
+    if(!args[1]||!args[2]||!args[3]||!out)throw new Error('Choose root, Editor capture, previous kit for refresh, and new output.');
     let index=false,allowPartial=false;
-    for(const flag of args.slice(4)){
+    for(const flag of args.slice(refreshing?5:4)){
       if(flag==='--index'&&!index)index=true;
       else if(flag==='--allow-partial'&&!allowPartial)allowPartial=true;
       else throw new Error('Unexpected Unity preparation option.');
     }
-    const result=await prepareUnityEditorContext(args[1],await readExplicitJson(args[2]),args[3],{index,allowPartial});
+    const previous=refreshing?await loadUnityEditorPreviousKit(args[3],args[1],out):undefined;
+    const result=await prepareUnityEditorContext(args[1],await readExplicitJson(args[2]),out,{index,allowPartial,...(previous?{previous}:{})});
     console.log(JSON.stringify(result,null,2));if(!result.graphValid)process.exitCode=2;
   } else if(args[0]==='--prepare-unity-context'&&args[1]&&args[2]&&args[3]&&args.length===4){
     const report=await prepareUnityContext(args[1],await readExplicitJson(args[2]),args[3]);
@@ -716,8 +720,8 @@ try {
     console.error('SimContext: invalid reviewed workspace inputs. Select complete explicit pinned module/manifest pairs with matching project, snapshot and example status; select matching complete inventory/index pairs for distinct reviewed modules and a present qualified module/resource ID for impact.');
   } else if(error instanceof SourceParserUnavailableError||error instanceof CSharpParserUnavailableError) {
     console.error('SimContext: '+error.message);
-  } else if(args[0]==='--prepare-unity-editor-context'){
-    console.error('SimContext: choose an explicit reviewed Editor envelope, matching local Assets and meta files, a new output outside the project, and optional pinned parsers.');
+  } else if(args[0]==='--prepare-unity-editor-context'||args[0]==='--refresh-unity-editor-context'){
+    console.error('SimContext: choose an explicit reviewed Editor envelope, matching local Assets and meta files, an intact same-project previous kit for refresh, a new output outside the project, and optional pinned parsers.');
   } else if(args[0]==='--prepare-unity-context'){
     console.error('SimContext: cannot prepare reviewed Unity C# context. Select a canonical root, reviewed metadata with portable existing .cs files, a supported static index and a new destination directory.');
   } else if(args[0]==='--refresh-source-index'||args[0]==='--index-source'||args[0]==='--search-source'){
