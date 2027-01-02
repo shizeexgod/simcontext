@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {prepareHostEvaluation,checkHostEvaluationArtifacts,evaluateHostReceipts} from '../dist/index.js';
+import {prepareHostEvaluation,checkHostEvaluationArtifacts,evaluateHostReceipts,normalizeHostUsage} from '../dist/index.js';
 const example=new URL('../examples/csharp-pong-review/',import.meta.url);
 const suitePath=fileURLToPath(new URL('host-evaluation-suite.json',example));
 const suite=()=>JSON.parse(readFileSync(suitePath,'utf8'));
@@ -127,4 +127,40 @@ test('connector availability, actual use and source-read are distinct operator o
   assert.equal(unverified.totalCandidateCorrect,28);
   const contradictory=observations(s);contradictory.runs.find(o=>o.mode==='candidate').connector.successfulCalls[0].count=999;
   assert.throws(()=>evaluateHostReceipts(s,contradictory),/Contradictory/);
+});
+
+
+const scope={usageEvidenceVersion:1,hostVersion:'fixture-1',completeObservation:true,freshSession:true,noDelegation:true,counterSemanticsConfirmed:true};
+test('Claude redacted unique-message counters include cache components once and fail closed on conflicting duplicate',()=>{
+ const row={id:'message-1',uncachedInput:110,cacheRead:1200,cacheCreation:300,output:20};
+ const evidence={...scope,format:'claude-message-usage',messages:[row,{...row},{id:'message-2',uncachedInput:10,cacheRead:100,cacheCreation:0,output:15}]};
+ const normalized=normalizeHostUsage(evidence);
+ assert.deepEqual(normalized.usage,{source:'host-reported',scope:'whole-session',countingMethod:'claude-unique-message-input-sum-v1',inputTokens:1720,outputTokens:35});
+ assert.deepEqual(normalized.rawCounters,{uncachedInput:120,cacheRead:1300,cacheCreation:300,output:35,uniqueMessages:2,duplicateRows:1});
+ assert.equal(normalized.verifiedHost,false);assert.ok(!JSON.stringify(normalized).includes('message-1'));
+ const conflicting=structuredClone(evidence);conflicting.messages[1].output=21;
+ assert.deepEqual(normalizeHostUsage(conflicting).usage,{source:'unavailable'});
+ for(const flag of ['freshSession','completeObservation','noDelegation','counterSemanticsConfirmed'])
+   assert.equal(normalizeHostUsage({...evidence,[flag]:false}).usage.source,'unavailable');
+ assert.throws(()=>normalizeHostUsage({...evidence,transcript:'private data not accepted'}));
+});
+test('Codex reported inclusive input is not increased by cache, partial or contradictory scope is unavailable',()=>{
+ const evidence={...scope,format:'codex-single-turn-usage',completedTurns:1,inputIncludesCached:true,
+   reportedInput:2000,cachedInput:1600,reportedOutput:100,reasoningOutput:40};
+ const normalized=normalizeHostUsage(evidence);assert.deepEqual(normalized.usage,{source:'host-reported',scope:'whole-session',countingMethod:'codex-single-turn-reported-input-inclusive-v1',inputTokens:2000,outputTokens:100});
+ for(const change of [{completedTurns:2},{inputIncludesCached:false},{cachedInput:2001},{reasoningOutput:101},{reportedInput:null},{counterSemanticsConfirmed:false}])
+   assert.equal(normalizeHostUsage({...evidence,...change}).usage.source,'unavailable');
+ assert.equal(normalizeHostUsage({...evidence,reportedInput:null,cachedInput:null}).usage.inputTokens,null);
+ const s=suite(),receipt=observations(s);receipt.runs[0].usage=normalized.usage;
+ receipt.runs[1].usage=normalizeHostUsage({...evidence,reportedInput:1800}).usage;
+ assert.deepEqual(evaluateHostReceipts(s,receipt).pairs[0].inputTokens,{method:normalized.usage.countingMethod,baseline:2000,candidate:1800,delta:-200});
+ const local=mkdtempSync(join(tmpdir(),'simcontext-usage-'));
+ try{
+  const path=join(local,'redacted.json');writeFileSync(path,JSON.stringify(evidence));
+  const result=exec(['--normalize-host-usage',path]);assert.equal(result.status,0,result.stderr);assert.deepEqual(JSON.parse(result.stdout),normalized);
+  writeFileSync(path,JSON.stringify({...evidence,completedTurns:0}));
+  const unknown=exec(['--normalize-host-usage',path]);assert.equal(unknown.status,2);assert.equal(JSON.parse(unknown.stdout).usage.source,'unavailable');
+  writeFileSync(path,JSON.stringify({...evidence,rawTranscript:'not permitted'}));
+  const invalid=exec(['--normalize-host-usage',path]);assert.equal(invalid.status,1);assert.equal(invalid.stdout,'');
+ }finally{rmSync(local,{recursive:true,force:true});}
 });

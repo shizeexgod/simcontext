@@ -188,3 +188,46 @@ suite/prompt/revision/context/order observations; no score is emitted.
 The bundled test runs use synthetic observation records to validate arithmetic,
 wrong-answer rejection, incomplete/mixed-host trials, stale pins, CLI output
 and absent counters. They do **not** execute Claude, Codex or any provider.
+
+### Normalize redacted counters before scoring
+
+Use the offline CLI `simcontext --normalize-host-usage redacted-counters.json`
+to obtain a compatible `usage` receipt object. This is an explicit reviewed
+numeric input format, **not** a parser of proprietary session logs. Freeze
+your exact host version and counter definition before the first pair.
+Do not feed full transcripts, prompts, API keys or account details.
+Retain raw categories privately to make cache accounting auditable.
+
+The common fields are `usageEvidenceVersion: 1`, `hostVersion`,
+`completeObservation`, `freshSession`, `noDelegation`, and
+`counterSemanticsConfirmed`. All four declarations must be true to
+produce comparable counters; unknown scope returns unavailable (exit 2).
+The CLI does not attest any of these declarations.
+
+- `format: "claude-message-usage"` accepts only reviewed numeric
+  `messages` rows: local unique `id`, `uncachedInput`, `cacheRead`,
+  `cacheCreation`, `output`. Include every distinct final message usage
+  exactly once, or identical duplicate observations of the same message;
+  conflicting duplicates are refused. Do not mix final aggregate and
+  per-message data. When the installed host version is confirmed to use
+  the documented Anthropic usage semantics, input is the sum of these
+  three input categories, not just uncached input.
+- `format: "codex-single-turn-usage"` requires
+  `completedTurns: 1` and `inputIncludesCached: true`, with
+  `reportedInput`, `cachedInput`, `reportedOutput`, `reasoningOutput`
+  (nonnegative integers or null when unavailable). Use this only if the
+  exact installed host confirms an inclusive input counter for the
+  completed whole session. Cached input and reasoning output are
+  components, never added again. Inconsistent components or additional
+  turns cannot be silently normalized.
+
+Copy only the returned `usage` object to the receipt and keep the
+redacted `rawCounters` separately. A new session does not mean a cold
+provider prefix cache. Use the same counter definition, version and
+settings in both arms; if the counters differ or are ambiguous, use
+unavailable and still score answers. No claim about subscription limits,
+money, token savings across providers, or actual model execution is made.
+See [Anthropic cache usage](https://platform.claude.com/docs/en/build-with-claude/prompt-caching),
+[agent usage accounting](https://code.claude.com/docs/en/agent-sdk/cost-tracking),
+[Codex non-interactive events](https://learn.chatgpt.com/docs/non-interactive-mode)
+and [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching).
