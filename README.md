@@ -4,18 +4,19 @@
 
 SimContext is a provider-neutral, local-first development context toolkit for simulation, game server, and multiplayer projects. It exposes a standard MCP interface intended for compatible clients, including Claude Code and Codex. No proprietary engine, no paid cloud, no LLM of its own.
 
-**Current development candidate: 0.16.0-preview.7.** Install the verified CI archive when available; this is not a claim of npm registry publication.
+**Current development candidate: 0.16.0-preview.8.** Install the verified CI archive when available; this is not a claim of npm registry publication.
 
 The current source provides:
 - Versioned **Project Context Manifests**, deterministic graphs, local adaptive context and reviewed known-answer quality gates.
 - **Read-only MCP**: ten default single-manifest tools; separate optional modular-workspace tools with qualified IDs, up to 8 modules and 128 resources.
 - Reviewed **source fingerprints and static declarations** for TypeScript/JavaScript and C#, with optional capture parsers and parser-free search. No source bodies, semantic call graph or filesystem commands exposed through MCP.
-- **Portable workspace bundles**, before/after comparison, task-scope unions, scoped declaration search, reviewed handoff freshness and bounded Markdown/JSON task briefs.
-- Offline **Studio HTML inspector** with dependency graph, declaration search, revision review and task scope; no desktop release yet.
+- **Portable workspace bundles**, complete reviewed before/after file evidence, task scopes, incremental preparation, scoped and freshness-aware shared memory, selective note maintenance and bounded task briefs.
+- Offline **Studio HTML inspector** with dependency graph, declaration search, revision review, task scopes and reviewed note-status panels; no desktop release yet.
 - **Godot 4** native reviewed metadata exporter and independent lobby slice; optional **Unity serialized-text** candidate capture plus one-step C# context preparation. Independent Mirror prefab/script proof, not a verified Unity Editor integration.
-- Module-qualified **Obsidian** vault/Canvas export, local parser diagnostics, installed-package and official MCP stdio tests, and pinned Linux native Godot CI.
+- Module-qualified **Obsidian** vault/Canvas export including guarded memory states, local parser diagnostics, installed-package and official MCP stdio tests, and pinned Linux native Godot CI.
+- Experimental **Unreal** reviewed package importer and optional Editor Python collector source candidate (mocked registry tests only; actual Editor execution pending).
 
-See [verification scope and reproduction](VERIFICATION.md) and [roadmap](ROADMAP.md) for what is actually supported versus planned.
+See [verification scope and reproduction](VERIFICATION.md), [roadmap](ROADMAP.md), and [independent pilot guide](docs/pilot.md) for what is actually supported versus planned.
 
 ## Quickstart
 
@@ -64,6 +65,8 @@ node dist/cli/index.js --host-config examples/harbor-project.json
 Review the manifest and preview before adding the entry to your MCP host. See [docs/host-setup.md](docs/host-setup.md).
 
 ### Your own project
+
+Start with one small reviewed, developer-owned project slice. See the [pilot guide](docs/pilot.md) for how to validate source coverage, memory freshness, and comparable agent outcomes without sending private files or assuming token savings.
 
 Create an explicit JSON export that matches [docs/manifest.md](docs/manifest.md) and [schemas/project-manifest.v1.json](schemas/project-manifest.v1.json). Only include metadata you explicitly allow. No recursive scanning, no shell, no live server connection.
 

@@ -77,3 +77,50 @@ status are not current release assertions.
 - Additional optional Unity scene/prefab/move fixture candidate uses the existing reviewed collector. Pinned C# syntax, synthetic required-ref/omission/identity/move-diff oracle, prepared new project and actual installed CLI/MCP round-trip tests pass. Actual Unity Editor compilation and native execution remain pending, so no native scene proof is claimed.
 
 - Workspace handoff captures reviewed notes against a complete selected-byte preflight and qualified prerequisite closure. Tests prove dependent notes become stale on cross-module changes while independent notes remain available, missing roots and rewired graphs are recognized, stale prose is withheld, tampered identities and incomplete/stale inputs refuse, and CLI outputs are exclusive. These are local reviewed data checks, not model memory or whole-project truth.
+
+
+## Preview.8 workflow evidence and remaining gates
+
+The new [one-command Arena quickstart](examples/arena-quickstart/README.md)
+is a small authored, reviewed Godot scene and TypeScript policy example,
+not a live integration. Source and installed package workflows check
+seven explicit files covering six resources. The optional declaration
+index selects three TS files; the parser-free mode still provides the
+reviewed graph, memory, task export, Studio and Obsidian. The local
+known-answer memory test expects only the two task-relevant notes.
+
+The following checks are reproducible in the source and independently
+installed-package suites; no actual model or app run is inferred:
+
+- One-step guarded preparation, complete resource mapping, incremental
+  declaration row reuse only for exact matching selected bytes, and an
+  independent full-capture equality oracle.
+- Task-qualified shared notes, explicit selective replacements/removals
+  pinned to the previous handoff; untouched stale/missing note bindings
+  are not silently refreshed and their prose is withheld from agents.
+- Portable complete before/after inventories detect non-indexed resources
+  even if the bundle identity is unchanged. Guarded MCP can expose that
+  comparison after a complete current byte preflight; sessions remain
+  static and no source file content is served.
+- Metadata-only offline memory inspector and standalone Obsidian vault,
+  optional fresh prose with escaping, strict output directory behavior,
+  qualified note links and Canvas referential integrity. The Obsidian
+  application was not run. The recent inspector event-handler tests use
+  a minimal DOM contract, not native visual proof for every new panel.
+- Optional Unreal Python collector only uses the explicitly selected
+  package metadata contract; its injected-registry tests and portable
+  importer tests are not actual Unreal Editor execution.
+
+| Capability | Evidence boundary |
+| --- | --- |
+| Node SDK/CLI and MCP | source and clean installed-package tests; actual local official MCP client, not a model-backed host |
+| Godot | pinned native 4.8 Linux exporter and independent reviewed slices; no gameplay or C# runtime proof |
+| Unity | reviewed text/metadata, syntax navigation and prepared native fixture candidate; actual Editor compilation/run pending |
+| Unreal | reviewed importer, source collector and mocked registry contract tests; actual Editor run pending |
+| Studio/Obsidian | local HTML/Markdown/Canvas artifacts and structural/interaction checks; no native desktop or live synchronization claim |
+| Context efficiency | deterministic local projection/token and known-answer evidence; actual model usage and quality comparison pending |
+
+A successful CI run for a particular Git revision and retained archive
+is the source for that build's exact verification status. Do not
+interpret this document or the version as registry publication.
+To establish real developer value, use the [independent pilot protocol](docs/pilot.md).

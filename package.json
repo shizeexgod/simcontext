@@ -1,6 +1,6 @@
 {
   "name": "simcontext",
-  "version": "0.16.0-preview.7",
+  "version": "0.16.0-preview.8",
   "description": "Provider-neutral development context SDK for simulation, game server, and multiplayer projects. Versioned manifests, deterministic resource graphs, adaptive context, and a safe read-only MCP gateway.",
   "type": "module",
   "license": "MIT",
