@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-No changes yet.
+- Added one-step guarded preparation from an explicitly reviewed Unity Editor envelope, exact asset/meta byte revision, optional static C# declaration index, and safe local MCP preview. No actual Editor execution is claimed.
 
 ## 0.16.0-preview.8 — development candidate (not published to the npm registry)
 

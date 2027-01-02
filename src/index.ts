@@ -76,3 +76,6 @@ export { evaluateWorkspaceTaskMemory } from './project/memory-evaluation.js';
 
 export { prepareWorkspaceContext } from './project/prepare-workspace.js';
 export type { WorkspacePreparationSelection, WorkspacePreparationOptions } from './project/prepare-workspace.js';
+
+export { prepareUnityEditorContext } from './adapters/unity/prepare-editor-context.js';
+export type { UnityEditorPreparationOptions } from './adapters/unity/prepare-editor-context.js';
