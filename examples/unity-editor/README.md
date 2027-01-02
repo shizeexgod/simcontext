@@ -8,10 +8,15 @@ actual Unity capture.
 
 ## Install and use on an authorized Unity 6 installation
 
-1. In a disposable copy or otherwise reviewed Unity project, copy
-   `Editor/SimContextCaptureWindow.cs` into a new folder such as
-   `Assets/SimContext/Editor/`. Do not overwrite project scripts. Let the
+1. In a disposable copy or otherwise reviewed Unity 6 project, use Package
+   Manager → **Add package from disk** and choose the
+   [`com.flov.simcontext/package.json`](com.flov.simcontext/package.json) from
+   a writable local copy of the package folder (shipped in the npm archive).
+   This is the standard Editor-only UPM package candidate, with no runtime
+   assembly or dependencies. Its preview version is independent of the Node
+   SDK. Do not also use the earlier manually copied bridge script. Let the
    Editor compile it; resolve any compilation issues before proceeding.
+   See [package instructions](com.flov.simcontext/README.md).
 2. In the Project window select 1–32 assets (not folders or scene objects).
    Choose **Tools → SimContext → Review selected assets**. Enter a stable
    project ID and safe display label; leave Public example off unless this is
@@ -100,8 +105,8 @@ After extracting the reviewed export, [capture/check the selected local asset an
 The optional runner creates a fresh disposable project containing four
 authored ScriptableObjects (Root → Middle → Leaf, Decoy unrelated) and one
 script. It imports them with a **trusted already installed, licensed Unity
-6 Editor** that the operator selects. It creates full and omit-Leaf
-captures through the same bridge used by the Editor window, validates
+6 Editor** that the operator selects. It embeds the exact shipped Editor-only package in the disposable project,
+then creates full and omit-Leaf captures through the same bridge used by the Editor window, validates
 direct vs transitive edges, stable GUIDs, complete vs partial selected
 graph, and round-trips both through the local installed CLI. The
 ScriptableObject fixture avoids renderer/scene default assets; a full

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Explicit, opt-in native acceptance. Never downloads or licenses Unity.
-import {mkdirSync,mkdtempSync,copyFileSync,writeFileSync,readFileSync,realpathSync,statSync,existsSync,rmSync,readdirSync} from 'node:fs';
+import {mkdirSync,mkdtempSync,copyFileSync,cpSync,writeFileSync,readFileSync,realpathSync,statSync,existsSync,rmSync,readdirSync} from 'node:fs';
 import {join,resolve,isAbsolute,dirname} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {tmpdir} from 'node:os';
@@ -31,7 +31,8 @@ export function prepareProject(project,version,token){
   writeFileSync(join(project,'simcontext-native-fixture.marker'),token,{flag:'wx'});
   copyFileSync(join(here,'AcceptanceNode.cs'),join(project,'Assets','SimContextNativeFixture','AcceptanceNode.cs'));
   copyFileSync(join(here,'AcceptanceBatch.cs'),join(project,'Assets','SimContextNativeFixture','Editor','AcceptanceBatch.cs'));
-  copyFileSync(join(here,'..','Editor','SimContextCaptureWindow.cs'),join(project,'Assets','SimContextNativeFixture','Editor','SimContextCaptureWindow.cs'));
+  // Exercise the actual shipped local package, not a second copied bridge.
+  cpSync(join(here,'..','com.flov.simcontext'),join(project,'Packages','com.flov.simcontext'),{recursive:true,errorOnExist:true,force:false});
 }
 const writeJson=(path,data)=>writeFileSync(path,JSON.stringify(data,null,2)+'\n',{encoding:'utf8',flag:'wx'});
 export function cliCheck(args,expected){

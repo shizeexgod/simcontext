@@ -12,6 +12,49 @@ const example=new URL('../examples/unity-editor/',import.meta.url);
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const runner=new URL('native-acceptance/run.mjs',example);
 const version='6000.0.1f1';
+const packageSource=fileURLToPath(new URL('com.flov.simcontext/',example));
+const packageFiles=['CHANGELOG.md','CHANGELOG.md.meta','Editor.meta','Editor/FloV.SimContext.Editor.asmdef',
+  'Editor/FloV.SimContext.Editor.asmdef.meta','Editor/SimContextCaptureWindow.cs',
+  'Editor/SimContextCaptureWindow.cs.meta','LICENSE.md','LICENSE.md.meta','README.md','README.md.meta','package.json','package.json.meta'];
+function listFiles(directory,prefix=''){
+  return readdirSync(directory,{withFileTypes:true}).flatMap(entry=>{
+    assert.ok(entry.isFile()||entry.isDirectory(),'Unexpected package entry: '+entry.name);
+    const path=prefix+entry.name;
+    return entry.isDirectory()?listFiles(join(directory,entry.name),path+'/'):[path];
+  }).sort();
+}
+function assertEmbeddedPackage(root){
+  const destination=join(root,'Packages','com.flov.simcontext');
+  assert.deepEqual(listFiles(destination),packageFiles);
+  for(const file of packageFiles)
+    assert.deepEqual(readFileSync(join(destination,file)),readFileSync(join(packageSource,file)),file);
+}
+test('local UPM package is an Editor-only preview with a single bridge and stable asset metadata',()=>{
+  assert.deepEqual(listFiles(packageSource),packageFiles);
+  const manifest=JSON.parse(readFileSync(join(packageSource,'package.json'),'utf8'));
+  assert.equal(manifest.name,'com.flov.simcontext');
+  assert.match(manifest.version,/^0\.\d+\.\d+-preview\.\d+$/);
+  assert.equal(manifest.unity,'6000.0');
+  assert.equal(manifest.license,'MIT');
+  assert.deepEqual(manifest.dependencies,{});
+  const asm=JSON.parse(readFileSync(join(packageSource,'Editor','FloV.SimContext.Editor.asmdef'),'utf8'));
+  assert.equal(asm.name,'FloV.SimContext.Editor');
+  assert.deepEqual(asm.includePlatforms,['Editor']);
+  assert.deepEqual(asm.excludePlatforms,[]);
+  assert.deepEqual(asm.references,[]);
+  assert.equal(asm.autoReferenced,true);
+  assert.equal(asm.allowUnsafeCode,false);
+  assert.equal(asm.noEngineReferences,false);
+  const guids=packageFiles.filter(f=>f.endsWith('.meta')).map(f=>{
+    const text=readFileSync(join(packageSource,f),'utf8');
+    const match=/^guid: ([0-9a-f]{32})$/m.exec(text);
+    assert.ok(match,f);assert.ok(text.startsWith('fileFormatVersion: 2\n'));
+    return match[1];
+  });
+  assert.equal(new Set(guids).size,guids.length);
+  assert.match(readFileSync(join(packageSource,'LICENSE.md'),'utf8'),/MIT License/);
+});
+
 const ids=Object.fromEntries(Object.keys(UNITY_NATIVE_FIXTURE).map((k,i)=>[k,(i+1).toString(16).repeat(32)]));
 const asset=(k,type,deps)=>({guid:ids[k],path:UNITY_NATIVE_FIXTURE[k],type,directDependencies:deps.map(d=>ids[d])});
 function full(){const fixture=JSON.parse(readFileSync(new URL('synthetic-editor-capture.json',example),'utf8'));
@@ -54,7 +97,8 @@ test('portable prepared project is minimal and isolated; runner refuses bad opti
     assert.equal(readFileSync(join(root,'ProjectSettings','ProjectVersion.txt'),'utf8'),'m_EditorVersion: '+version+'\n');
     assert.equal(readFileSync(join(root,'simcontext-native-fixture.marker'),'utf8'),'synthetic-marker');
     assert.deepEqual(readdirSync(join(root,'Assets','SimContextNativeFixture')).sort(),['AcceptanceNode.cs','Editor']);
-    assert.deepEqual(readdirSync(join(root,'Assets','SimContextNativeFixture','Editor')).sort(),['AcceptanceBatch.cs','SimContextCaptureWindow.cs']);
+    assert.deepEqual(readdirSync(join(root,'Assets','SimContextNativeFixture','Editor')).sort(),['AcceptanceBatch.cs']);
+    assertEmbeddedPackage(root);
     assert.throws(()=>prepareProject(root,version,'other'),/empty/);
     // Existing output fails before executable launch. No fake Editor is run.
     const denied=spawnSync(process.execPath,[fileURLToPath(runner),'--unity',process.execPath,'--version',version,'--output',root],{encoding:'utf8',timeout:10000});
@@ -123,7 +167,8 @@ test('second fixture prepares only authored files and portable scene graph round
   try{
     prepareSceneProject(root,version,'synthetic-marker');
     assert.deepEqual(readdirSync(join(root,'Assets','SimContextNativeFixture')).sort(),['AcceptanceNode.cs','Editor','SceneAcceptanceComponent.cs']);
-    assert.deepEqual(readdirSync(join(root,'Assets','SimContextNativeFixture','Editor')).sort(),['AcceptanceBatch.cs','SceneAcceptanceBatch.cs','SimContextCaptureWindow.cs']);
+    assert.deepEqual(readdirSync(join(root,'Assets','SimContextNativeFixture','Editor')).sort(),['AcceptanceBatch.cs','SceneAcceptanceBatch.cs']);
+    assertEmbeddedPackage(root);
     const denied=spawnSync(process.execPath,[fileURLToPath(runner),'--unity',process.execPath,'--version',version,'--output',root],{encoding:'utf8',timeout:10000});
     assert.equal(denied.status,1);assert.equal(existsSync(join(root,'native-scene-report.json')),false); // no fake Editor launched
     const captures=sceneCaptures(),report=verifyUnityNativeSceneFixture(...captures.map(bytes),version),file=join(root,'manifest.json');

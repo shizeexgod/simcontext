@@ -1,0 +1,15 @@
+{
+  "name": "com.flov.simcontext",
+  "version": "0.1.0-preview.1",
+  "displayName": "SimContext Editor Bridge",
+  "description": "Review and export selected Unity asset metadata for local SimContext context preparation. Editor-only preview; native Unity acceptance pending.",
+  "unity": "6000.0",
+  "license": "MIT",
+  "dependencies": {},
+  "keywords": [
+    "context",
+    "editor",
+    "mcp",
+    "game-development"
+  ]
+}
