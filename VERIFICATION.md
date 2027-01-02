@@ -59,6 +59,7 @@ status are not current release assertions.
 
 - Installation doctor checks actual synthetic TS/JS, C# and YAML parser readiness. Fresh minimal package tests show optional peers absent; explicit peers pass, and intentionally altered YAML metadata/C# grammar in an isolated disposable consumer yield mismatch/failure while portable functions remain available. No host/Editor readiness claim.
 
+- Unity guarded kit refresh tests the same reviewed project, GUID-preserving move, changed/unchanged script index rows, full rebuild parity, stale old startup, fresh official MCP query, and metadata-only/partial graph behavior; no native Editor or real host token claim.
 - The Unity scene acceptance post-capture loop is tested on an authored fixture: matching moved asset/.meta bytes, local MCP known consumer, refusal of a fresh stale startup, stable running session and exact byte restoration. The opt-in native runner invokes the same loop before disposable cleanup; no actual Unity Editor launch is asserted.
 - The Unity local UPM package has a single Editor-only bridge source, an Editor-restricted assembly definition, stable unique asset metadata, no package dependencies, and is copied intact by the opt-in acceptance fixtures. Static package validation is not Unity import or compilation.
 - Unity Editor bridge C# syntax parses with the pinned grammar; portable declared capture envelope rejects invalid/oversized inputs and preserves direct/missing references through the official MCP stdio client. No Editor compilation, launch, or actual imported-path capture is asserted.

@@ -7,6 +7,23 @@ import {createUnitySourceSelection} from './prepare-context.js';
 export class UnityGuardError extends Error {
   constructor(message:string){super(message);this.name='UnityGuardError';}
 }
+/** Check the exact static C# file mapping and body fingerprints against a
+ * reviewed asset revision, without reading either the old or current project. */
+export function validateUnityNavigationInventory(baseline:ReturnType<typeof validateUnityAssetRevision>,
+  reviewedBytes:Uint8Array,sourceNavigation:{inventory:unknown;index:unknown}){
+  const expected=createUnitySourceSelection(reviewedBytes);
+  const inventory=inventoryForSnapshot(baseline.selected.snapshot,sourceNavigation.inventory);
+  if(expected.snapshot.snapshotId!==baseline.selected.snapshot.snapshotId||inventory.files.length!==expected.sourceFiles.files.length)
+    throw new UnityGuardError('Static C# inventory must cover exactly the reviewed script assets.');
+  for(const file of inventory.files){
+    const choice=expected.sourceFiles.files.find(f=>f.id===file.id);
+    const asset=baseline.inventory.files.find(f=>f.id===file.resourceId+'-body');
+    if(!choice||choice.path!==file.path||choice.resourceId!==file.resourceId||!asset||
+    asset.resourceId!==file.resourceId||asset.path!==file.path||file.digest!==asset.digest||file.bytes!==asset.bytes)
+    throw new UnityGuardError('Static C# inventory does not match the reviewed asset revision. Refresh declaration navigation.');
+  }
+  return {inventory,index:sourceNavigation.index};
+}
 /** The startup caller explicitly chooses every file and the canonical project root.
  * Compare selected bytes once, validate exact static navigation bindings,
  * then construct an ordinary in-memory read-only snapshot adapter. */
@@ -19,21 +36,7 @@ export async function createGuardedUnityContext(root:string,reviewedBytes:Uint8A
   const graph=analyzeGraph(snapshot.manifest.resources);
   if(!graph.valid&&(!options.allowPartial||graph.cycles.length||graph.duplicates.length))
     throw new UnityGuardError('Reviewed Unity graph is incomplete or cyclic. Resolve missing references or explicitly use --allow-partial for missing references only.');
-  let navigation:typeof options.sourceNavigation;
-  if(options.sourceNavigation){
-    const expected=createUnitySourceSelection(reviewedBytes);
-    const inventory=inventoryForSnapshot(snapshot,options.sourceNavigation.inventory);
-    if(expected.snapshot.snapshotId!==snapshot.snapshotId||inventory.files.length!==expected.sourceFiles.files.length)
-      throw new UnityGuardError('Static C# inventory must cover exactly the reviewed script assets.');
-    for(const file of inventory.files){
-      const choice=expected.sourceFiles.files.find(f=>f.id===file.id);
-      const asset=baseline.inventory.files.find(f=>f.id===file.resourceId+'-body');
-      if(!choice||choice.path!==file.path||choice.resourceId!==file.resourceId||!asset||
-        asset.resourceId!==file.resourceId||asset.path!==file.path||file.digest!==asset.digest||file.bytes!==asset.bytes)
-        throw new UnityGuardError('Static C# inventory does not match the reviewed asset revision. Refresh declaration navigation.');
-    }
-    navigation={inventory,index:options.sourceNavigation.index};
-  }
+  const navigation=options.sourceNavigation? validateUnityNavigationInventory(baseline,reviewedBytes,options.sourceNavigation):undefined;
   // No project root or filesystem callback is stored in the adapter.
   // The regular constructor also validates index identity and inventory binding.
   const adapter=new SnapshotAdapter(snapshot,'local-manifest',navigation?{sourceNavigation:navigation}:undefined);

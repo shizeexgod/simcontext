@@ -33,6 +33,26 @@ If the artifact records a source marker, append `--revision <full-current-commit
 
 Examples below follow official host documentation; configuration remains an explicit user action and has not been performed in verification.
 
+Claude Code (one reviewed session, no persistent server registration):
+
+After reviewing the generated Unity `MCP-preview.json` command and absolute
+paths, open an authorized local Claude Code session, optionally using:
+
+```sh
+claude --strict-mcp-config --mcp-config "/absolute/path/new-kit/MCP-preview.json"
+```
+
+See the [official Claude Code CLI reference](https://code.claude.com/docs/en/cli-reference).
+This option selects the explicitly supplied MCP configuration rather than
+the normal configured servers; provider-managed policy and built-in services
+still apply. It does not change the user's normal settings or bypass any approval.
+Use `/mcp` to check the connection, then request a known reviewed result (e.g.
+`Movement.ReadWalkSpeed` on the authored example, line 7 before the example
+edit). After refreshing the kit, start a new session against the new preview;
+do not rely on an old in-memory connection. The workflow is documented, not
+a verified authenticated Claude Code model run. Codex uses its own TOML
+configuration, not this JSON command.
+
 Claude Code (local project-scoped config):
 ```sh
 claude mcp add --transport stdio --scope local simcontext -- node "/absolute/path/simcontext/dist/cli/index.js" --manifest "/absolute/path/reviewed-project.json"
