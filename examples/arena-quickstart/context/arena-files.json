@@ -1,0 +1,30 @@
+{
+  "sourceFilesVersion": 1,
+  "project": {
+    "id": "godot-arena",
+    "example": true
+  },
+  "files": [
+    {
+      "id": "arena",
+      "resourceId": "arena",
+      "path": "Arena.tscn"
+    },
+    {
+      "id": "decor",
+      "resourceId": "decor",
+      "path": "Decor.tres"
+    },
+    {
+      "id": "spawn-rules",
+      "resourceId": "spawn-rules",
+      "path": "SpawnRules.tres"
+    },
+    {
+      "id": "project-config",
+      "resourceId": "arena",
+      "path": "project.godot"
+    }
+  ],
+  "snapshotId": "sha256:9f5e5a8966630401cc9f1965e3f9e3488fa4cca5860f4bc517e091a83c7b99bb"
+}

@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 1,
+  "project": {"id":"arena-server-demo","name":"Reviewed Arena Server","sdkVersion":"example-1.0","example":true},
+  "resources": [
+    {"id":"rules","kind":"configuration","version":"1","description":"Caps the number of players and spawn slots","dependencies":[]},
+    {"id":"controller","kind":"server-script","version":"1","description":"Admits players only below the configured cap","dependencies":["rules"]},
+    {"id":"telemetry","kind":"shared","version":"1","description":"Independent metric formatting example","dependencies":[]}
+  ],
+  "documentation":[{"id":"spawn-policy","language":"en","title":"Reviewed spawn policy","excerpt":"chooseSpawnLimit returns the smaller non-negative player and spawn-slot caps. The controller enforces that result. The Arena link in the workspace is an illustrative review relationship, not a live runtime integration."}],
+  "config":{"name":"arena-server-demo","tickRate":20,"maxPlayers":8,"resources":["rules","controller","telemetry"]},
+  "policy":{"tickRate":{"min":10,"max":60},"maxPlayers":{"min":1,"max":32}}
+}

@@ -1,0 +1,11 @@
+{
+  "workspaceNotesVersion": 1,
+  "workspace": {"id":"arena-quickstart","example":true},
+  "notes": [
+    {"id":"scene-contract","kind":"decision","title":"Arena admission contract","summary":"The Arena depends on the controller for the reviewed admission limit and on the scene spawn rules. Review the complete dependency chain before changing player capacity. This is an illustrative graph relationship, not a running server integration.","rootIds":["arena/arena"]},
+    {"id":"rule-contract","kind":"handoff","title":"Reviewed spawn cap","summary":"chooseSpawnLimit returns the smaller non-negative player and spawn-slot caps. Review both the rule and its consumers before changing the cap.","rootIds":["server/rules"]},
+    {"id":"decor-contract","kind":"decision","title":"Independent palette","summary":"The decorative palette is independent of admission and spawn limits. Preserve its resource identity when changing visual appearance only.","rootIds":["arena/decor"]},
+    {"id":"telemetry-contract","kind":"handoff","title":"Independent metrics","summary":"The metric formatting example is separate from the reviewed admission graph. Do not treat its formatting as evidence of runtime performance or player count.","rootIds":["server/telemetry"]},
+    {"id":"mixed-review","kind":"handoff","title":"Two independent areas","summary":"This note combines the Arena admission graph and the decorative palette. Review both before using this combined note.","rootIds":["arena/arena","arena/decor"]}
+  ]
+}
