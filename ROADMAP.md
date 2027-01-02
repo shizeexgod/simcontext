@@ -25,6 +25,8 @@
 
 - 0.16.0-preview.7 development candidate — offline freshness inspector, selected native Godot C# scene references and optional syntax index with UID coverage, opt-in Unity scene/prefab/move native fixture candidate (actual Editor execution pending).
 
+- 0.16.0-preview.8 development candidate — integrated guarded workspace preparation/refresh, task-scoped shared memory, selective note review, full non-indexed revision evidence through MCP, offline memory inspector, guarded Obsidian memory graph, and one-command packaged Arena workflow. Includes optional Unreal reviewed metadata import and Editor Python collector source candidate; actual Unity/Unreal Editor runs, independent adoption and real model-host trials remain pending.
+
 ## Near-term
 
 - Evaluate practical source navigation with real tasks; explore semantic navigation and evaluate optional static MCP search against representative developer tasks
@@ -32,7 +34,7 @@
 - Compile and test the shipped selected-asset Unity Editor bridge candidate on an authorized Unity installation; extend C# syntax navigation with validated real developer tasks
 - Pilot reviewed exports on small, independent developer-owned projects
 - Run the shipped offline paired host protocol with authorized real interactive hosts; extend independent task suites and compare observed tokens/quality separately from local projection measurements
-- Contribution examples and issue templates
+- Collect pilot results using the [independent pilot protocol](docs/pilot.md) and contribution templates.
 
 ## Later
 
@@ -62,7 +64,7 @@ Engine parity is staged, not an assumption:
   Start with the authored direct-dependency fixture, then scene/prefab
   coverage, imported identity changes and a real project. Keep syntax
   navigation distinct from semantic C# references.
-- **Unreal Engine:** experimental [reviewed package importer](docs/unreal-reviewed.md) on a synthetic fixture; actual separate opt-in native exporter remains future work after the Unity and Godot flows are stable. Start from officially
+- **Unreal Engine:** experimental [reviewed package importer](docs/unreal-reviewed.md) on a synthetic fixture; an opt-in Editor Python collector source candidate exists (registry contract tested with injected mocks, not an actual Editor run). Continue with officially
   supported Editor/Asset Registry export interfaces, not undocumented
   binary assets, and require an independent authored fixture and
   real installed-engine proof before claiming support.

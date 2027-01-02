@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+No changes yet.
+
+## 0.16.0-preview.8 — development candidate (not published to the npm registry)
+
+- Consolidated the completed workspace memory workflow and added an independent pilot and contribution guide. No public registry release or native desktop/Unity/Unreal claim.
+
 - Added one-command Arena quickstart shipped in the installable package: original Godot/TypeScript reviewed fixture, exact selected-byte preparation, known-answer scoped memory, offline Studio, standalone Obsidian vault and local MCP preview. Default parser-free; optional declaration index. No external model or engine execution.
 
 - Added guarded standalone Obsidian workspace memory vault: metadata-only note status by default, linked qualified roots and changed evidence, Canvas note edges, explicit fresh-prose opt-in and no stale/missing prose. Existing vaults are never adopted or overwritten.
