@@ -1,0 +1,12 @@
+{
+  "name": "FloV.SimContext.Editor",
+  "rootNamespace": "SimContext.EditorBridge",
+  "references": [],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "autoReferenced": true,
+  "noEngineReferences": false
+}

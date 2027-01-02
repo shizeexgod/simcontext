@@ -171,7 +171,7 @@ Run `simcontext --doctor` for [local parser readiness](docs/host-setup.md#check-
 
 ### Unity Editor workflow
 
-Optional [Editor-only C# bridge candidate](examples/unity-editor/README.md) provides reviewed selected-asset preview, direct imported dependency capture, validation and comparison with serialized text evidence. C# syntax and portable contract are tested, not an Editor build/run.
+Optional [local Editor-only UPM package candidate](examples/unity-editor/README.md) (install via Add package from disk; no extra copy of the bridge) provides reviewed selected-asset preview, direct imported dependency capture, validation and comparison with serialized text evidence. C# syntax and portable contract are tested, not an Editor build/run.
 
 [Unity asset revision checks](docs/unity-asset-revision.md) track reviewed local asset/.meta byte drift separately from dependency metadata; an independent real Mirror slice verified declared impact. Opt-in [guarded Unity MCP startup](docs/unity-asset-revision.md#guarded-mcp-startup-reject-stale-agent-inputs) rejects stale asset revisions or incompatible C# indexes. A running MCP stays immutable.
 

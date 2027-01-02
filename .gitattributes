@@ -8,3 +8,6 @@ examples/unity-reviewed/Assets/Scripts/*.cs text eol=lf
 examples/csharp-pong-review/manifest.json text eol=lf
 examples/csharp-pong-review/inventory.json text eol=lf
 examples/csharp-pong-review/index.json text eol=lf
+
+# Stable UPM package assets and GUID metadata across Windows/Unix.
+examples/unity-editor/com.flov.simcontext/** text eol=lf
