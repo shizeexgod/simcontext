@@ -231,3 +231,41 @@ See [Anthropic cache usage](https://platform.claude.com/docs/en/build-with-claud
 [agent usage accounting](https://code.claude.com/docs/en/agent-sdk/cost-tracking),
 [Codex non-interactive events](https://learn.chatgpt.com/docs/non-interactive-mode)
 and [OpenAI prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching).
+
+### Prepare an isolated local first-pair kit
+
+Once you have the exact reviewed source slice and its applicable license,
+prepare both arms with a single offline command:
+
+```sh
+simcontext --prepare-host-smoke-kit examples/csharp-pong-review/host-evaluation-suite.json /canonical/pong-slice examples/csharp-pong-review/manifest.json examples/csharp-pong-review/inventory.json examples/csharp-pong-review/index.json /canonical/pong-slice/LICENSE.md /absolute/new-smoke-kit
+```
+
+The source must match the pinned manifest, inventory and declaration
+index. The command captures only the reviewed ordinary source files, checks
+their byte fingerprints, copies identical source bytes and the explicitly
+selected license into two separate directories, validates both selections
+and the candidate static index using the normal guard, and generates an
+operator-only smoke prompt, paired plan, empty receipt and candidate MCP
+preview. It does not copy the scoring rubric or unselected source files.
+The source is never executed and no host is started or configured.
+The license is copied for attribution, not interpreted as a grant of rights.
+
+Keep the operator/context folders outside the host's working root.
+For the first arm set the host's working root to `baseline`, disable
+SimContext and project memory, provide only the common smoke prompt.
+For the second arm set its working root to `candidate`, enable only the
+reviewed MCP preview from the operator folder, and use the same prompt.
+The tool does not enforce OS sandbox isolation: explicitly verify that
+the host cannot read the sibling arm, scoring suite, old receipts or answer
+key. Review all paths and settings before launch. If the host cannot
+support the required isolation or the exact version/counter scope is
+unclear, report that limitation rather than claiming a controlled trial.
+Keep the kit local; respect the source license before redistributing.
+
+The first Pong setup was independently exercised on the four exact
+upstream Git blobs listed in the [Pong review](godot-pong-csharp-review.md).
+Both local arms contained only `logic/` and `LICENSE.txt`; the candidate
+preview connected through the official MCP stdio client, which returned
+`Ball.ResetBall` in `logic/Ball.cs` at physical lines 90–96. This is a
+setup/connector acceptance check, not a baseline/candidate model trial.

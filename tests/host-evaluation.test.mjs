@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {readFileSync,writeFileSync,mkdtempSync,rmSync,readdirSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdtempSync,rmSync,readdirSync,mkdirSync,realpathSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {prepareHostEvaluation,checkHostEvaluationArtifacts,evaluateHostReceipts,normalizeHostUsage} from '../dist/index.js';
+import {Client} from '@modelcontextprotocol/client';
+import {StdioClientTransport} from '@modelcontextprotocol/client/stdio';
+import {prepareHostEvaluation,checkHostEvaluationArtifacts,evaluateHostReceipts,normalizeHostUsage,parseManifest,captureSourceInventory} from '../dist/index.js';
 const example=new URL('../examples/csharp-pong-review/',import.meta.url);
 const suitePath=fileURLToPath(new URL('host-evaluation-suite.json',example));
 const suite=()=>JSON.parse(readFileSync(suitePath,'utf8'));
@@ -163,4 +165,65 @@ test('Codex reported inclusive input is not increased by cache, partial or contr
   writeFileSync(path,JSON.stringify({...evidence,rawTranscript:'not permitted'}));
   const invalid=exec(['--normalize-host-usage',path]);assert.equal(invalid.status,1);assert.equal(invalid.stdout,'');
  }finally{rmSync(local,{recursive:true,force:true});}
+});
+
+
+test('smoke kit isolates byte-identical selected source, keeps rubric out, and starts guarded candidate MCP', {timeout:60000},async()=>{
+ const dir=realpathSync.native(mkdtempSync(join(tmpdir(),'simcontext-smoke-')));
+ try{
+  const root=join(dir,'source');mkdirSync(root);mkdirSync(join(root,'logic'));
+  const body='public class Ball {\n    public int ResetBall() => 4;\n}\n';
+  writeFileSync(join(root,'logic','Ball.cs'),body);writeFileSync(join(root,'unselected.txt'),'not selected');
+  const license=join(dir,'LICENSE.md');writeFileSync(license,'Fixture copyright and license\n');
+  const m={manifestVersion:1,project:{id:'smoke-fixture',name:'Smoke fixture',sdkVersion:'example',example:true},
+    resources:[{id:'ball',kind:'shared',version:'1',description:'Reviewed ball',dependencies:[]}],documentation:[],
+    config:{name:'fixture',tickRate:20,maxPlayers:2,resources:['ball']},policy:{tickRate:{min:10,max:60},maxPlayers:{min:1,max:4}}};
+  const snap=parseManifest(Buffer.from(JSON.stringify(m))),files={sourceFilesVersion:1,project:{id:'smoke-fixture',example:true},snapshotId:snap.snapshotId,
+    files:[{id:'ball-code',resourceId:'ball',path:'logic/Ball.cs'}]};
+  const inventory=await captureSourceInventory(snap,root,files);
+  // Pinned output from the actual C# parser on this exact authored fixture.
+  // The installed smoke test must run without any optional parser installed.
+  const index={indexVersion:2,project:{id:'smoke-fixture',example:true},
+    snapshotId:'sha256:748e8ead43e870b68a53c423079cf3f97db373538149fd3fbf2b726bfba3cd1e',
+    inventoryId:'sha256:7227f0c6a4e316e2c09127c5e9da771177f70ea5a8552977a5b7dc5054297d5f',
+    parserVersion:'csharp-wasm-0.3.1',files:[{id:'ball-code',resourceId:'ball',language:'csharp',
+      digest:'sha256:3f3080193e7cc0dba0e0b0a66a57f2194ccfad6ef352e8aa0716b53fee203eea',bytes:55,symbols:[
+        {name:'Ball',kind:'class',container:null,exported:true,startLine:1,endLine:3},
+        {name:'ResetBall',kind:'method',container:'Ball',exported:true,startLine:2,endLine:2}]}],
+    indexId:'sha256:1b78c3f3da734a9d5a81e35b58651ef3bf597c6b058aa51355b54bf6f12f48e3'};
+  const selected=[['manifest',m],['inventory',inventory],['index',index]].map(([id,value])=>({id,bytes:Buffer.from(JSON.stringify(value))}));
+  const paths=selected.map(({id,bytes})=>{const p=join(dir,id+'.json');writeFileSync(p,bytes);return p;});
+  const s={hostEvaluationVersion:1,suiteId:'smoke-fixture',project:'Smoke fixture',example:true,sourceRevision:'a'.repeat(40),
+    contextArtifacts:selected.map(({id,bytes})=>({id,sha256:hash(bytes)})),trials:1,tasks:[{id:'find-reset',task:'Find declaration',
+      questions:[{key:'line',question:'What declaration line?',accepted:['2']}]}]};
+  const suiteFile=join(dir,'suite.json');writeFileSync(suiteFile,JSON.stringify(s));
+  const out=join(dir,'kit'),args=['--prepare-host-smoke-kit',suiteFile,root,...paths,license,out];
+  const done=exec(args);assert.equal(done.status,0,done.stderr);const report=JSON.parse(done.stdout);
+  assert.equal(report.modelInvocations,0);assert.equal(report.verifiedHost,false);assert.equal(report.rubricCopied,false);
+  for(const arm of ['baseline','candidate']){
+    assert.deepEqual(readdirSync(join(out,arm)).sort(),['LICENSE.txt','logic']);
+    assert.equal(readFileSync(join(out,arm,'logic','Ball.cs'),'utf8'),body);
+    assert.equal(readFileSync(join(out,arm,'LICENSE.txt'),'utf8'),'Fixture copyright and license\n');
+  }
+  const prompt=readFileSync(join(out,'operator','smoke-prompt.txt'),'utf8');
+  assert.equal(hash(prompt),report.promptDigest);assert.ok(!prompt.includes('"accepted"'));
+  assert.equal(JSON.parse(readFileSync(join(out,'operator','smoke-plan.json'))).slots.length,2);
+  const preview=JSON.parse(readFileSync(join(out,'operator','MCP-preview.json'))).mcpServers['simcontext-smoke'];
+  const client=new Client({name:'smoke-kit-test',version:'1.0.0'});
+  try{
+    await client.connect(new StdioClientTransport(preview));
+    const result=await client.callTool({name:'search_source_declarations',arguments:{query:'Ball.ResetBall'}});
+    assert.equal(result.isError??false,false);assert.equal(result.structuredContent.data.matches[0].startLine,2);
+  }finally{await client.close();}
+  assert.equal(exec(args).status,1);
+  assert.equal(exec([...args.slice(0,-1),join(root,'nested')]).status,1);
+  writeFileSync(join(out,'candidate','logic','Ball.cs'),body+'\n');
+  assert.equal(exec(preview.args.slice(1)).status,1); // refusal returns before serving stdio
+  assert.equal(readFileSync(join(out,'baseline','logic','Ball.cs'),'utf8'),body);
+  const drift=join(dir,'drift');writeFileSync(join(root,'logic','Ball.cs'),body+'\n');
+  assert.equal(exec([...args.slice(0,-1),drift]).status,1);assert.equal(existsSync(drift),false);
+  writeFileSync(join(root,'logic','Ball.cs'),body);
+  writeFileSync(paths[2],Buffer.concat([readFileSync(paths[2]),Buffer.from('\n')]));
+  assert.equal(exec([...args.slice(0,-1),drift]).status,1);assert.equal(existsSync(drift),false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });

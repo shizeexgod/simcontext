@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { prepareUnityEditorContext,loadUnityEditorPreviousKit } from '../adapters/unity/prepare-editor-context.js';
 import {runArenaQuickstart} from '../project/arena-quickstart.js';
+import { prepareHostSmokeKit } from '../context/host-smoke-kit.js';
 import { normalizeHostUsage } from '../context/host-usage.js';
 import { prepareHostEvaluation, checkHostEvaluationArtifacts, evaluateHostReceipts } from '../context/host-evaluation.js';
 import { checkInstallation, DOCTOR_FEATURES, type DoctorFeature } from '../doctor/check.js';
@@ -71,6 +72,7 @@ Reviewed source and context
   --evaluate-context <manifest> <cases.json> [--text]
   --compare-context <before> <after> <cases.json> [--text]
   --normalize-host-usage <redacted-counters.json>
+  --prepare-host-smoke-kit <suite.json> <canonical-source-root> <manifest.json> <inventory.json> <index.json> <license-file> <new-directory>
   --prepare-host-evaluation <suite.json> <new-directory>
   --check-host-evaluation-artifacts <suite.json> <artifact-id> <file.json> ...
   --evaluate-host-receipts <suite.json> <receipt.json>
@@ -208,6 +210,10 @@ try {
   } else if(args[0]==='--normalize-host-usage'&&args[1]&&args.length===2){
     const result=normalizeHostUsage(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readExplicitJson(args[1]))));
     console.log(JSON.stringify(result,null,2));if(result.usage.source==='unavailable')process.exitCode=2;
+  } else if(args[0]==='--prepare-host-smoke-kit'&&args.length===8&&args[1]&&args[2]&&args[3]&&args[4]&&args[5]&&args[6]&&args[7]){
+    const suite=parseContextEvaluationJson(await readExplicitJson(args[1]));
+    const report=await prepareHostSmokeKit(suite,args[2],{manifest:await readExplicitJson(args[3]),inventory:await readExplicitJson(args[4]),
+      index:await readExplicitJson(args[5]),licensePath:args[6]},args[7]);console.log(JSON.stringify(report,null,2));
   } else if(args[0]==='--prepare-host-evaluation'&&args[1]&&args[2]&&args.length===3){
     const suite=parseContextEvaluationJson(await readExplicitJson(args[1])),plan=prepareHostEvaluation(suite);
     const directory=resolve(args[2]);
