@@ -85,3 +85,5 @@ export { normalizeHostUsage } from './context/host-usage.js';
 export { prepareHostSmokeKit } from './context/host-smoke-kit.js';
 
 export { checkGuardedGodotContext,createGuardedGodotContext } from './adapters/godot/guarded-context.js';
+
+export { prepareUnrealContext,checkGuardedUnrealContext,createGuardedUnrealContext } from './adapters/unreal/prepared-context.js';

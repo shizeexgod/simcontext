@@ -1,0 +1,29 @@
+{
+  "unrealPackageFilesVersion": 1,
+  "project": {
+    "id": "unreal-arena-fixture",
+    "example": true
+  },
+  "packages": [
+    {
+      "packageName": "/Game/Arena/Map",
+      "primary": "Content/Arena/Map.umap",
+      "companions": []
+    },
+    {
+      "packageName": "/Game/Arena/Controller",
+      "primary": "Content/Arena/Controller.uasset",
+      "companions": []
+    },
+    {
+      "packageName": "/Game/Arena/Rules",
+      "primary": "Content/Arena/Rules.uasset",
+      "companions": []
+    },
+    {
+      "packageName": "/Game/Arena/Decoy",
+      "primary": "Content/Arena/Decoy.uasset",
+      "companions": []
+    }
+  ]
+}

@@ -32,9 +32,12 @@ const Export=z.strictObject({
 const classify=(name:string,selected:ReadonlySet<string>)=>selected.has(key(name))?'selected' as const:key(name).startsWith('/game/')?'omitted-game-package' as const:'outside-game-scope' as const;
 const byType:Record<z.output<typeof type>,ProjectResource['kind']>={map:'asset',blueprint:'asset',data:'configuration',material:'asset',asset:'asset'};
 
-export function parseUnrealExport(bytes:Uint8Array){
+export function parseUnrealReviewedMetadata(bytes:Uint8Array){
   if(bytes.length===0||bytes.length>MAX_MANIFEST_BYTES)throw new Error('Unreal reviewed metadata size is not supported.');
-  const input=Export.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+  return Export.parse(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));
+}
+export function parseUnrealExport(bytes:Uint8Array){
+  const input=parseUnrealReviewedMetadata(bytes);
   const selected=new Set(input.packages.map(p=>key(p.packageName)));
   const order=(a:string,b:string)=>a<b?-1:a>b?1:0;
   const resources=input.packages.map(p=>({
