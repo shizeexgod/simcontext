@@ -83,3 +83,5 @@ export type { UnityEditorPreparationOptions } from './adapters/unity/prepare-edi
 export { normalizeHostUsage } from './context/host-usage.js';
 
 export { prepareHostSmokeKit } from './context/host-smoke-kit.js';
+
+export { checkGuardedGodotContext,createGuardedGodotContext } from './adapters/godot/guarded-context.js';

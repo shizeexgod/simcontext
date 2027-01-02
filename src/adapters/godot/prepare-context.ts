@@ -1,5 +1,6 @@
 import {mkdirSync,mkdtempSync,realpathSync,lstatSync,writeFileSync,rmSync} from 'node:fs';
 import {join,resolve,relative,isAbsolute,sep,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import {parseManifest,readExplicitJson,type Snapshot} from '../../project/manifest.js';
 import {compareSnapshots} from '../../project/diff.js';
@@ -154,7 +155,9 @@ export async function prepareGodotContext(root:string,selectionFile:string,outpu
         affectedResources:comparison.impact.affected.length,projectConfigChanged:comparison.projectConfigChanged,navigation:refresh??null}}:{}),...(exported.report?{nativeMetadata:exported.report}:{}),
       ...(navigation?{sourceNavigation:{language:'csharp',inventoryId:navigation.inventory.inventoryId,indexId:navigation.index.indexId,
         indexedFiles:navigation.inventory.files.length,indexedDeclarations:navigation.index.files.reduce((n,f)=>n+f.symbols.length,0)}}:{})};
-    const outputs={'manifest.json':snapshot.manifest,'source-files.json':sourceFiles,'inventory.json':inventory,'preparation.json':report,...(comparison?{'comparison.json':comparison}:{}),
+    const cli=fileURLToPath(new URL('../../cli/index.js',import.meta.url));
+    const hostPreview={mcpServers:{'simcontext-godot':{command:process.execPath,args:[cli,'--guarded-godot-context',project,dest]}}};
+    const outputs={'MCP-preview.json':hostPreview,'manifest.json':snapshot.manifest,'source-files.json':sourceFiles,'inventory.json':inventory,'preparation.json':report,...(comparison?{'comparison.json':comparison}:{}),
       ...(navigation?{'navigation-source-files.json':navigation.sourceFiles,'navigation-inventory.json':navigation.inventory,'navigation-index.json':navigation.index}:{})};
     mkdirSync(dest);
     for(const [name,value] of Object.entries(outputs))writeFileSync(join(dest,name),JSON.stringify(value,null,2)+'\n',{encoding:'utf8',flag:'wx'});

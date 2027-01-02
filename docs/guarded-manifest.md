@@ -69,13 +69,13 @@ simcontext --guarded-manifest-host-config /canonical/godot/project /absolute/new
 
 The preparation captures exact selected resource bytes and the documented
 extra `project.godot` and any existing adjacent selected script `.uid` files before and after the existing reviewed engine
-enumeration, refuses observed drift, and writes four files in a new
+enumeration, refuses observed drift, and writes the base artifacts in a new
 canonical output directory **outside** the project: manifest, explicit
-source-file selection, inventory and preparation report. No project scan,
+source-file selection, inventory and preparation report, plus a local MCP preview. No project scan,
 gameplay run or inferred script runtime dependency. The project
 configuration fingerprint is bound to one selected resource only as
 inventory bookkeeping; it does not assert a semantic edge or impact
-classification. Unselected resources, other companions and runtime assets are not fingerprints unless explicitly added in a separately reviewed inventory. Selected scripts without adjacent UID sidecars are listed; the guard does not watch for new sidecars or future changes outside the inventory. Review them before trusting the context.
+classification. Unselected resources, other companions and runtime assets are not fingerprints unless explicitly added in a separately reviewed inventory. Selected scripts without adjacent UID sidecars are listed; the generic manifest guard does not watch for new sidecars or future changes outside the inventory. Use the dedicated Godot guard below to check selected adjacent sidecars at startup.
 
 For selection v2, native engine external reference edges and explicitly
 owner-declared GDScript or C# edges keep their distinct provenance. The guard
@@ -185,3 +185,43 @@ remain caller-declared, not Git-verified. Approved notes are untrusted data,
 not instructions. An already running session is frozen; restart after
 refresh. This is scoped revision evidence, not proof of gameplay, semantic
 correctness, or all-project completeness.
+
+### Godot kit startup and selected UID presence
+
+Prepare or refresh a reviewed native Godot kit as above. The new
+`MCP-preview.json` is a review-only local path preview. To relocate a kit
+or check its current source revision, run:
+
+```sh
+simcontext --check-guarded-godot-context /canonical/godot/project /absolute/prepared-kit
+simcontext --guarded-godot-context-host-config /canonical/godot/project /absolute/prepared-kit
+```
+
+The dedicated startup validates the exact fixed manifest and inventory,
+requires one primary resource file per reviewed resource plus
+`project.godot`, and permits only reviewed adjacent script UID companions.
+An optional C# navigation pair must cover exactly the selected C# subset
+and match the guarded source fingerprints. It does not install parsers or
+start the engine. `--handoff reviewed-handoff.json` and an optional
+`--revision <sha>` use the same complete-scope memory gate as ordinary
+guarded startup. No host configuration is written.
+
+Unlike the generic byte-only guard, the Godot guard additionally checks
+the exact expected-absent `.uid` names beside explicitly selected
+GDScript and C# scripts. If one appears, preflight returns exit 2, reports
+the resource and affected declared dependents, and refuses a fresh MCP
+session until the reviewed kit is refreshed. It checks existing UID
+bytes via the normal inventory. An unrelated, unselected script is not
+scanned. The prior preview is not trusted as an identity or authorization;
+regenerate it after moving directories. Existing sessions remain frozen.
+This is a local startup observation, not a filesystem watcher or proof of
+whole-project engine state.
+
+This dedicated preview was also exercised on the exact pinned upstream
+[Pong Lobby slice](godot-pong-csharp-review.md), using actual Godot 4.8
+metadata preparation and the installed C# grammar. The official MCP
+client resolved `Lobby._Ready` at `logic/Lobby.cs:17–33`.
+Changing one selected UID byte refused a new session; restoring the exact
+bytes restored readiness. The separate authored native C# fixture proved
+that a new adjacent UID is detected even when every previously inventoried
+byte is unchanged. No game was started or script compiled.

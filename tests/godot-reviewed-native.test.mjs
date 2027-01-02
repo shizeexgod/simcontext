@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {parseManifest,captureSourceInventory,createGuardedManifestContext} from '../dist/index.js';
+import {parseManifest,captureSourceInventory,createGuardedManifestContext,createGuardedGodotContext,checkGuardedGodotContext} from '../dist/index.js';
 const fixture=fileURLToPath(new URL('../examples/godot-native/',import.meta.url));
 const cli=fileURLToPath(new URL('../dist/cli/index.js',import.meta.url));
 const expected=parseManifest(readFileSync(new URL('../examples/context-evaluation/godot-native-context.json',import.meta.url)));
@@ -241,6 +241,24 @@ test('native Godot reads reviewed C# scene metadata without Mono; optional synta
     assert.ok(installedVersion.startsWith('4.'+report.engineVersion.minor+'.')||installedVersion.startsWith('4.'+report.engineVersion.minor+'-'));
     if(report.engineVersion.hash&&installedVersion.includes('.official.'))assert.ok(installedVersion.includes(report.engineVersion.hash.slice(0,9)));
     assert.equal(report.selectedFiles,5);assert.equal(report.scriptUidSidecars,1);assert.deepEqual(report.scriptUidNotPresent,['rules']);assert.equal(report.sourceNavigation,undefined);assert.equal(report.nativeMetadata.engineEnumeratedResources,1);assert.equal(report.nativeMetadata.ownerDeclaredScriptResources,2);
+    const kitPreview=JSON.parse(readFileSync(join(base,'MCP-preview.json'))).mcpServers['simcontext-godot'];
+    const config=run('--guarded-godot-context-host-config',project,base);
+    assert.equal(config.status,0,config.stderr);assert.deepEqual(JSON.parse(config.stdout).mcpServers['simcontext-godot'],kitPreview);
+    assert.deepEqual(kitPreview.args,[cli,'--guarded-godot-context',project,base]);
+    const preflight=()=>run('--check-guarded-godot-context',project,base);
+    const ready=preflight();assert.equal(ready.status,0,ready.stderr);assert.equal(JSON.parse(ready.stdout).expectedAbsentUidSidecars,1);
+    assert.equal((await createGuardedGodotContext(project,base)).report.checkedUidSidecars,1);
+    writeFileSync(join(project,'Unused.cs.uid'),'uid://bba0o2sydwjoa\n');assert.equal(preflight().status,0);
+    const introduced=join(project,'Rules.cs.uid');writeFileSync(introduced,'uid://bba0o2sydwjoa\n');
+    // The old generic byte-only guard cannot know the absent sidecar has appeared.
+    assert.equal(run('--guarded-manifest-host-config',project,join(base,'manifest.json'),join(base,'inventory.json')).status,0);
+    const changed=preflight();assert.equal(changed.status,2,changed.stderr);const check=JSON.parse(changed.stdout);
+    assert.deepEqual(check.blockers,['selected-script-uid-appeared']);assert.deepEqual(check.appearedUidSidecars,[{resourceId:'rules',path:'Rules.cs.uid'}]);
+    assert.deepEqual(check.reviewResourceIds,['player','rules','scene']);
+    assert.equal(run('--guarded-godot-context-host-config',project,base).status,1);
+    await assert.rejects(()=>createGuardedGodotContext(project,base),/UID sidecar appeared/);
+    rmSync(introduced);assert.equal(preflight().status,0);
+
     const noScript=structuredClone(selection);noScript.resources=noScript.resources.slice(0,1);noScript.config.resources=['scene'];
     const omitted=join(dir,'omitted.json');write(omitted,noScript);const missing=join(dir,'missing');
     assert.equal(run('--prepare-godot-context',project,omitted,missing).status,1);assert.equal(existsSync(missing),false);
@@ -291,6 +309,16 @@ test('native Godot reads reviewed C# scene metadata without Mono; optional synta
           index:JSON.parse(readFileSync(join(updated,'navigation-index.json')))}});
       const declaration=await fresh.adapter.invoke('search_source_declarations',{query:'Player.Limit'},new AbortController().signal);
       assert.deepEqual(declaration.data.matches.map(r=>[r.path,r.startLine]),[['Player.cs',5]]);
+      const dedicated=await createGuardedGodotContext(project,updated);
+      assert.equal(dedicated.report.checkedUidSidecars,2);assert.equal(dedicated.report.expectedAbsentUidSidecars,0);assert.equal(dedicated.report.sourceNavigation,true);
+      const hit=await dedicated.adapter.invoke('search_source_declarations',{query:'Player.Limit'},new AbortController().signal);
+      assert.deepEqual(hit.data.matches.map(r=>[r.path,r.startLine]),[['Player.cs',5]]);
+      const checked=await checkGuardedGodotContext(project,updated);assert.equal(checked.ready,true);assert.equal(checked.navigationBindingChecked,true);
+      assert.equal(run('--guarded-godot-context-host-config',project,updated).status,0);
+      const navIndex=join(updated,'navigation-index.json'),navBytes=readFileSync(navIndex);rmSync(navIndex);
+      assert.equal(run('--check-guarded-godot-context',project,updated).status,1);
+      writeFileSync(navIndex,navBytes);
+
       const damaged=JSON.parse(oldBytes);damaged.indexId='sha256:'+'0'.repeat(64);
       writeFileSync(join(indexed,'navigation-index.json'),JSON.stringify(damaged));
       const invalid=join(dir,'invalid-refresh');assert.equal(run('--refresh-godot-context',project,selected,indexed,invalid).status,1);
