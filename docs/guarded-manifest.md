@@ -111,3 +111,31 @@ navigation does not compile or understand semantic C# type references.
 A guard preview and actual later session recheck selected bytes but do not
 launch the engine. See the independently pinned
 [Pong Lobby slice](godot-pong-csharp-review.md#native-lobby-scene-and-c-syntax-in-one-step).
+
+### Refresh a reviewed Godot kit after edits
+
+Run the native metadata enumeration and selected-byte check again, keeping
+the old reviewed kit intact:
+
+```sh
+simcontext --refresh-godot-context /canonical/godot/project reviewed-selection.json /absolute/old-context /absolute/new-context
+simcontext --guarded-manifest-host-config /canonical/godot/project /absolute/new-context/manifest.json /absolute/new-context/inventory.json
+```
+
+The new kit includes `comparison.json`: metadata changes, added/removed
+reviewed paths, changed bytes at matching paths, and affected dependents
+on the before/after declared graphs. An added/removed path alone is not
+proof of a rename. `project.godot` changes are reported separately;
+their actual project-wide effect is unclassified. Prior manifest and
+inventory identities must match, every prior resource must be covered,
+and the reviewed project identity must remain the same.
+
+An existing C# navigation pair is retained automatically: all selected
+bytes are checked again, and only matching previous C# declaration rows
+are reused. Changed or added scripts are parsed with the pinned optional
+parser. The new index can be passed to the same guarded MCP host preview
+shown above. Explicit `--index-csharp` enables indexing for an unindexed
+prior kit. If no C# scripts remain selected, prepare a new unindexed kit.
+The prior kit is read only, the destination must not exist or be nested
+inside it, and no host config is edited. Comparisons are evidence of
+reviewed selections, not runtime compatibility or measured AI savings.
