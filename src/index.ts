@@ -81,3 +81,5 @@ export { prepareUnityEditorContext } from './adapters/unity/prepare-editor-conte
 export type { UnityEditorPreparationOptions } from './adapters/unity/prepare-editor-context.js';
 
 export { normalizeHostUsage } from './context/host-usage.js';
+
+export { prepareHostSmokeKit } from './context/host-smoke-kit.js';
